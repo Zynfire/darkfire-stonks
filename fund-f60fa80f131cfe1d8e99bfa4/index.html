@@ -700,8 +700,8 @@ async function monthToDate(){
   const tS=ended?end:Date.now()/1e3,g=f(s1)-f(s0)+xwAdd(tS)+FUNDCORE.feesCharged(DATA,tS);
   return{gain:g,roi:MS.base?g/MS.base:0,ended,base:MS.base};
 }
-// the fund's trading money: what the trading shares cost (dividend shares and unsold gains are Evan's own)
-function tradingCost(){if(!mine)return null;return holdings().reduce((a,h)=>a+(h.cost||0),0)}
+// the fund's trading money: today's value of the trading shares (dividend shares are Evan's own; unsold gains or losses land in his residual account)
+function tradingCost(){if(!mine)return null;return holdings().reduce((a,h)=>a+(h.value||0),0)}
 function closeMonthData(roi,gain){FUNDCORE.closeMonth(DATA,roi,gain,tradingCost());saveData()}
 const invRoi=()=>mtd?mtd.roi:null;
 
@@ -835,7 +835,7 @@ function renderFund(){
   $('#ledger').innerHTML=`<thead><tr><th class="l">Investor</th><th>Start of month</th><th class="hide-s">Added</th><th class="hide-s">Withdrawn</th><th>Earning this month</th><th>${mtd&&mtd.ended?'Return':'Return so far'}</th><th>Balance now</th><th></th></tr></thead><tbody>`+
     rows.map(o=>`<tr><td class="l"><span class="ac">${esc(o.n)}</span></td><td><input inputmode="numeric" data-ls="${esc(o.n)}" value="${esc(Math.round(o.start).toLocaleString('en-US'))}" aria-label="Start of month balance for ${esc(o.n)}"></td><td class="hide-s up">${o.dep1+o.dep?esc('+'+big(o.dep1+o.dep)):''}</td><td class="hide-s dn">${o.wd+o.fee?esc('-'+big(o.wd+o.fee)):''}</td><td>${esc(big(o.base))}</td><td class="${cls(o.earn)}">${o.earn==null?'':esc((o.earn>=0?'+':'')+big(o.earn))}</td><td><b>${esc(big(o.bal))}</b></td><td><button class="star" data-ldel="${esc(o.n)}" aria-label="Remove ${esc(o.n)} from this month">×</button></td></tr>`).join('')+
     `<tr><td class="l"><b>Total</b></td><td><b>${esc(big(MS.start))}</b></td><td class="hide-s up">${T(o=>o.dep1+o.dep)?esc('+'+big(T(o=>o.dep1+o.dep))):''}</td><td class="hide-s dn">${T(o=>o.wd+o.fee)?esc('-'+big(T(o=>o.wd+o.fee))):''}</td><td><b>${esc(big(MS.base))}</b></td><td class="${cls(roi)}"><b>${roi==null?'':esc((T(o=>o.earn||0)>=0?'+':'')+big(T(o=>o.earn||0)))}</b></td><td><b>${esc(big(T(o=>o.bal)))}</b></td><td></td></tr></tbody>`;
-  $('#ledgerNote').textContent=(mtd?`Return ${pct(mtd.roi)} applied evenly to the money earning this month. `:'Connect your API key to work out this month\'s return. ')+'Record deposits and withdrawals on the Investors tab; edit a start-of-month balance only to correct it. '+(DATA.residual?DATA.residual+'’s balance now is whatever the trading shares cost minus everyone else’s balance.':'')+'';
+  $('#ledgerNote').textContent=(mtd?`Return ${pct(mtd.roi)} applied evenly to the money earning this month. `:'Connect your API key to work out this month\'s return. ')+'Record deposits and withdrawals on the Investors tab; edit a start-of-month balance only to correct it. '+(DATA.residual?DATA.residual+'’s balance now is what the trading shares are worth today minus everyone else’s balance.':'')+'';
   $('#closeMonth').hidden=!(mtd&&mtd.ended);
   $('#loans').innerHTML=(DATA.loans||[]).length?'<b>Loans out</b> (already taken out of the lender’s balance; click Repaid when it comes back):<br>'+DATA.loans.map((l,i)=>`${esc(l.who)} owes ${esc(big(l.amt))} to ${esc(l.from)} (since ${esc(new Date(l.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}) <button class="btn" data-repaid="${i}" style="min-height:28px;padding:2px 10px">Repaid</button>`).join('<br>'):'';
   drawRoi();renderRecap();

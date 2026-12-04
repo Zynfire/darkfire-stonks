@@ -27,13 +27,13 @@ if(!F){console.log('No fund records published yet.');process.exit(0)}
 // can this job open the locked records? (needed to close the month)
 let D=null,keyok=null;
 if(exists('investors/records.json')){try{D=await FUNDCORE.unlock(JSON.parse(fs.readFileSync('investors/records.json','utf8')),KEY);keyok=true}catch(e){keyok=false;console.log('TORN_KEY cannot open the locked records')}}
-// the fund's trading money: what the trading shares cost (dividend shares are Evan's own); sets the manager's residual account at each close
+// the fund's trading money: today's value of the trading shares (dividend shares are Evan's own); sets the manager's residual account at each close
 async function tradingCost(){
   try{const dir=fs.readdirSync('.').find(d=>d.startsWith('fund-')&&fs.existsSync(d+'/index.html'));
     const RES=JSON.parse(fs.readFileSync(dir+'/index.html','utf8').match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));
     const mk=(await api('torn/?selections=stocks')).stocks,mine=(await api('user/?selections=stocks')).stocks||{};let c=0;
-    for(const s of Object.values(mine)){const m=mk[s.stock_id];if(!m)continue;const tot=+s.total_shares||0,trd=Math.max(0,tot-(RES[m.acronym]||0));let lc=0,ls=0;
-      for(const t of Object.values(s.transactions||{})){lc+=t.shares*t.bought_price;ls+=t.shares}if(ls)c+=lc/ls*trd}
+    for(const s of Object.values(mine)){const m=mk[s.stock_id];if(!m)continue;const tot=+s.total_shares||0,trd=Math.max(0,tot-(RES[m.acronym]||0));
+      c+=trd*(+m.current_price||0)}
     return c}catch(e){console.log('Could not read holdings: '+e.message);return null}
 }
 // close any month that has ended (an hour's wait so Torn's end-of-month figures are final)
