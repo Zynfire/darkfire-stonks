@@ -27,12 +27,21 @@ if(!F){console.log('No fund records published yet.');process.exit(0)}
 // can this job open the locked records? (needed to close the month)
 let D=null,keyok=null;
 if(exists('investors/records.json')){try{D=await FUNDCORE.unlock(JSON.parse(fs.readFileSync('investors/records.json','utf8')),KEY);keyok=true}catch(e){keyok=false;console.log('TORN_KEY cannot open the locked records')}}
+// the fund's trading money: what the trading shares cost (dividend shares are Evan's own); sets the manager's residual account at each close
+async function tradingCost(){
+  try{const dir=fs.readdirSync('.').find(d=>d.startsWith('fund-')&&fs.existsSync(d+'/index.html'));
+    const RES=JSON.parse(fs.readFileSync(dir+'/index.html','utf8').match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));
+    const mk=(await api('torn/?selections=stocks')).stocks,mine=(await api('user/?selections=stocks')).stocks||{};let c=0;
+    for(const s of Object.values(mine)){const m=mk[s.stock_id];if(!m)continue;const tot=+s.total_shares||0,trd=Math.max(0,tot-(RES[m.acronym]||0));let lc=0,ls=0;
+      for(const t of Object.values(s.transactions||{})){lc+=t.shares*t.bought_price;ls+=t.shares}if(ls)c+=lc/ls*trd}
+    return c}catch(e){console.log('Could not read holdings: '+e.message);return null}
+}
 // close any month that has ended (an hour's wait so Torn's end-of-month figures are final)
 if(D&&now>=monthTs(ymAdd(D.cur,1))+3600){
   while(now>=monthTs(ymAdd(D.cur,1))+3600){
     const s=monthTs(D.cur),e=monthTs(ymAdd(D.cur,1));
     const g=(await net(e-86400))-(await net(s-86400))+xw(D.cur,e)+FUNDCORE.feesCharged(D,e),b=FUNDCORE.monthState(D,null).base;
-    console.log(`Closing ${D.cur}`);FUNDCORE.closeMonth(D,b?g/b:0,g);
+    console.log(`Closing ${D.cur}`);FUNDCORE.closeMonth(D,b?g/b:0,g,await tradingCost());
   }
   const files=await FUNDCORE.publishFiles(D,KEY);files['investors/records.json']=await FUNDCORE.lock(D,KEY);
   if(exists('investors/p'))for(const f of fs.readdirSync('investors/p'))if(!files['investors/p/'+f])fs.unlinkSync('investors/p/'+f);

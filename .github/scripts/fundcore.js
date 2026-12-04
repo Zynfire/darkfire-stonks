@@ -2,23 +2,26 @@
 const FUNDCORE=(()=>{
 const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1;
 const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
-// This month's state. Money in or out on the 1st changes what earns this month; deposits after the 1st start earning next month;
-// withdrawals (and their 0.1% sell fee) stop earning as soon as they happen.
+// This month's state. Deposits start earning as soon as they're made; withdrawals (and their 0.1% sell fee) stop earning as soon as they happen.
 function monthState(D,roi){
   const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
   for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
   for(const t of D.tx||[]){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
-    if(t.type==='dep'){if(isFirst(t.ts))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
+    if(t.type==='dep')o.dep1+=t.amt;else{o.wd+=t.amt;o.fee+=t.fee||0}}
   // a withdrawal bigger than the money earning this month comes out of money waiting to earn next month
   let base=0,start=0;for(const o of Object.values(R)){const out=o.wd+o.fee,earn=o.start+o.dep1;o.base=Math.max(0,earn-out);o.dep=Math.max(0,o.dep-Math.max(0,out-earn));base+=o.base;start+=o.start}
   for(const o of Object.values(R)){o.earn=roi!=null?o.base*roi:null;o.bal=o.base+(o.earn||0)+o.dep}
   return{rows:R,base,start};
 }
-function closeMonth(D,roi,gain){ // lock in the month and start the next one
+// The manager's own account (D.residual, e.g. 'DF') is whatever is left in the fund after every other investor:
+// residualStart = the fund's trading money at the close minus everyone else's new balances.
+function closeMonth(D,roi,gain,fundMoney){ // lock in the month and start the next one
   const cur=D.cur,MS=monthState(D,roi),nx=ymAdd(cur,1);
   for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi);
     if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
     const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
+  if(D.residual&&fundMoney!=null){let others=0;for(const[n,h]of Object.entries(D.hist))if(n!==D.residual){const r=h.find(x=>x[0]===nx);if(r)others+=r[1]}
+    const h=D.hist[D.residual]||(D.hist[D.residual]=[]),i=h.findIndex(r=>r[0]===nx),v=Math.max(0,Math.round(fundMoney-others));if(i>=0)h[i][1]=v;else h.push([nx,v,null])}
   D.months.push([cur,Math.round(MS.base),Math.round(gain),+(roi*100).toFixed(4)]);D.cur=nx;D.mtd=null;D.updated=Date.now();
 }
 // sell fees already charged to investors who withdrew; Torn also counts them in the fund's fees, so they're added back to the gain

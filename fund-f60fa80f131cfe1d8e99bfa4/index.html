@@ -186,6 +186,7 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
       <button class="btn pri" id="closeMonth" hidden>Close month and start next</button></div>
     <div class="scroll"><table id="ledger"></table></div>
     <p class="note" id="ledgerNote"></p>
+    <p class="note" id="loans"></p>
   </div>
   <div class="panel" data-pid="f-roi" data-title="Monthly fund return">
     <div class="chead"><h2 style="margin:0">Monthly fund return</h2><span class="sp"></span><span class="note" style="margin:0">Net gain (profits minus losses minus fees) divided by the money earning that month.</span></div>
@@ -258,7 +259,7 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
   <ul class="intro-g">
     <li><span class="ix">01</span><b>No fees</b><span>Every dollar the fund earns goes to its investors.</span></li>
     <li><span class="ix">02</span><b>Same return for everyone</b><span>Each month's return is applied to every balance by the same percentage.</span></li>
-    <li><span class="ix">03</span><b>Money moves on the 1st</b><span>Deposits and withdrawals happen on the 1st. Money added mid-month starts earning the month after; withdrawals cover Torn's 0.1% sell fee.</span></li>
+    <li><span class="ix">03</span><b>Money starts working right away</b><span>Deposits and withdrawals usually happen on the 1st. Money added starts earning immediately; withdrawals cover Torn's 0.1% sell fee.</span></li>
     <li><span class="ix">04</span><b>Fully transparent</b><span>Fund totals and every monthly return are public. Each investor gets a private link to their own account, updated every few minutes.</span></li>
   </ul></div></section>
 <section class="band"><div class="kpis" id="ik"></div></section>
@@ -276,9 +277,8 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
   </div>
   <div class="panel" data-pid="inv-rec" data-title="Record deposits and withdrawals">
     <h2>Record deposits and withdrawals</h2>
-    <p class="note" style="margin-top:0">Paste lines from your Torn log any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal. Anything dated the 1st counts for this month; deposits after the 1st start earning next month.</p>
-    <div class="inputs"><label>These lines are<select id="recMode"><option value="inv">Investor deposits or withdrawals</option><option value="trade">My own trades (record cash I added)</option></select></label><label>Investor<select id="recInv"></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
-    <p class="note" id="recModeNote" hidden style="margin-top:0">Paste the sells and buys of one switch. If the buys cost more than the sales brought in, the difference is recorded as a top-up from the investor above (you), added to that balance as a deposit, not as a gain. It starts earning next month, like any deposit after the 1st.</p>
+    <p class="note" style="margin-top:0">Paste lines from your Torn log any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal. Deposits start earning right away.</p>
+    <div class="inputs"><label>Investor<select id="recInv"></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
     <textarea id="recText" rows="5" placeholder="Paste Torn log lines here, one per line"></textarea>
     <div class="row" style="margin-top:8px"><button class="btn" id="recParse">Read lines</button><button class="btn pri" id="recApply" hidden>Add to ledger</button><span class="note" id="recMsg" style="margin:0;align-self:center"></span></div>
     <div class="scroll" style="margin-top:10px"><table id="recPrev"></table></div>
@@ -700,13 +700,9 @@ async function monthToDate(){
   const tS=ended?end:Date.now()/1e3,g=f(s1)-f(s0)+xwAdd(tS)+FUNDCORE.feesCharged(DATA,tS);
   return{gain:g,roi:MS.base?g/MS.base:0,ended,base:MS.base};
 }
-function closeMonthData(roi,gain){ // lock in the month and start the next one
-  const cur=DATA.cur,MS=monthState(roi),nx=ymAdd(cur,1);
-  for(const o of Object.values(MS.rows)){const h=DATA.hist[o.n]||(DATA.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi);
-    if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
-    const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
-  DATA.months.push([cur,Math.round(MS.base),Math.round(gain),+(roi*100).toFixed(4)]);DATA.cur=nx;DATA.mtd=null;saveData();
-}
+// the fund's trading money: what the trading shares cost (dividend shares and unsold gains are Evan's own)
+function tradingCost(){if(!mine)return null;return holdings().reduce((a,h)=>a+(h.cost||0),0)}
+function closeMonthData(roi,gain){FUNDCORE.closeMonth(DATA,roi,gain,tradingCost());saveData()}
 const invRoi=()=>mtd?mtd.roi:null;
 
 /* ---------- render: common ---------- */
@@ -839,8 +835,9 @@ function renderFund(){
   $('#ledger').innerHTML=`<thead><tr><th class="l">Investor</th><th>Start of month</th><th class="hide-s">Added</th><th class="hide-s">Withdrawn</th><th>Earning this month</th><th>${mtd&&mtd.ended?'Return':'Return so far'}</th><th>Balance now</th><th></th></tr></thead><tbody>`+
     rows.map(o=>`<tr><td class="l"><span class="ac">${esc(o.n)}</span></td><td><input inputmode="numeric" data-ls="${esc(o.n)}" value="${esc(Math.round(o.start).toLocaleString('en-US'))}" aria-label="Start of month balance for ${esc(o.n)}"></td><td class="hide-s up">${o.dep1+o.dep?esc('+'+big(o.dep1+o.dep)):''}</td><td class="hide-s dn">${o.wd+o.fee?esc('-'+big(o.wd+o.fee)):''}</td><td>${esc(big(o.base))}</td><td class="${cls(o.earn)}">${o.earn==null?'':esc((o.earn>=0?'+':'')+big(o.earn))}</td><td><b>${esc(big(o.bal))}</b></td><td><button class="star" data-ldel="${esc(o.n)}" aria-label="Remove ${esc(o.n)} from this month">×</button></td></tr>`).join('')+
     `<tr><td class="l"><b>Total</b></td><td><b>${esc(big(MS.start))}</b></td><td class="hide-s up">${T(o=>o.dep1+o.dep)?esc('+'+big(T(o=>o.dep1+o.dep))):''}</td><td class="hide-s dn">${T(o=>o.wd+o.fee)?esc('-'+big(T(o=>o.wd+o.fee))):''}</td><td><b>${esc(big(MS.base))}</b></td><td class="${cls(roi)}"><b>${roi==null?'':esc((T(o=>o.earn||0)>=0?'+':'')+big(T(o=>o.earn||0)))}</b></td><td><b>${esc(big(T(o=>o.bal)))}</b></td><td></td></tr></tbody>`;
-  $('#ledgerNote').textContent=(mtd?`Return ${pct(mtd.roi)} applied evenly to the money earning this month. `:'Connect your API key to work out this month\'s return. ')+'Record deposits and withdrawals on the Investors tab; edit a start-of-month balance only to correct it.';
+  $('#ledgerNote').textContent=(mtd?`Return ${pct(mtd.roi)} applied evenly to the money earning this month. `:'Connect your API key to work out this month\'s return. ')+'Record deposits and withdrawals on the Investors tab; edit a start-of-month balance only to correct it. '+(DATA.residual?DATA.residual+'’s balance now is whatever the trading shares cost minus everyone else’s balance.':'')+'';
   $('#closeMonth').hidden=!(mtd&&mtd.ended);
+  $('#loans').innerHTML=(DATA.loans||[]).length?'<b>Loans out</b> (already taken out of the lender’s balance; click Repaid when it comes back):<br>'+DATA.loans.map((l,i)=>`${esc(l.who)} owes ${esc(big(l.amt))} to ${esc(l.from)} (since ${esc(new Date(l.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}) <button class="btn" data-repaid="${i}" style="min-height:28px;padding:2px 10px">Repaid</button>`).join('<br>'):'';
   drawRoi();renderRecap();
 }
 function drawRoi(){
@@ -1015,23 +1012,26 @@ function drawCal(){
 const FUNDCORE=(()=>{
 const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1;
 const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
-// This month's state. Money in or out on the 1st changes what earns this month; deposits after the 1st start earning next month;
-// withdrawals (and their 0.1% sell fee) stop earning as soon as they happen.
+// This month's state. Deposits start earning as soon as they're made; withdrawals (and their 0.1% sell fee) stop earning as soon as they happen.
 function monthState(D,roi){
   const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
   for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
   for(const t of D.tx||[]){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
-    if(t.type==='dep'){if(isFirst(t.ts))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
+    if(t.type==='dep')o.dep1+=t.amt;else{o.wd+=t.amt;o.fee+=t.fee||0}}
   // a withdrawal bigger than the money earning this month comes out of money waiting to earn next month
   let base=0,start=0;for(const o of Object.values(R)){const out=o.wd+o.fee,earn=o.start+o.dep1;o.base=Math.max(0,earn-out);o.dep=Math.max(0,o.dep-Math.max(0,out-earn));base+=o.base;start+=o.start}
   for(const o of Object.values(R)){o.earn=roi!=null?o.base*roi:null;o.bal=o.base+(o.earn||0)+o.dep}
   return{rows:R,base,start};
 }
-function closeMonth(D,roi,gain){ // lock in the month and start the next one
+// The manager's own account (D.residual, e.g. 'DF') is whatever is left in the fund after every other investor:
+// residualStart = the fund's trading money at the close minus everyone else's new balances.
+function closeMonth(D,roi,gain,fundMoney){ // lock in the month and start the next one
   const cur=D.cur,MS=monthState(D,roi),nx=ymAdd(cur,1);
   for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi);
     if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
     const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
+  if(D.residual&&fundMoney!=null){let others=0;for(const[n,h]of Object.entries(D.hist))if(n!==D.residual){const r=h.find(x=>x[0]===nx);if(r)others+=r[1]}
+    const h=D.hist[D.residual]||(D.hist[D.residual]=[]),i=h.findIndex(r=>r[0]===nx),v=Math.max(0,Math.round(fundMoney-others));if(i>=0)h[i][1]=v;else h.push([nx,v,null])}
   D.months.push([cur,Math.round(MS.base),Math.round(gain),+(roi*100).toFixed(4)]);D.cur=nx;D.mtd=null;D.updated=Date.now();
 }
 // sell fees already charged to investors who withdrew; Torn also counts them in the fund's fees, so they're added back to the gain
@@ -1097,7 +1097,9 @@ async function pullData(){ // take the published records if they're newer than t
   }catch(e){}
   return false;
 }
-const monthState=roi=>FUNDCORE.monthState(DATA,roi);
+// the manager's account (DATA.residual) is whatever the trading shares cost minus every other investor
+const monthState=roi=>{const MS=FUNDCORE.monthState(DATA,roi),r=DATA.residual&&MS.rows[DATA.residual],c=r&&typeof tradingCost==='function'?tradingCost():null;
+  if(r&&c!=null){let o=0;for(const x of Object.values(MS.rows))if(x!==r)o+=x.bal;r.bal=Math.max(0,c-o);r.resid=true}return MS};
 const isFirst=FUNDCORE.isFirst;
 const ymOfTs=ts=>{const d=new Date(ts*1e3);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 // Torn log lines -> deposits and withdrawals
@@ -1182,7 +1184,7 @@ function renderInvDetail(){
     ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb']]);
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
   $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
-    txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.type==='dep'&&!isFirst(t.ts)?' · starts earning next month':''}</td></tr>`).join('')+'</tbody></table></div>':'';
+    txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`).join('')+'</tbody></table></div>':'';
   {let run=0;const rows=p.months.map(r=>{const roi=r.live?(r.gain==null?null:IM.roi):(r.s>0&&r.e>0?r.gain/r.s:null);run+=r.gain||0;return{...r,roi,run}});
   $('#invFlows').className='hist';
   $('#invFlows').innerHTML=`<thead><tr><th class="l">Month</th><th>Start</th><th>Added or withdrawn</th><th>Earned</th><th>Net ROI</th><th>End</th><th class="hide-s">Total earned</th></tr></thead><tbody>`+
@@ -1395,10 +1397,10 @@ $('#closeMonth').onclick=async()=>{
   if(!mtd||!mtd.ended)return;const prev=DATA.cur;closeMonthData(mtd.roi,mtd.gain);mtd=null;markDirty();await updateMtd();
   showMsg(`Closed ${ymL(prev)} at ${pct(DATA.months.at(-1)[3]/100)} and started ${ymL(DATA.cur)}.`,false);
 };
-$('#recMode').onchange=()=>{const t=$('#recMode').value==='trade';$('#recModeNote').hidden=!t;if(t){const df=invNames().find(n=>/^(df|darkfire)$/i.test(n));if(df)$('#recInv').value=df}};
+if($('#recMode'))$('#recMode').onchange=()=>{const t=$('#recMode').value==='trade';$('#recModeNote').hidden=!t;if(t){const df=invNames().find(n=>/^(df|darkfire)$/i.test(n));if(df)$('#recInv').value=df}};
 $('#recParse').onclick=()=>{
   const nm=$('#recNew').value.trim()||$('#recInv').value,names=invNames();
-  if($('#recMode').value==='trade'){
+  if($('#recMode')&&$('#recMode').value==='trade'){
     const L=parseLogs($('#recText').value),buy=L.filter(r=>r.type==='dep'&&/^Bought/.test(r.desc)),sell=L.filter(r=>r.type==='wd'&&/^Sold/.test(r.desc));
     const B=buy.reduce((a,r)=>a+r.amt,0),S=sell.reduce((a,r)=>a+r.amt,0),extra=B-S,ts=Math.max(0,...L.map(r=>r.ts));
     if(!buy.length){recRows=[];$('#recMsg').textContent='No buy lines found. Paste the sells and the buys of one switch.';renderRecords();return}
@@ -1428,6 +1430,8 @@ document.addEventListener('change',e=>{
 document.addEventListener('click',async e=>{
   const rd=e.target.closest('[data-resdel]');if(rd){delete reserve[rd.dataset.resdel];LS.set('tst_res',reserve);render();return}
   const ld=e.target.closest('[data-ldel]');if(ld){const n=ld.dataset.ldel,h=DATA.hist[n];if(h){const i=h.findIndex(x=>x[0]===DATA.cur);if(i>=0)h.splice(i,1)}DATA.tx=(DATA.tx||[]).filter(t=>!(t.name===n&&t.ym===DATA.cur));changed();return}
+  const rp=e.target.closest('[data-repaid]');if(rp){const l=DATA.loans[+rp.dataset.repaid];if(!l||!confirm(`Record that ${l.who} repaid ${big(l.amt)}? It goes back into ${l.from}'s balance.`))return;
+    (DATA.tx=DATA.tx||[]).push({id:Math.random().toString(36).slice(2,10),ts:Math.floor(Date.now()/1e3),ym:DATA.cur,name:l.from,type:'dep',amt:l.amt,fee:0,desc:`${l.who} repaid a loan`});DATA.loans.splice(+rp.dataset.repaid,1);changed();return}
   const xd=e.target.closest('[data-txdel]');if(xd){DATA.tx=(DATA.tx||[]).filter(t=>t.id!==xd.dataset.txdel);changed();return}
   const st=e.target.closest('[data-star]');if(st){const id=st.dataset.star;watch.has(id)?watch.delete(id):watch.add(id);LS.set('tst_watch',[...watch]);renderBoard(holdings());return}
   const th=e.target.closest('#board th[data-k]');if(th){const k=th.dataset.k;if(k==='star'||k==='tr')return;if(sortK===k)sortD=-sortD;else{sortK=k;sortD=k==='ac'?1:-1}LS.set('tst_sort',sortK);LS.set('tst_sortd',sortD);renderBoard(holdings());return}
