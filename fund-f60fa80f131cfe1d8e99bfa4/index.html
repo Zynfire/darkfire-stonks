@@ -685,7 +685,7 @@ const XWS=[[1796143285, 4658141820], [1796262891, 4813783148], [1796358694, 1052
 function xwAdd(tS){if(DATA.cur!=='2026-12')return 0;let a=0;for(const[t,amt]of XWS)if(t<=tS)a+=amt;return a}
 const curYM=()=>DATA.cur.split('-').map(Number);
 async function monthToDate(){
-  if(!psNow||!psNow.s)return null;const[y,m]=curYM();
+  if(!psNow||!psNow.s||DATA.empty)return null;const[y,m]=curYM();
   // Torn's daily stats for a date hold the totals at the END of that day, so the month starts with the last day of the month before
   const s0=await statsAt(monthTs(y,m)-86400);if(!s0)return null;
   const[ny,nm]=addM(y,m,1),end=monthTs(ny,nm),ended=Date.now()/1e3>=end;
@@ -1275,6 +1275,7 @@ function renderRecords(){
 function renderPub(){
   const el=$('#pubStatus');if(!el)return;
   el.className='note '+(pubMsg&&pubMsg.startsWith('!')?'puberr':'');
+  if(!pubMsg&&LIVE&&LIVE.keyok===false){el.className='note puberr';el.textContent='The background job can\'t open the fund records: the TORN_KEY secret on GitHub is a different key than the one saved here. Update the secret so months close automatically.';return}
   el.textContent=pubMsg?pubMsg.replace(/^!/,''):gh?(pubAt?`Investor page last updated ${new Date(pubAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}${pubDirty?' · waiting to send new changes':''}.`:'Token saved; the investor page will update with your next change.'):'Automatic updates are off until you add a GitHub token below. The investor page currently shows the records it was last given.';
   if(document.activeElement!==$('#ghTok'))$('#ghTok').value=gh?'••••••••••••':'';
 }
@@ -1400,7 +1401,7 @@ setInterval(tick,1000);
 window.addEventListener('hashchange',route);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&Date.now()>nextAt)refresh()});
 
-initLayout();route();render();pullData().then(ch=>{if(ch)render();renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+initLayout();route();render();pullLive().then(()=>renderPub());pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }

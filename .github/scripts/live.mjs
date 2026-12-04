@@ -40,7 +40,9 @@ if(now>=monthTs(ymAdd(F.cur,1))+3600){
 }
 // this month so far: Torn's figures for a date are the totals at the END of that day, so start from the last day of last month
 const s0=await net(monthTs(F.cur)-86400),s1=await net(0),gain=s1-s0+xw(F.cur,now),base=F.base;
-const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,at:Date.now()};
+// can this job open the locked records? (needed to close the month)
+let keyok=null;if(exists('investors/records.json')){try{await FUNDCORE.unlock(JSON.parse(fs.readFileSync('investors/records.json','utf8')),KEY);keyok=true}catch(e){keyok=false;console.log('TORN_KEY cannot open the locked records')}}
+const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,at:Date.now(),keyok};
 fs.mkdirSync('out',{recursive:true});fs.writeFileSync('out/live.json',JSON.stringify(live));
 if(closed)fs.writeFileSync('out/closed','1');
 console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);
