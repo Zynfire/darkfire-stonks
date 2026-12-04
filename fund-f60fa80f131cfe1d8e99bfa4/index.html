@@ -277,7 +277,8 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
   <div class="panel" data-pid="inv-rec" data-title="Record deposits and withdrawals">
     <h2>Record deposits and withdrawals</h2>
     <p class="note" style="margin-top:0">Paste lines from your Torn log any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal. Anything dated the 1st counts for this month; deposits after the 1st start earning next month.</p>
-    <div class="inputs"><label>Investor<select id="recInv"></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
+    <div class="inputs"><label>These lines are<select id="recMode"><option value="inv">Investor deposits or withdrawals</option><option value="trade">My own trades (record cash I added)</option></select></label><label>Investor<select id="recInv"></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
+    <p class="note" id="recModeNote" hidden style="margin-top:0">Paste the sells and buys of one switch. If the buys cost more than the sales brought in, the difference is recorded as a top-up from the investor above (you), added to that balance as a deposit, not as a gain. It starts earning next month, like any deposit after the 1st.</p>
     <textarea id="recText" rows="5" placeholder="Paste Torn log lines here, one per line"></textarea>
     <div class="row" style="margin-top:8px"><button class="btn" id="recParse">Read lines</button><button class="btn pri" id="recApply" hidden>Add to ledger</button><span class="note" id="recMsg" style="margin:0;align-self:center"></span></div>
     <div class="scroll" style="margin-top:10px"><table id="recPrev"></table></div>
@@ -1181,7 +1182,7 @@ function renderInvDetail(){
     ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb']]);
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
   $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
-    txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.type==='dep'&&!isFirst(t.ts)?' · starts earning next month':''}</td></tr>`).join('')+'</tbody></table></div>':'';
+    txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.type==='dep'&&!isFirst(t.ts)?' · starts earning next month':''}</td></tr>`).join('')+'</tbody></table></div>':'';
   {let run=0;const rows=p.months.map(r=>{const roi=r.live?(r.gain==null?null:IM.roi):(r.s>0&&r.e>0?r.gain/r.s:null);run+=r.gain||0;return{...r,roi,run}});
   $('#invFlows').className='hist';
   $('#invFlows').innerHTML=`<thead><tr><th class="l">Month</th><th>Start</th><th>Added or withdrawn</th><th>Earned</th><th>Net ROI</th><th>End</th><th class="hide-s">Total earned</th></tr></thead><tbody>`+
@@ -1293,7 +1294,7 @@ function renderRecords(){
   $('#recApply').hidden=!recRows.some(r=>r.on);
   const tx=(DATA.tx||[]).filter(t=>t.ym>=DATA.cur).sort((a,b)=>b.ts-a.ts);
   $('#recList').innerHTML=tx.length?`<thead><tr><th class="l">Date (Torn)</th><th class="l">Investor</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th><th></th></tr></thead><tbody>`+
-    tx.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}))}</td><td class="l"><span class="ac">${esc(t.name)}</span></td><td class="l">${t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.ym>DATA.cur?' · counts from '+esc(ymL(t.ym)):''}</td><td><button class="star" data-txdel="${esc(t.id)}" aria-label="Delete this entry">×</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="note">Nothing recorded yet this month.</td></tr></tbody>';
+    tx.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}))}</td><td class="l"><span class="ac">${esc(t.name)}</span></td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.ym>DATA.cur?' · counts from '+esc(ymL(t.ym)):''}</td><td><button class="star" data-txdel="${esc(t.id)}" aria-label="Delete this entry">×</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="note">Nothing recorded yet this month.</td></tr></tbody>';
   renderPub();
 }
 function renderPub(){
@@ -1394,14 +1395,23 @@ $('#closeMonth').onclick=async()=>{
   if(!mtd||!mtd.ended)return;const prev=DATA.cur;closeMonthData(mtd.roi,mtd.gain);mtd=null;markDirty();await updateMtd();
   showMsg(`Closed ${ymL(prev)} at ${pct(DATA.months.at(-1)[3]/100)} and started ${ymL(DATA.cur)}.`,false);
 };
+$('#recMode').onchange=()=>{const t=$('#recMode').value==='trade';$('#recModeNote').hidden=!t;if(t){const df=invNames().find(n=>/^(df|darkfire)$/i.test(n));if(df)$('#recInv').value=df}};
 $('#recParse').onclick=()=>{
   const nm=$('#recNew').value.trim()||$('#recInv').value,names=invNames();
+  if($('#recMode').value==='trade'){
+    const L=parseLogs($('#recText').value),buy=L.filter(r=>r.type==='dep'&&/^Bought/.test(r.desc)),sell=L.filter(r=>r.type==='wd'&&/^Sold/.test(r.desc));
+    const B=buy.reduce((a,r)=>a+r.amt,0),S=sell.reduce((a,r)=>a+r.amt,0),extra=B-S,ts=Math.max(0,...L.map(r=>r.ts));
+    if(!buy.length){recRows=[];$('#recMsg').textContent='No buy lines found. Paste the sells and the buys of one switch.';renderRecords();return}
+    if(extra<=0){recRows=[];$('#recMsg').textContent=`No extra cash went in: the sales brought in ${big(S)} and the buys cost ${big(B)}${extra<0?`, leaving ${big(-extra)} in the fund`:''}.`;renderRecords();return}
+    recRows=[{ts,type:'dep',amt:Math.round(extra),fee:0,name:nm,kind:'topup',on:true,desc:`Cash added to a trade, not a gain: buys ${big(B)}, sales ${big(S)}`}];
+    $('#recMsg').textContent=`You added ${big(extra)} of your own cash. Check it, then add to the ledger.`;renderRecords();return;
+  }
   recRows=parseLogs($('#recText').value).map(r=>{const w=r.who?names.find(n=>n.toLowerCase()===r.who.toLowerCase())||names.find(n=>r.who.toLowerCase().includes(n.toLowerCase())):null;return{...r,name:w||nm,on:!r.skip&&r.amt>0}});
   $('#recMsg').textContent=recRows.length?`${recRows.filter(r=>r.on).length} of ${recRows.length} lines recognized. Check them, then add to the ledger.`:'No lines found.';renderRecords();
 };
 $('#recApply').onclick=()=>{
   let n=0,moved=0;for(const r of recRows){if(!r.on||!(r.amt>0)||!r.name)continue;let ym=ymOfTs(r.ts);if(ym<DATA.cur){ym=DATA.cur;moved++}
-    (DATA.tx=DATA.tx||[]).push({id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||''});n++}
+    (DATA.tx=DATA.tx||[]).push({id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.kind?{kind:r.kind}:{})});n++}
   recRows=[];$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();
 };
 $('#pubNow').onclick=()=>publishNow('manual update');
