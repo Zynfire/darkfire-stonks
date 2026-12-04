@@ -3,39 +3,52 @@ on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
+    inputs:
+      loop:
+        description: Keep updating every minute for about 6 hours, then start again
+        type: boolean
+        default: true
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: live-figures
   cancel-in-progress: false
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 355
+    env:
+      TORN_KEY: ${{ secrets.TORN_KEY }}
+      LOOP: ${{ github.event_name == 'workflow_dispatch' && inputs.loop }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Work out this month so far
-        run: node .github/scripts/live.mjs
-        env:
-          TORN_KEY: ${{ secrets.TORN_KEY }}
-      - name: Save a closed month
-        if: hashFiles('out/closed') != ''
+      - name: Keep this month's figures current
         run: |
           git config user.name "fund-bot"
           git config user.email "fund-bot@users.noreply.github.com"
-          git add -A investors
-          git commit -m "Close month"
-          git push
-      - name: Publish live figures
-        if: hashFiles('out/live.json') != ''
-        run: |
-          cd out
-          git init -q -b live
-          git config user.name "fund-bot"
-          git config user.email "fund-bot@users.noreply.github.com"
-          git add live.json
-          git commit -qm "Live figures"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live
+          end=$((SECONDS+20400))
+          last=""
+          while :; do
+            git pull -q --rebase origin main || true
+            rm -rf out
+            node .github/scripts/live.mjs || echo "update failed, will retry"
+            if [ -f out/closed ]; then
+              git add -A investors && git commit -qm "Close month" && git push -q origin HEAD:main || echo "push failed"
+            fi
+            if [ -f out/live.json ]; then
+              now=$(node -e "const j=require('./out/live.json');console.log(j.cur+':'+j.gain)")
+              if [ "$now" != "$last" ]; then
+                (cd out && git init -q -b live && git add live.json && git -c user.name=fund-bot -c user.email=fund-bot@users.noreply.github.com commit -qm "Live figures" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live) && last="$now"
+              fi
+            fi
+            if [ "$LOOP" != "true" ] || [ $SECONDS -ge $end ]; then break; fi
+            sleep 55
+          done
+      - name: Start the next round
+        if: env.LOOP == 'true'
+        run: gh workflow run live.yml -R "$GITHUB_REPOSITORY" -f loop=true
