@@ -49,6 +49,9 @@ for(const x of L){const m=byAcr[x.acr];if(!m)continue;const px=+m.current_price,
   if(d<0)tr.push({acr:x.acr,act:'SELL',sh:Math.min(p.sh,Math.ceil(-d/px)),v:Math.min(p.sh,Math.ceil(-d/px))*px,exp:x.exp,amt});
   else tr.push({acr:x.acr,act:'BUY',sh:Math.floor(d/px),v:Math.floor(d/px)*px,exp:x.exp,amt})}
 tr.sort((a,b)=>(a.act==='SELL'?0:1)-(b.act==='SELL'?0:1)||b.v-a.v);
+// buys can't spend more than the sales bring in
+{const avail=tr.filter(t=>t.act==='SELL').reduce((a,t)=>a+t.v*.999,0),want=tr.filter(t=>t.act==='BUY').reduce((a,t)=>a+t.v,0);
+ if(want>avail&&want>0)for(const t of tr)if(t.act==='BUY'){const px=t.v/Math.max(1,t.sh);t.sh=Math.floor(t.sh*avail/want);t.v=t.sh*px}}
 // only speak up when the set of trades changes (share counts drift a little every hour)
 const sig=tr.map(t=>t.act+':'+t.acr).sort().join(',');
 let prev={sig:''};try{prev=JSON.parse(fs.readFileSync(STATE,'utf8'))}catch(e){}

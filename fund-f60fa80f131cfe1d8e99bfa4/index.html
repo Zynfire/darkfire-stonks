@@ -690,7 +690,7 @@ async function monthToDate(){
   const s0=await statsAt(monthTs(y,m)-86400);if(!s0)return null;
   const[ny,nm]=addM(y,m,1),end=monthTs(ny,nm),ended=Date.now()/1e3>=end;
   const s1=ended?await statsAt(end-86400):psNow.s,f=FORMULAS.a[1],MS=monthState(null);
-  const g=f(s1)-f(s0)+xwAdd(ended?end:Date.now()/1e3);
+  const tS=ended?end:Date.now()/1e3,g=f(s1)-f(s0)+xwAdd(tS)+FUNDCORE.feesCharged(DATA,tS);
   return{gain:g,roi:MS.base?g/MS.base:0,ended,base:MS.base};
 }
 function closeMonthData(roi,gain){ // lock in the month and start the next one
@@ -764,7 +764,7 @@ function projDec(){ // this month's net ROI so far plus what the forecast expect
   const dl=Math.max(0,(end-Date.now()/1e3)/86400),E=getEng(),L=E?todayList(E):[],h=holdings(),pool=book().pool;
   let w=0,ex=0;for(const x of L){const p=h.find(z=>z.ac===x.acr);if(p&&p.value>0){w+=p.value;ex+=p.value*x.exp}}
   const e10=w?ex/w-SELL_FEE:0,S=E?simsFor(opt.N):null,rMo=S?S.recent.mo:0,d1=Math.min(HZ,dl),d2=dl-d1;
-  const g1=pool*(Math.pow(1+e10,d1/HZ)-1),g2=(pool+g1)*(Math.pow(1+rMo,d2/30.44)-1),rest=(g1+g2)/base;
+  const g1=book().inv*(Math.pow(1+e10,d1/HZ)-1),g2=(pool+g1)*(Math.pow(1+rMo,d2/30.44)-1),rest=(g1+g2)/base;
   return{roi:(mtd.gain+g1+g2)/base,so:mtd.roi,rest,dl:Math.round(dl),e10,rMo};
 }
 const GLOW='<filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
@@ -883,6 +883,8 @@ function renderPicks(){
     if(!B.pool||Math.abs(d)<px)continue;
     if(d<0){const sh=Math.min(p.sh,Math.ceil(-d/px));fee+=sh*px*.001;tr.push({x,act:'SELL',sh,v:-sh*px,cur,amt})}else tr.push({x,act:'BUY',sh:Math.floor(d/px),v:Math.floor(d/px)*px,cur,amt})}
   tr.sort((a,b)=>(a.act==='SELL'?0:1)-(b.act==='SELL'?0:1)||Math.abs(b.v)-Math.abs(a.v));
+  {let avail=(+cash||0)+tr.filter(t=>t.act==='SELL').reduce((a,t)=>a+Math.abs(t.v)*.999,0);const want=tr.filter(t=>t.act==='BUY').reduce((a,t)=>a+t.v,0);
+   if(want>avail&&want>0)for(const t of tr)if(t.act==='BUY'){const px=t.v/Math.max(1,t.sh);t.sh=Math.floor(t.sh*avail/want);t.v=t.sh*px}}  // buys can't spend more than the sales bring in
   {const sig=tr.map(t=>t.act+':'+t.x.acr).sort().join(','),show=!!sig&&sig!==LS.get('tst_moveAck','');moveSig=sig;
    $('#moveBand').hidden=!show;document.querySelector('nav a[data-v="picks"]')?.classList.toggle('alert',show);
    if(show)$('#moveTxt').textContent=tr.map(t=>`${t.act==='SELL'?'Sell':'Buy'} ${t.x.acr} (${big(Math.abs(t.v))})`).join(', ')+'. Sell first, then buy.';}
@@ -1013,7 +1015,8 @@ function monthState(D,roi){
   for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
   for(const t of D.tx||[]){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
     if(t.type==='dep'){if(isFirst(t.ts))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
-  let base=0,start=0;for(const o of Object.values(R)){o.base=Math.max(0,o.start+o.dep1-o.wd-o.fee);base+=o.base;start+=o.start}
+  // a withdrawal bigger than the money earning this month comes out of money waiting to earn next month
+  let base=0,start=0;for(const o of Object.values(R)){const out=o.wd+o.fee,earn=o.start+o.dep1;o.base=Math.max(0,earn-out);o.dep=Math.max(0,o.dep-Math.max(0,out-earn));base+=o.base;start+=o.start}
   for(const o of Object.values(R)){o.earn=roi!=null?o.base*roi:null;o.bal=o.base+(o.earn||0)+o.dep}
   return{rows:R,base,start};
 }
@@ -1024,13 +1027,16 @@ function closeMonth(D,roi,gain){ // lock in the month and start the next one
     const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
   D.months.push([cur,Math.round(MS.base),Math.round(gain),+(roi*100).toFixed(4)]);D.cur=nx;D.mtd=null;D.updated=Date.now();
 }
+// sell fees already charged to investors who withdrew; Torn also counts them in the fund's fees, so they're added back to the gain
+function feesCharged(D,untilTs){let f=0;for(const t of D.tx||[])if(t.ym===D.cur&&t.type==='wd'&&t.fee&&t.ts<=untilTs)f+=t.fee;return f}
 // what the public pages may show: fund totals only, no names
 function fundAgg(D){
   const MS=monthState(D,null);let dep=0,nAct=0,earned=0,nFormer=0;
   for(const o of Object.values(MS.rows)){dep+=o.dep;if(o.base>0||o.dep>0)nAct++}
   for(const[n,h]of Object.entries(D.hist||{})){for(const[ym,s,e]of h)if(ym<D.cur&&e>0)earned+=e-s;
     const o=MS.rows[n];if(!(o&&(o.base>0||o.dep>0))&&h.some(r=>r[0]<D.cur))nFormer++}
-  return{v:1,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),updated:D.updated||0};
+  const wfees=(D.tx||[]).filter(t=>t.ym===D.cur&&t.type==='wd'&&t.fee).map(t=>[t.ts,t.fee]);
+  return{v:1,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
 }
 // one investor's own records, for their secret link
 function personal(D,name){return{v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0}}
@@ -1061,7 +1067,7 @@ async function publishFiles(D,secret){
   for(const[n,tok]of Object.entries(D.tokens))files[`investors/p/${await fileId(tok)}.json`]=await lock(personal(D,n),tok);
   return files;
 }
-return{isFirst,ymAdd,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
+return{isFirst,ymAdd,feesCharged,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
 })();
 
 /* ---------- ledger: the fund's records (single source of truth, locked with your Torn key) ---------- */
@@ -1072,13 +1078,13 @@ async function pullLive(){try{const r=await fetch(LIVE_URL+'?t='+Date.now(),{cac
 const curYmNow=()=>{const d=new Date();return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 let DATA=(()=>{const l=LS.get('tst_data',null);return l&&l.v?l:{v:1,cur:curYmNow(),hist:{},months:[],tx:[],updated:0,empty:true}})();
 const saveData=()=>{if(DATA.empty)return;DATA.updated=Date.now();LS.set('tst_data',DATA)};
-let dataMsg='';
+let dataMsg='',remoteSeen=LS.get('tst_remoteSeen',0);
 async function pullData(){ // take the published records if they're newer than this browser's
   const k=typeof key!=='undefined'?key:'';if(!k)return false;
   try{
     const r=await fetch(RAW+'records.json?t='+Date.now(),{cache:'no-store'});
     if(r.ok){const box=await r.json();let j;try{j=await FUNDCORE.unlock(box,k)}catch(e){dataMsg='!The fund records are locked with a different Torn API key than the one saved in this browser.';return false}
-      dataMsg='';if(j&&j.v&&(j.updated||0)>(DATA.updated||0)){DATA=j;LS.set('tst_data',DATA);return true}return false}
+      dataMsg='';remoteSeen=Math.max(remoteSeen,j.updated||0);if(j&&j.v&&(j.updated||0)>(DATA.updated||0)){DATA=j;LS.set('tst_data',DATA);return true}return false}
     if(r.status===404&&!DATA.empty){markDirty();return false}
     if(DATA.empty){const o=await fetch(RAW+'data.json?t='+Date.now(),{cache:'no-store'});if(o.ok){const j=await o.json();if(j&&j.v){DATA=j;LS.set('tst_data',DATA);markDirty();return true}}}
   }catch(e){}
@@ -1284,6 +1290,10 @@ async function publishNow(reason){
   if(DATA.empty){pubMsg='!The fund records haven\'t loaded in this browser yet.';renderPub();return false}
   if(!key){pubMsg='!Add your Torn API key first; it locks the fund records.';renderPub();return false}
   try{
+    // someone else (the month close, or another device) may have saved newer records since this browser last loaded them
+    {const r=await fetch(RAW+'records.json?t='+Date.now(),{cache:'no-store'});if(r.ok){let rem=null;try{rem=await FUNDCORE.unlock(await r.json(),key)}catch(e){}
+      if(rem&&(rem.updated||0)>remoteSeen&&(rem.updated||0)!==(DATA.updated||0)){DATA=rem;LS.set('tst_data',DATA);remoteSeen=rem.updated;LS.set('tst_remoteSeen',remoteSeen);pubDirty=false;LS.set('tst_pubDirty',false);render();
+        pubMsg='!Newer records were saved elsewhere (another device or the automatic month close), so this browser loaded them instead of overwriting. Please redo your last change.';renderPub();return false}}}
     const files=await FUNDCORE.publishFiles(DATA,key);saveData();files['investors/records.json']=await FUNDCORE.lock(DATA,key);
     const api='https://api.github.com/repos/Zynfire/darkfire-stonks',hd={Authorization:'Bearer '+gh,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
     const gj=async(u,o)=>{const r=await fetch(api+u,{...o,headers:{...hd,...(o&&o.body?{'Content-Type':'application/json'}:{})},cache:'no-store'});
@@ -1296,7 +1306,7 @@ async function publishNow(reason){
       const nc=await gj('/git/commits',{method:'POST',body:JSON.stringify({message:'Update investor records ('+reason+')',tree:nt.sha,parents:[base]})});
       try{await gj('/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:nc.sha})});break}catch(e){if(a)throw e}
     }
-    pubAt=Date.now();LS.set('tst_pubAt',pubAt);pubDirty=false;LS.set('tst_pubDirty',false);pubMsg='';renderPub();return true;
+    remoteSeen=DATA.updated;LS.set('tst_remoteSeen',remoteSeen);pubAt=Date.now();LS.set('tst_pubAt',pubAt);pubDirty=false;LS.set('tst_pubDirty',false);pubMsg='';renderPub();return true;
   }catch(e){pubMsg='!Couldn\'t update the investor page: '+e.message;renderPub();return false}
 }
 function autoPublish(){if(gh&&pubDirty)publishNow('records changed')}

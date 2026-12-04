@@ -280,7 +280,8 @@ function monthState(D,roi){
   for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
   for(const t of D.tx||[]){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
     if(t.type==='dep'){if(isFirst(t.ts))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
-  let base=0,start=0;for(const o of Object.values(R)){o.base=Math.max(0,o.start+o.dep1-o.wd-o.fee);base+=o.base;start+=o.start}
+  // a withdrawal bigger than the money earning this month comes out of money waiting to earn next month
+  let base=0,start=0;for(const o of Object.values(R)){const out=o.wd+o.fee,earn=o.start+o.dep1;o.base=Math.max(0,earn-out);o.dep=Math.max(0,o.dep-Math.max(0,out-earn));base+=o.base;start+=o.start}
   for(const o of Object.values(R)){o.earn=roi!=null?o.base*roi:null;o.bal=o.base+(o.earn||0)+o.dep}
   return{rows:R,base,start};
 }
@@ -291,13 +292,16 @@ function closeMonth(D,roi,gain){ // lock in the month and start the next one
     const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
   D.months.push([cur,Math.round(MS.base),Math.round(gain),+(roi*100).toFixed(4)]);D.cur=nx;D.mtd=null;D.updated=Date.now();
 }
+// sell fees already charged to investors who withdrew; Torn also counts them in the fund's fees, so they're added back to the gain
+function feesCharged(D,untilTs){let f=0;for(const t of D.tx||[])if(t.ym===D.cur&&t.type==='wd'&&t.fee&&t.ts<=untilTs)f+=t.fee;return f}
 // what the public pages may show: fund totals only, no names
 function fundAgg(D){
   const MS=monthState(D,null);let dep=0,nAct=0,earned=0,nFormer=0;
   for(const o of Object.values(MS.rows)){dep+=o.dep;if(o.base>0||o.dep>0)nAct++}
   for(const[n,h]of Object.entries(D.hist||{})){for(const[ym,s,e]of h)if(ym<D.cur&&e>0)earned+=e-s;
     const o=MS.rows[n];if(!(o&&(o.base>0||o.dep>0))&&h.some(r=>r[0]<D.cur))nFormer++}
-  return{v:1,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),updated:D.updated||0};
+  const wfees=(D.tx||[]).filter(t=>t.ym===D.cur&&t.type==='wd'&&t.fee).map(t=>[t.ts,t.fee]);
+  return{v:1,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
 }
 // one investor's own records, for their secret link
 function personal(D,name){return{v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0}}
@@ -328,7 +332,7 @@ async function publishFiles(D,secret){
   for(const[n,tok]of Object.entries(D.tokens))files[`investors/p/${await fileId(tok)}.json`]=await lock(personal(D,n),tok);
   return files;
 }
-return{isFirst,ymAdd,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
+return{isFirst,ymAdd,feesCharged,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
 })();
 
 
