@@ -1,0 +1,37 @@
+name: Trade alerts
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: trade-alerts
+  cancel-in-progress: false
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Last alert sent
+        uses: actions/cache/restore@v4
+        with:
+          path: alert-state
+          key: alert-${{ github.run_id }}
+          restore-keys: alert-
+      - name: Check the forecast
+        run: node .github/scripts/alerts.mjs
+        env:
+          TORN_KEY: ${{ secrets.TORN_KEY }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          PICKS_N: ${{ vars.PICKS_N }}
+      - name: Remember it
+        if: always() && hashFiles('alert-state/last.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: alert-state
+          key: alert-${{ github.run_id }}

@@ -1,0 +1,41 @@
+name: Live fund figures
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: live-figures
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Work out this month so far
+        run: node .github/scripts/live.mjs
+        env:
+          TORN_KEY: ${{ secrets.TORN_KEY }}
+      - name: Save a closed month
+        if: hashFiles('out/closed') != ''
+        run: |
+          git config user.name "fund-bot"
+          git config user.email "fund-bot@users.noreply.github.com"
+          git add -A investors
+          git commit -m "Close month"
+          git push
+      - name: Publish live figures
+        if: hashFiles('out/live.json') != ''
+        run: |
+          cd out
+          git init -q -b live
+          git config user.name "fund-bot"
+          git config user.email "fund-bot@users.noreply.github.com"
+          git add live.json
+          git commit -qm "Live figures"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live

@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>39th Street Stock Fund · Investors</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&family=Exo+2:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a starship trading console; calm, exact, a little theatrical
+   IDEA: a holographic HUD over the Torn City exchange
+   PICTURE: glowing price trace and the strategy's equity curve as the hero lines
+   COLOUR and TYPE: deep space black-blue, cyan for signal, mint up, magenta down, amber for money; Orbitron mark, Rajdhani figures, Exo 2 text
+   LAYOUT: glass top bar with three views; KPI strip; one hero chart; tables in bracketed glass panels */
+:root{color-scheme:dark;--bg:#03050b;--panel:rgba(10,18,34,.72);--panel2:rgba(14,26,48,.9);--line:rgba(90,200,255,.14);--line2:rgba(90,210,255,.42);
+--ink:#e8f5ff;--mut:#7d91ab;--cy:#38e8ff;--up:#2dffb0;--dn:#ff4f86;--amb:#ffc94d;--vi:#9b8cff;--hi:rgba(56,232,255,.08);--glow:0 0 18px rgba(56,232,255,.35)}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.5 "Exo 2",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;min-height:100vh;
+background:radial-gradient(1100px 520px at 85% -8%,rgba(56,232,255,.14),transparent 62%),radial-gradient(900px 600px at -12% 108%,rgba(155,140,255,.13),transparent 60%),
+linear-gradient(rgba(90,200,255,.045) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(90,200,255,.045) 1px,transparent 1px) 0 0/44px 44px,var(--bg)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);z-index:50}
+.band{padding:16px max(4vw,14px)}
+header{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px max(4vw,14px);background:rgba(4,8,18,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--cy),var(--vi),transparent);opacity:.8}
+header h1{font:800 22px/1 Orbitron,sans-serif;margin:0;letter-spacing:.06em;color:var(--ink)}
+header h1 b{color:var(--cy);text-shadow:var(--glow)}
+nav{display:flex;gap:2px}
+nav a{color:var(--mut);text-decoration:none;padding:8px 14px;min-height:40px;display:flex;align-items:center;font:600 16px Rajdhani,sans-serif;letter-spacing:.08em;border-bottom:2px solid transparent}
+nav a:hover{color:var(--ink)}
+nav a.on{color:var(--cy);border-bottom-color:var(--cy);text-shadow:var(--glow)}
+.live{display:flex;align-items:center;gap:8px;font:500 14px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.04em}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy);animation:pulse 2s infinite}
+.dot.off{background:#56637a;box-shadow:none;animation:none}.dot.err{background:var(--dn);box-shadow:0 0 10px var(--dn);animation:none}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.sp{flex:1}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;font-size:15px;color:inherit;border-radius:6px}
+header button,header select,.btn{background:rgba(56,232,255,.04);color:var(--ink);border:1px solid var(--line2);min-height:40px;padding:0 13px;cursor:pointer;font:600 15px Rajdhani,sans-serif;letter-spacing:.05em}
+header select option{background:#0a1222}
+header button:hover,.btn:hover,header select:hover{background:rgba(56,232,255,.12);box-shadow:var(--glow)}
+.btn.pri{background:linear-gradient(90deg,rgba(56,232,255,.25),rgba(155,140,255,.25));border-color:var(--cy)}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.msg{margin:0;padding:10px max(4vw,14px);font-size:14px;background:rgba(56,232,255,.07);border-bottom:1px solid var(--line)}
+.msg.bad{background:rgba(255,79,134,.12);color:#ffd3e0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
+.kpi,.panel{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:4px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.kpi::before,.panel::before,.kpi::after,.panel::after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--cy);opacity:.7;pointer-events:none}
+.kpi::before,.panel::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.kpi::after,.panel::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.kpi{padding:12px 14px}
+.kpi span{display:block;font:600 13px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.08em}
+.kpi strong{display:block;font:700 clamp(26px,3.2vw,36px)/1.1 Rajdhani,sans-serif;white-space:nowrap;text-shadow:0 0 22px currentColor}
+.kpi strong.flat{text-shadow:none}
+.kpi small{font-size:13px;color:var(--mut)}
+.up{color:var(--up)}.dn{color:var(--dn)}.amb{color:var(--amb)}.cy{color:var(--cy)}
+h2{font:700 19px Rajdhani,sans-serif;letter-spacing:.06em;margin:0 0 10px;color:var(--ink)}
+.stack-g{display:grid;gap:14px}
+.panel{padding:16px}
+.chead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin-bottom:6px}
+.chead .big{font:700 clamp(30px,4.4vw,46px)/1 Rajdhani,sans-serif;text-shadow:var(--glow)}
+.nm{font-size:15px;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.seg button{background:none;border:0;min-height:38px;padding:0 12px;cursor:pointer;color:var(--mut);font:600 15px Rajdhani,sans-serif;letter-spacing:.05em}
+.seg button.on{background:rgba(56,232,255,.18);color:var(--cy);text-shadow:var(--glow)}
+.fig{position:relative;min-height:320px}.fig.s{min-height:220px}.fig.m{min-height:280px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:500 12px Rajdhani,sans-serif;fill:var(--mut);letter-spacing:.03em}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td{font-family:Rajdhani,sans-serif;font-size:16px;font-weight:500}
+th{font:600 13px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.07em;border-bottom-color:var(--line2)}
+#board th{cursor:pointer;user-select:none}
+th.l,td.l{text-align:left}th.on{color:var(--cy)}
+tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--hi)}tr.sel{background:var(--hi);box-shadow:inset 3px 0 0 var(--cy)}
+.ac{font-weight:700;font-size:17px;letter-spacing:.04em}.sub{display:block;font:400 13px "Exo 2",sans-serif;color:var(--mut);max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.star{background:none;border:0;cursor:pointer;font-size:18px;color:var(--mut);min-width:36px;min-height:36px}.star.on{color:var(--amb);text-shadow:0 0 10px var(--amb)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.tools input,td input{border:1px solid var(--line2);background:rgba(0,0,0,.35);padding:6px 10px;min-height:38px;color:var(--ink)}
+.tools input{width:min(260px,100%)}td input{width:170px;text-align:right;font-size:16px;font-family:Rajdhani,sans-serif}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;width:90px;display:inline-block;vertical-align:middle}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--vi),var(--cy));box-shadow:0 0 8px var(--cy)}
+.pill{display:inline-block;font:700 12px Rajdhani,sans-serif;letter-spacing:.08em;padding:1px 8px;border-radius:3px;border:1px solid var(--line2);color:var(--mut)}
+.pill.g{border-color:var(--up);color:var(--up);box-shadow:0 0 8px rgba(45,255,176,.25)}.pill.r{border-color:var(--dn);color:var(--dn);box-shadow:0 0 8px rgba(255,79,134,.25)}.pill.c{border-color:var(--cy);color:var(--cy)}.pill.a{border-color:var(--amb);color:var(--amb)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font:600 14px Rajdhani,sans-serif;color:var(--mut)}.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{position:relative;border:1px solid var(--line2);border-radius:4px;padding:14px;background:linear-gradient(180deg,rgba(56,232,255,.07),rgba(56,232,255,.01))}
+.card .rk{position:absolute;top:10px;right:12px;font:800 13px Orbitron,sans-serif;color:var(--cy);opacity:.75}
+.card .ac{font-size:24px}
+.card .exp{font:700 30px/1.1 Rajdhani,sans-serif;text-shadow:0 0 20px currentColor}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0;font-size:13px}.card dt{color:var(--mut)}.card dd{margin:0;text-align:right;font:600 14px Rajdhani,sans-serif}
+.view{display:none}.view.on{display:block}
+details summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:32px}
+dialog{border:1px solid var(--line2);border-radius:6px;background:var(--panel2);color:var(--ink);max-width:min(540px,92vw);padding:22px;box-shadow:0 0 40px rgba(56,232,255,.2)}
+dialog::backdrop{background:rgba(0,4,12,.75);backdrop-filter:blur(3px)}
+dialog input{width:100%;border:1px solid var(--line2);background:rgba(0,0,0,.4);color:var(--ink);padding:10px 12px;min-height:44px;font-size:16px;margin:6px 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+textarea.copy{position:fixed;left:-9999px}
+.tip{position:fixed;z-index:200;pointer-events:none;background:rgba(5,10,22,.96);border:1px solid var(--cy);border-radius:5px;padding:8px 11px;min-width:150px;box-shadow:var(--glow);font:500 14px Rajdhani,sans-serif;color:var(--ink)}
+.tip .th{font-weight:700;color:var(--cy);margin-bottom:4px;letter-spacing:.04em}
+.tip .tr{display:flex;justify-content:space-between;gap:14px}.tip .tr span{color:var(--mut)}.tip .tr i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:middle}
+svg{touch-action:pan-y}
+.panel{padding-top:40px}
+.ptools{position:absolute;top:6px;right:8px;display:flex;align-items:center;gap:2px;z-index:3}
+.pt{background:none;border:0;color:var(--mut);min-width:32px;min-height:32px;cursor:pointer;border-radius:4px;font-size:16px;line-height:1}
+.pt:hover:not(:disabled){color:var(--cy);background:var(--hi)}.pt:disabled{opacity:.3;cursor:default}.pt.drag{cursor:grab}
+.ptitle{display:none;font:700 17px Rajdhani,sans-serif;letter-spacing:.06em;color:var(--ink);margin-right:auto}
+.panel.collapsed{padding:10px 16px;min-height:0}.panel.collapsed>*:not(.ptools){display:none!important}
+.panel.collapsed>.ptools{position:static;width:100%}.panel.collapsed .ptitle{display:block}.panel.collapsed .pt[data-act="col"]{transform:rotate(-90deg)}
+.panel.uhide{display:none!important}.panel.dragging{opacity:.45;outline:1px dashed var(--cy)}
+.crow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.crow label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.crow input[type=checkbox],#custCompact{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--cy)}
+.sw{width:34px;height:34px;border-radius:50%;border:2px solid transparent;background:var(--c);cursor:pointer;box-shadow:0 0 12px var(--c)}.sw.on{border-color:#fff}
+body.compact .band{padding:10px max(3vw,10px)}body.compact .panel{padding:36px 12px 12px}body.compact th,body.compact td{padding:6px 8px}body.compact .kpi{padding:8px 10px}body.compact .kpi strong{font-size:clamp(22px,2.6vw,28px)}body.compact .stack-g{gap:10px}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px}
+.inputs label[hidden]{display:none}
+.inputs label{display:flex;flex-direction:column;gap:4px;font:600 13px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.06em}
+.inputs input,.inputs select{border:1px solid var(--line2);background:rgba(0,0,0,.35);color:var(--ink);padding:8px 10px;min-height:42px;font:500 17px Rajdhani,sans-serif}
+.inputs select option,#invSel option{background:#0a1222}
+.sharebox{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sharebox code{background:rgba(0,0,0,.4);border:1px solid var(--line2);padding:8px 10px;border-radius:4px;font-size:14px}
+.steps{margin:0 0 12px;padding-left:20px;color:var(--ink)}
+.intro{position:relative;background:linear-gradient(135deg,rgba(56,232,255,.07),rgba(155,140,255,.04) 60%,rgba(10,18,34,.72));border:1px solid var(--line);border-radius:4px;padding:22px 24px 24px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.intro::before,.intro::after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--cy);opacity:.7;pointer-events:none}
+.intro::before{top:-1px;left:-1px;border-right:0;border-bottom:0}.intro::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.intro-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.intro-h h2{margin:0;font-size:22px}.intro-h p{margin:0;color:var(--mut);font-size:15px}
+.intro-g{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.intro-g li{display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:rgba(0,0,0,.22);border:1px solid var(--line);border-top:2px solid var(--cy);border-radius:4px}
+.intro-g .ix{font:700 13px Orbitron,sans-serif;color:var(--cy);letter-spacing:.12em;opacity:.85}
+.intro-g b{font:700 18px/1.2 Rajdhani,sans-serif;letter-spacing:.03em;color:var(--ink)}
+.intro-g span:last-child{font-size:14px;line-height:1.5;color:var(--mut)}
+@media(max-width:1000px){.intro-g{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.intro{padding:18px 16px}.intro-g{grid-template-columns:1fr}}
+textarea{width:100%;font:14px/1.4 "Exo 2",sans-serif;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line2);border-radius:6px;padding:10px}
+#recPrev input,#recPrev select{width:auto;min-height:34px;font-size:15px}#recPrev input[type=checkbox]{width:18px;height:18px;min-height:0}
+.kpi small{display:block}
+table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table.hist th{font-size:14px}
+.pubok{color:var(--up)}.puberr{color:var(--dn)}.steps li{margin:2px 0}
+
+@media(max-width:600px){header h1{font-size:18px}.hide-s{display:none}th,td{padding:7px 6px}td input{width:130px}}
+</style></head><body>
+<header>
+  <h1>39th Street <b>Stock</b> Fund</h1>
+  <span class="live" style="font-size:16px">Investor report</span>
+  <span class="sp"></span>
+  <div class="ctl"><button id="custBtn" aria-label="Customize layout">Customize</button></div>
+</header>
+<main class="view on" id="v-investors">
+<section class="band" style="padding-bottom:0"><div class="intro">
+  <div class="intro-h"><h2>How the fund works</h2><p>One shared pool of Torn stocks, managed for the best net return each month.</p></div>
+  <ul class="intro-g">
+    <li><span class="ix">01</span><b>No fees</b><span>Every dollar the fund earns goes to its investors.</span></li>
+    <li><span class="ix">02</span><b>Same return for everyone</b><span>Each month's return is applied to every balance by the same percentage.</span></li>
+    <li><span class="ix">03</span><b>Money moves on the 1st</b><span>Deposits and withdrawals happen on the 1st. Money added mid-month starts earning the month after; withdrawals cover Torn's 0.1% sell fee.</span></li>
+    <li><span class="ix">04</span><b>Fully transparent</b><span>Fund totals and every monthly return are public. Each investor gets a private link to their own account, updated every few minutes.</span></li>
+  </ul></div></section>
+<section class="band"><p class="msg bad" id="linkMsg" hidden></p><div class="kpis" id="ik"></div></section>
+<section class="band" style="padding-top:0"><div class="stack-g" id="sg-inv">
+  <div class="panel" data-pid="inv-detail" data-title="Your account" id="invDetailP" hidden>
+    <div class="tools"><h2 style="margin:0" id="invName">Investor</h2><span class="sp"></span><span class="note" style="margin:0" id="invAsOf"></span></div>
+    <div class="kpis" id="invDK" style="margin-bottom:12px"></div>
+    <div class="legend"><span><i style="background:var(--cy)"></i>Balance</span><span><i style="background:var(--vi)"></i>Money put in so far</span></div>
+    <div class="fig s"><svg id="invChart" role="img" aria-label="Balance history"></svg></div>
+    <div id="invTx"></div>
+    <div class="scroll" style="margin-top:12px"><table id="invFlows"></table></div>
+  </div>
+  <div class="panel" data-pid="inv-proj" data-title="Growth calculator">
+    <h2>Growth calculator</h2>
+    <div class="inputs">
+      <label>Starting balance<input id="pjStart" inputmode="numeric"></label>
+      <label>Added each month<input id="pjDep" inputmode="numeric" placeholder="0"></label>
+      <label>Time<select id="pjYears"><option value="1">1 year</option><option value="2">2 years</option><option value="3">3 years</option><option value="5">5 years</option><option value="10">10 years</option></select></label>
+      <label>Monthly return<select id="pjBasis"></select></label>
+      <label id="pjCustomW" hidden>Custom % a month<input id="pjCustom" inputmode="decimal"></label>
+    </div>
+    <div class="kpis" id="projK" style="margin-bottom:12px"></div>
+    <div class="legend"><span><i style="background:var(--up)"></i>Projected balance</span><span><i style="background:var(--vi)"></i>Money put in</span></div>
+    <div class="fig s"><svg id="projChart" role="img" aria-label="Projected growth"></svg></div>
+    <p class="note">Projects the balance with returns added monthly and deposits at each month end, at the rate chosen above. Past returns don't guarantee future returns; months can be lower or negative.</p>
+  </div>
+  <div class="panel" data-pid="inv-roi" data-title="Monthly returns">
+    <h2>Fund return each month</h2>
+    <div class="fig s"><svg id="invRoi" role="img" aria-label="Fund return by month"></svg></div>
+  </div>
+  
+</div></section>
+</main>
+<footer class="band note" style="padding-top:0">Figures come from the fund's records and update as deposits, withdrawals and returns are recorded. Past returns don't guarantee future returns.</footer>
+<dialog id="custDlg">
+  <h2>Customize</h2>
+  <p class="note" style="margin-top:0">Show, hide or reorder the sections on this tab. You can also drag a section by its ⠿ handle, or collapse it with ▾. Saved on this device.</p>
+  <div id="custList"></div>
+  <h2 style="margin-top:16px;font-size:16px">Accent color</h2><div class="row" id="custAcc"></div>
+  <label class="row" style="margin-top:14px;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" id="custCompact"> Compact layout</label>
+  <div class="row" style="margin-top:16px"><button class="btn" id="custReset">Reset layout</button><span class="sp"></span><button class="btn pri" id="custClose">Done</button></div>
+</dialog>
+<textarea class="copy" id="clip" aria-hidden="true"></textarea>
+<script>
+{
+const $=s=>document.querySelector(s);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=(n,dp=2)=>n==null||!isFinite(n)?'n/a':(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});
+const big=n=>{if(n==null||!isFinite(n))return'n/a';const a=Math.abs(n),s=n<0?'-$':'$';for(const[v,u]of[[1e12,'t'],[1e9,'b'],[1e6,'m'],[1e3,'k']])if(a>=v)return s+(a/v).toFixed(a/v>=100?0:a/v>=10?1:2)+u;return s+a.toFixed(0)};
+const pct=(x,dp=2)=>x==null||!isFinite(x)?'n/a':(x>0?'+':'')+(x*100).toFixed(dp)+'%';
+const cls=x=>x>0?'up':x<0?'dn':'';
+const ago=ms=>{const s=Math.round(ms/1e3);return s<60?s+'s':s<3600?Math.round(s/60)+'m':Math.round(s/3600)+'h'};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const monthTs=(y,m)=>Date.UTC(y,m-1,1)/1e3;
+const ymOf=d=>[d.getUTCFullYear(),d.getUTCMonth()+1];
+const ymLabel=(y,m)=>new Date(Date.UTC(y,m-1,1)).toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
+const addM=(y,m,k)=>{const d=new Date(Date.UTC(y,m-1+k,1));return ymOf(d)};
+function kpis(el,k){$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('')}
+const GLOW='<filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+/* ---------- hover tooltips ---------- */
+const tip=document.createElement('div');tip.className='tip';tip.hidden=true;document.body.appendChild(tip);
+function showTip(html,x,y){tip.innerHTML=html;tip.hidden=false;const r=tip.getBoundingClientRect();let L=x+16,T=y+16;if(L+r.width>innerWidth-8)L=x-r.width-16;if(T+r.height>innerHeight-8)T=y-r.height-16;tip.style.left=Math.max(4,L)+'px';tip.style.top=Math.max(4,T)+'px'}
+function hideTip(){tip.hidden=true}
+// xs: x pixel of each data point (ascending); fn(i) -> {html, y0, y1, marks:[{y,c,x?}], band:{x,w}}
+function hover(svg,xs,fn){
+  if(!xs.length){svg.onpointermove=svg.onpointerleave=null;return}
+  const move=e=>{const b=svg.getBoundingClientRect(),mx=e.clientX-b.left;let lo=0,hi=xs.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(xs[m]<mx)lo=m;else hi=m}
+    const i=Math.abs(xs[lo]-mx)<=Math.abs(xs[hi]-mx)?lo:hi,r=fn(i);if(!r)return;
+    let g=svg.querySelector('g.hov');if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','hov');svg.appendChild(g)}
+    g.innerHTML=(r.band?`<rect x="${r.band.x}" y="${r.y0}" width="${r.band.w}" height="${r.y1-r.y0}" fill="var(--cy)" opacity=".08"/>`:`<line x1="${xs[i]}" x2="${xs[i]}" y1="${r.y0}" y2="${r.y1}" stroke="var(--ink)" stroke-opacity=".4" stroke-dasharray="3 3"/>`)+
+      (r.marks||[]).map(m=>`<circle cx="${m.x??xs[i]}" cy="${m.y}" r="5" fill="${m.c}" stroke="#03050b" stroke-width="2"/>`).join('');
+    showTip(r.html,e.clientX,e.clientY)};
+  svg.onpointermove=move;svg.onpointerdown=move;svg.onpointerleave=()=>{hideTip();svg.querySelector('g.hov')?.remove()};
+}
+const tipRow=(label,val,color)=>`<div class="tr"><span>${color?`<i style="background:${color}"></i>`:''}${esc(label)}</span><b>${esc(val)}</b></div>`;
+const fmtDay=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+
+/* ---------- layout and customization ---------- */
+const LAY=Object.assign({order:{},hidden:[],collapsed:[],accent:'cyan',compact:false},LS.get('tst_layout',{}));
+const ACC={cyan:['#38e8ff','56,232,255','Cyan'],mint:['#2dffb0','45,255,176','Mint'],violet:['#9b8cff','155,140,255','Violet'],amber:['#ffc94d','255,201,77','Amber'],magenta:['#ff5fd2','255,95,210','Magenta']};
+function applyTheme(){const a=ACC[LAY.accent]||ACC.cyan,r=document.documentElement.style;r.setProperty('--cy',a[0]);r.setProperty('--cyrgb',a[1]);r.setProperty('--glow',`0 0 18px rgba(${a[1]},.35)`);document.body.classList.toggle('compact',!!LAY.compact)}
+const saveLay=()=>LS.set('tst_layout',LAY);
+function initLayout(){
+  document.querySelectorAll('.stack-g[id]').forEach(g=>{
+    (LAY.order[g.id]||[]).forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);if(p)g.appendChild(p)});
+    g.querySelectorAll(':scope>.panel[data-pid]').forEach(p=>{
+      if(!p.querySelector(':scope>.ptools')){const t=document.createElement('div');t.className='ptools';const ttl=esc(p.dataset.title||'section');
+        t.innerHTML=`<span class="ptitle">${ttl}</span><button class="pt" data-act="col" aria-label="Collapse or expand ${ttl}" title="Collapse or expand">▾</button><button class="pt drag" draggable="true" aria-label="Drag to move ${ttl}" title="Drag to move">⠿</button>`;p.prepend(t)}
+      p.classList.toggle('collapsed',LAY.collapsed.includes(p.dataset.pid));p.classList.toggle('uhide',LAY.hidden.includes(p.dataset.pid));
+    });
+  });
+  applyTheme();
+}
+let dragP=null;
+document.addEventListener('dragstart',e=>{const h=e.target.closest?.('.pt.drag');if(!h)return;dragP=h.closest('.panel');dragP.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragP.dataset.pid||'');e.dataTransfer.setDragImage(dragP,24,24)}catch(_){}});
+document.addEventListener('dragover',e=>{if(!dragP)return;const g=dragP.parentElement,o=e.target.closest?.('.panel[data-pid]');if(!o||o===dragP||o.parentElement!==g)return;e.preventDefault();const r=o.getBoundingClientRect();g.insertBefore(dragP,e.clientY<r.top+r.height/2?o:o.nextSibling)});
+document.addEventListener('drop',e=>{if(dragP)e.preventDefault()});
+document.addEventListener('dragend',()=>{if(!dragP)return;dragP.classList.remove('dragging');const g=dragP.parentElement;LAY.order[g.id]=[...g.querySelectorAll(':scope>.panel[data-pid]')].map(p=>p.dataset.pid);saveLay();dragP=null;redrawAll()});
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.pt[data-act="col"]');if(c){const p=c.closest('.panel'),id=p.dataset.pid;p.classList.toggle('collapsed');LAY.collapsed=LAY.collapsed.filter(x=>x!==id);if(p.classList.contains('collapsed'))LAY.collapsed.push(id);saveLay();redrawAll();return}
+  const mv=e.target.closest('[data-mv]');if(mv){const g=document.getElementById(mv.dataset.g),p=g.querySelector(`:scope>[data-pid="${mv.dataset.pid}"]`),sib=mv.dataset.mv==='up'?p.previousElementSibling:p.nextElementSibling;if(sib){mv.dataset.mv==='up'?g.insertBefore(p,sib):g.insertBefore(sib,p)}LAY.order[g.id]=[...g.querySelectorAll(':scope>.panel[data-pid]')].map(x=>x.dataset.pid);saveLay();openCustom();redrawAll();return}
+  const ac=e.target.closest('[data-accent]');if(ac){LAY.accent=ac.dataset.accent;saveLay();applyTheme();openCustom();redrawAll();return}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.matches('[data-show]')){const id=t.dataset.show;LAY.hidden=LAY.hidden.filter(x=>x!==id);if(!t.checked)LAY.hidden.push(id);saveLay();initLayout();redrawAll()}
+  if(t.matches('#custCompact')){LAY.compact=t.checked;saveLay();applyTheme();redrawAll()}
+});
+function openCustom(){
+  const d=$('#custDlg'),gs=[...document.querySelectorAll('.view.on .stack-g[id]')];
+  $('#custList').innerHTML=gs.map(g=>[...g.querySelectorAll(':scope>.panel[data-pid]')].map((p,i,a)=>`<div class="crow"><label><input type="checkbox" data-show="${esc(p.dataset.pid)}" ${LAY.hidden.includes(p.dataset.pid)?'':'checked'}> ${esc(p.dataset.title||p.dataset.pid)}</label><span class="sp"></span><button class="pt" data-mv="up" data-g="${g.id}" data-pid="${esc(p.dataset.pid)}" ${i?'':'disabled'} aria-label="Move up">↑</button><button class="pt" data-mv="down" data-g="${g.id}" data-pid="${esc(p.dataset.pid)}" ${i<a.length-1?'':'disabled'} aria-label="Move down">↓</button></div>`).join('')).join('');
+  $('#custAcc').innerHTML=Object.entries(ACC).map(([k,v])=>`<button class="sw ${LAY.accent===k?'on':''}" data-accent="${k}" style="--c:${v[0]}" aria-label="${v[2]} accent" title="${v[2]}"></button>`).join('');
+  $('#custCompact').checked=!!LAY.compact;
+  if(!d.open)d.showModal();
+}
+function resetLayout(){const keep={accent:'cyan',compact:false};Object.assign(LAY,{order:{},hidden:[],collapsed:[]},keep);saveLay();location.reload()}
+
+/* ---------- fund core: shared by the dashboard, the investor page and the background job ---------- */
+const FUNDCORE=(()=>{
+const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1;
+const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+// This month's state. Money in or out on the 1st changes what earns this month; deposits after the 1st start earning next month;
+// withdrawals (and their 0.1% sell fee) stop earning as soon as they happen.
+function monthState(D,roi){
+  const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
+  for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
+  for(const t of D.tx||[]){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
+    if(t.type==='dep'){if(isFirst(t.ts))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
+  let base=0,start=0;for(const o of Object.values(R)){o.base=Math.max(0,o.start+o.dep1-o.wd-o.fee);base+=o.base;start+=o.start}
+  for(const o of Object.values(R)){o.earn=roi!=null?o.base*roi:null;o.bal=o.base+(o.earn||0)+o.dep}
+  return{rows:R,base,start};
+}
+function closeMonth(D,roi,gain){ // lock in the month and start the next one
+  const cur=D.cur,MS=monthState(D,roi),nx=ymAdd(cur,1);
+  for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi);
+    if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
+    const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
+  D.months.push([cur,Math.round(MS.base),Math.round(gain),+(roi*100).toFixed(4)]);D.cur=nx;D.mtd=null;D.updated=Date.now();
+}
+// what the public pages may show: fund totals only, no names
+function fundAgg(D){
+  const MS=monthState(D,null);let dep=0,nAct=0,earned=0,nFormer=0;
+  for(const o of Object.values(MS.rows)){dep+=o.dep;if(o.base>0||o.dep>0)nAct++}
+  for(const[n,h]of Object.entries(D.hist||{})){for(const[ym,s,e]of h)if(ym<D.cur&&e>0)earned+=e-s;
+    const o=MS.rows[n];if(!(o&&(o.base>0||o.dep>0))&&h.some(r=>r[0]<D.cur))nFormer++}
+  return{v:1,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),updated:D.updated||0};
+}
+// one investor's own records, for their secret link
+function personal(D,name){return{v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0}}
+const C=globalThis.crypto,enc=new TextEncoder(),dec=new TextDecoder();
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function keyFor(secret,salt){
+  const base=await C.subtle.importKey('raw',enc.encode(secret),'PBKDF2',false,['deriveKey']);
+  return C.subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function lock(obj,secret){
+  const salt=C.getRandomValues(new Uint8Array(16)),iv=C.getRandomValues(new Uint8Array(12)),k=await keyFor(secret,salt);
+  const ct=await C.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(obj)));
+  return{v:1,salt:b64(salt),iv:b64(iv),ct:b64(ct)};
+}
+async function unlock(box,secret){
+  const k=await keyFor(secret,unb64(box.salt));
+  return JSON.parse(dec.decode(await C.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},k,unb64(box.ct))));
+}
+async function fileId(token){const h=new Uint8Array(await C.subtle.digest('SHA-256',enc.encode('39th-fund|'+token)));return[...h.slice(0,12)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const newToken=()=>b64(C.getRandomValues(new Uint8Array(18))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+// every file the site needs, from the full records. secret = the Torn API key that locks the full records.
+async function publishFiles(D,secret){
+  D.tokens=D.tokens||{};
+  for(const n of Object.keys(D.hist||{}))if(!D.tokens[n])D.tokens[n]=newToken();
+  for(const t of D.tx||[])if(!D.tokens[t.name])D.tokens[t.name]=newToken();
+  const files={'investors/records.json':await lock(D,secret),'investors/fund.json':fundAgg(D)};
+  for(const[n,tok]of Object.entries(D.tokens))files[`investors/p/${await fileId(tok)}.json`]=await lock(personal(D,n),tok);
+  return files;
+}
+return{isFirst,ymAdd,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
+})();
+
+
+const RAW='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/main/investors/',LIVE_URL='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/live/live.json';
+let LIVE=null,FUNDPUB=null,DATA={v:1,cur:'',months:[],hist:{},tx:[]},TOKEN=location.hash.slice(1);
+const getJ=async u=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()};
+const monthState=roi=>FUNDCORE.monthState(DATA,roi),isFirst=FUNDCORE.isFirst;
+async function load(){
+  try{LIVE=await getJ(LIVE_URL)}catch(e){}
+  try{FUNDPUB=await getJ(RAW+'fund.json')}catch(e){}
+  if(!FUNDPUB)return false;
+  if(TOKEN){try{const box=await getJ(RAW+'p/'+(await FUNDCORE.fileId(TOKEN))+'.json');const P=await FUNDCORE.unlock(box,TOKEN);DATA=P;$('#linkMsg').hidden=true}
+    catch(e){DATA={v:1,cur:FUNDPUB.cur,months:FUNDPUB.months,hist:{},tx:[]};const m=$('#linkMsg');m.hidden=false;m.textContent='This personal link doesn’t work anymore. Ask the fund manager for a new one.'}}
+  else DATA={v:1,cur:FUNDPUB.cur,months:FUNDPUB.months,hist:{},tx:[]};
+  return true;
+}
+
+/* ---------- investors ---------- */
+const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+const ymL=ym=>{const[y,m]=ym.split('-').map(Number);return ymLabel(y,m)};
+const ymDiff=(a,b)=>{const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return(y2-y1)*12+(m2-m1)};
+const sg=v=>(v>=0?'+':'')+big(v);
+const dur=n=>{const y=Math.floor(n/12),m=n%12;return[y?y+(y>1?' yrs':' yr'):'',m?m+(m>1?' mos':' mo'):''].filter(Boolean).join(' ')||'new'};
+let invSel=LS.get('tst_invSel',null),invSort=LS.get('tst_invSort',['bal',-1]),proj=Object.assign({start:null,dep:0,years:3,basis:'all',custom:1.5},LS.get('tst_proj',{}));
+if(proj.basis==='12')proj.basis='all';
+function invModel(roi){ // roi = this month's return so far (null if not known)
+  const cur=DATA.cur,closed=DATA.months.filter(r=>r[0]<cur&&r[3]!=null),rois=closed.map(r=>r[3]/100),mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+  const med=(a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0})(rois),avgAll=mean(rois),avg12=mean(rois.slice(-12)),yr=rois.slice(-12).reduce((a,r)=>a*(1+r),1)-1,pos=rois.filter(x=>x>0).length;
+  const yy=cur.slice(0,4),ytd=closed.filter(r=>r[0].startsWith(yy)).reduce((a,r)=>a*(1+r[3]/100),1)*(roi!=null?1+roi:1)-1;
+  const MS=monthState(roi),rmap={};for(const r of closed)rmap[r[0]]=r[3]/100;
+  const names=[...new Set([...Object.keys(DATA.hist),...Object.keys(MS.rows)])],prevYm=ymAdd(cur,-1),people=[];
+  for(const n of names){
+    const h=(DATA.hist[n]||[]).filter(r=>r[0]<cur),o=MS.rows[n];
+    let earned=0,best=null,prevE=0,prevYm2=null,dep=0,wd=0,twr=1,cumIn=0;const months=[];
+    for(const[ym,s,e]of h){const gain=e>0?e-s:0,added=prevYm2&&ymDiff(prevYm2,ym)===1?s-prevE:s;
+      if(prevYm2&&ymDiff(prevYm2,ym)>1&&prevE>0){wd+=prevE;cumIn-=prevE}
+      if(added>0)dep+=added;else wd-=added;cumIn+=added;earned+=gain;if(s>0)twr*=1+(e>0?e/s-1:(rmap[ym]||0));
+      if(best==null||gain>best[1])best=[ym,gain];months.push({ym,s,added,gain,e:e>0?e:0,cumIn});prevE=e>0?e:0;prevYm2=ym}
+    if(o){const carried=prevYm2&&ymDiff(prevYm2,cur)===1?prevE:0,moved=o.start-carried,added=moved+o.dep1+o.dep-o.wd-o.fee;
+      if(moved>0)dep+=moved;else wd-=moved;dep+=o.dep1+o.dep;wd+=o.wd+o.fee;cumIn+=added;if(roi!=null&&o.base>0)twr*=1+roi;
+      months.push({ym:cur,s:o.start,added,gain:o.earn,e:null,live:true,cumIn})}
+    else if(prevE>0&&prevYm2===prevYm)wd+=prevE;
+    const active=!!o&&o.bal>0,mtdE=o?o.earn:null,lifetime=earned+(mtdE||0),bal=o?o.bal:0;
+    const last=h.find(r=>r[0]===prevYm),lastE=last&&last[2]>0?last[2]-last[1]:(active?0:null);
+    people.push({n,active,o,start:o?o.start:0,bal,mtdE,lastE,earned,lifetime,netIn:active?bal-lifetime:null,dep,wd,twr:twr-1,first:months[0]?.ym||null,
+      since:months.length?ymDiff(months[0].ym,active?cur:months.at(-1).ym)+1:0,months,best,lastYm:months.at(-1)?.ym});
+  }
+  const act=people.filter(p=>p.active),total=act.reduce((a,p)=>a+p.bal,0);act.forEach(p=>p.share=total?p.bal/total:0);
+  return{cur,closed,med,avgAll,avg12,yr,ytd,pos,total,people,act,former:people.filter(p=>!p.active&&p.months.length),roi,lifetimeAll:people.reduce((a,p)=>a+p.lifetime,0)};
+}
+let IM=null;
+const fundInfo=()=>typeof FUNDPUB!=='undefined'&&FUNDPUB?FUNDPUB:FUNDCORE.fundAgg(DATA);
+const fundTotal=roi=>{const F=fundInfo();return F.base*(1+(roi||0))+F.dep};
+function renderInvestors(roi){
+  const M=IM=invModel(roi),live=M.roi!=null,F=fundInfo();
+  kpis('#ik',[
+    ['Fund at start of '+ymL(F.cur),big(F.start),`${F.nAct} investors · ${big(F.base)} earning this month`,'cy'],
+    ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
+    ['Yearly return',pct(M.yr,1),`Last 12 months compounded · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`,'up'],
+    ['Positive months',`${M.pos} of ${M.closed.length}`,'Months the fund made money','cy'],
+    ['Earned for investors',big(F.earned+(live?F.base*M.roi:0)),'Fund returns only, all investors, all time','amb'],
+    ['Investors',String(F.nAct),`${F.nFormer} former`,'']]);
+  if($('#invAsOf'))$('#invAsOf').textContent=live?`Balances include ${ymL(M.cur)} returns so far${typeof key==='undefined'&&LIVE&&LIVE.at?' · updated '+new Date(LIVE.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}`:`Balances as of the start of ${ymL(M.cur)}`;
+  const[sk,sd]=invSort,val=p=>({n:p.n.toLowerCase(),bal:p.bal,share:p.share,mtd:p.mtdE??-Infinity,last:p.lastE??-Infinity,life:p.lifetime,net:p.netIn??-Infinity,twr:p.twr,since:p.since})[sk];
+  const rows=[...M.act].sort((a,b)=>{const A=val(a),B=val(b);return(typeof A==='string'?A.localeCompare(B):A-B)*sd});
+  const C=[['n','Investor',1],['bal','Balance'],['share','Share'],['mtd','This month'],['last','Last month'],['life','Lifetime earned'],['net','Money in'],['twr','Return since joining'],['since','In fund']];
+  if($('#invT'))$('#invT').innerHTML=`<thead><tr>${C.map(([k,l,left])=>`<th data-isort="${k}" class="${left?'l':''} ${k===sk?'on':''} ${['net','twr'].includes(k)?'hide-s':''}" style="cursor:pointer">${esc(l)}${k===sk?(sd>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+    rows.map(p=>`<tr class="click ${p.n===invSel?'sel':''}" data-inv="${esc(p.n)}"><td class="l"><span class="ac">${esc(p.n)}</span></td><td><b>${esc(big(p.bal))}</b></td><td><span class="bar" style="width:60px;margin-right:6px"><i style="width:${(p.share*100).toFixed(1)}%"></i></span>${esc((p.share*100).toFixed(1)+'%')}</td><td class="${cls(p.mtdE)}">${p.mtdE==null?'<span class="note">at month end</span>':esc(sg(p.mtdE))}</td><td class="${cls(p.lastE)}">${p.lastE?esc(sg(p.lastE)):'<span class="note">new</span>'}</td><td class="${cls(p.lifetime)}">${esc(sg(p.lifetime))}</td><td class="hide-s">${esc(big(p.netIn))}</td><td class="hide-s ${cls(p.twr)}">${esc(pct(p.twr,1))}</td><td>${esc(dur(p.since))}<span class="sub">since ${esc(ymL(p.first))}</span></td></tr>`).join('')+
+    `<tr><td class="l"><b>Total</b></td><td><b>${esc(big(M.total))}</b></td><td>100%</td><td class="${cls(M.roi)}">${live?esc(sg(M.act.reduce((a,p)=>a+(p.mtdE||0),0))):''}</td><td class="up">${esc(sg(M.act.reduce((a,p)=>a+(p.lastE||0),0)))}</td><td class="up">${esc(sg(M.act.reduce((a,p)=>a+p.lifetime,0)))}</td><td class="hide-s">${esc(big(M.act.reduce((a,p)=>a+(p.netIn||0),0)))}</td><td class="hide-s"></td><td></td></tr></tbody>`;
+  if($('#invF'))$('#invF').innerHTML=M.former.length?`<thead><tr><th class="l">Investor</th><th>Lifetime earned</th><th>Months in fund</th><th class="l">Period</th></tr></thead><tbody>`+M.former.sort((a,b)=>b.lifetime-a.lifetime).map(p=>`<tr><td class="l">${esc(p.n)}</td><td class="up">${esc(sg(p.lifetime))}</td><td>${esc(p.months.length)}</td><td class="l">${esc(ymL(p.first))} to ${esc(ymL(p.lastYm))}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="note">None</td></tr></tbody>';
+  if(DATA.name)invSel=DATA.name;else if(!invSel||!M.act.find(p=>p.n===invSel))invSel=[...M.act].sort((a,b)=>b.bal-a.bal)[0]?.n||null;
+  if($('#invSel'))$('#invSel').innerHTML=M.act.map(p=>`<option ${p.n===invSel?'selected':''}>${esc(p.n)}</option>`).join('');
+  renderInvDetail();renderProj();drawInvRoi();drawInvFund();
+  if(typeof renderRecords==='function')renderRecords();
+}
+function renderInvDetail(){
+  const p=IM&&IM.people.find(x=>x.n===invSel),P=$('#invDetailP');if(P&&!$('#invT'))P.hidden=!p;if(!p)return;
+  $('#invName').textContent=p.n;
+  kpis('#invDK',[['Balance',big(p.bal),`${(fundTotal(IM.roi)?p.bal/fundTotal(IM.roi)*100:0).toFixed(2)}% of the fund`,'cy'],['Lifetime earned',sg(p.lifetime),'Fund returns only; deposits not counted','up'],
+    ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}`,''],
+    ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb']]);
+  const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
+  $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
+    txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.type==='dep'&&!isFirst(t.ts)?' · starts earning next month':''}</td></tr>`).join('')+'</tbody></table></div>':'';
+  {let run=0;const rows=p.months.map(r=>{const roi=r.live?(r.gain==null?null:IM.roi):(r.s>0&&r.e>0?r.gain/r.s:null);run+=r.gain||0;return{...r,roi,run}});
+  $('#invFlows').className='hist';
+  $('#invFlows').innerHTML=`<thead><tr><th class="l">Month</th><th>Start</th><th>Added or withdrawn</th><th>Earned</th><th>Net ROI</th><th>End</th><th class="hide-s">Total earned</th></tr></thead><tbody>`+
+    rows.reverse().slice(0,24).map(r=>`<tr><td class="l">${esc(ymL(r.ym))}${r.live?' <span class="pill c">now</span>':''}</td><td>${esc(big(r.s))}</td><td class="${cls(r.added)}">${Math.abs(r.added)>1e6?esc(sg(r.added)):''}</td><td class="${cls(r.gain)}">${r.gain==null?'<span class="note">at month end</span>':esc(sg(r.gain))}</td><td class="${cls(r.roi)}">${r.roi==null?'':esc(pct(r.roi))}</td><td>${r.e?esc(big(r.e)):r.live?esc(big(p.bal)):'<span class="note">withdrawn</span>'}</td><td class="hide-s ${cls(r.run)}">${esc(sg(r.run))}</td></tr>`).join('')+'</tbody>';}
+  drawInvChart(p);
+}
+function drawInvChart(p){
+  const s=$('#invChart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht||!p)return;
+  const pts=p.months.map(r=>({ym:r.ym,v:r.live?p.bal:(r.e||r.s),g:r.gain,a:r.added,c:r.cumIn}));if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${Ht/2}" text-anchor="middle">History builds after the first full month</text>`;hover(s,[],null);return}
+  const P={l:8,r:W<520?56:70,t:14,b:24},hi=Math.max(...pts.map(x=>x.v))*1.05,X=i=>P.l+i/(pts.length-1)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/hi*(Ht-P.t-P.b);
+  const line=pts.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(x.v).toFixed(1)).join('');
+  let g='';for(let k=0;k<=4;k++){const v=hi*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${Y(v)+4}">${esc(big(v))}</text>`}
+  const lc=pts.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(Math.max(0,x.c)).toFixed(1)).join('');
+  s.innerHTML=`<defs>${GLOW}<linearGradient id="gi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cy)" stop-opacity=".25"/><stop offset="1" stop-color="var(--cy)" stop-opacity="0"/></linearGradient></defs>${g}<path d="${line}L${X(pts.length-1)} ${Ht-P.b}L${X(0)} ${Ht-P.b}Z" fill="url(#gi)"/><path d="${lc}" fill="none" stroke="var(--vi)" stroke-width="1.8" stroke-dasharray="5 4"/><path d="${line}" fill="none" stroke="var(--cy)" stroke-width="2.2" filter="url(#glow)"/><text x="${P.l}" y="${Ht-6}">${esc(ymL(pts[0].ym))}</text><text x="${W-P.r}" y="${Ht-6}" text-anchor="end">${esc(ymL(pts.at(-1).ym))}</text>`;
+  hover(s,pts.map((_,i)=>X(i)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.v),c:'var(--cy)'},{y:Y(Math.max(0,x.c)),c:'var(--vi)'}],html:`<div class="th">${esc(ymL(x.ym))}${i===pts.length-1&&p.active?' (now)':''}</div>`+tipRow('Balance',big(x.v),'var(--cy)')+tipRow('Money put in so far',big(x.c),'var(--vi)')+tipRow('Earned so far',big(x.v-x.c))+(x.g!=null?tipRow('Earned',(x.g>=0?'+':'')+big(x.g)):'')+(Math.abs(x.a)>1e6?tipRow(x.a>0?'Added':'Withdrawn',big(Math.abs(x.a))):'')}});
+}
+function projRate(){const M=IM;return proj.basis==='all'?M.med:proj.basis==='12'?M.avg12:(+proj.custom||0)/100}
+function renderProj(){
+  if(!IM)return;const p=IM.people.find(x=>x.n===invSel);
+  if(proj.who!==invSel){proj.edited=false;proj.who=invSel}
+  if(!proj.edited||proj.start==null)proj.start=p?Math.round(p.bal):1e9;  // follow the live balance until the user types their own
+  const sIn=$('#pjStart');if(document.activeElement!==sIn)sIn.value=Math.round(proj.start).toLocaleString('en-US');
+  const dIn=$('#pjDep');if(document.activeElement!==dIn)dIn.value=Math.round(proj.dep||0).toLocaleString('en-US');
+  $('#pjYears').value=String(proj.years);$('#pjBasis').innerHTML=`<option value="all">Median since ${esc(ymL(IM.closed[0]?IM.closed[0][0]:IM.cur))}: ${esc(pct(IM.med))}/mo</option><option value="12">Last 12 months: ${esc(pct(IM.avg12))}/mo</option><option value="custom">Custom rate</option>`;$('#pjBasis').value=proj.basis;
+  $('#pjCustomW').hidden=proj.basis!=='custom';$('#pjCustom').value=proj.custom;
+  const r=projRate(),n=proj.years*12,pts=[{k:0,b:proj.start,c:proj.start}];let b=proj.start,c=proj.start;
+  for(let k=1;k<=n;k++){b=b*(1+r)+(+proj.dep||0);c+=+proj.dep||0;pts.push({k,b,c})}
+  kpis('#projK',[[`Balance in ${proj.years} year${proj.years>1?'s':''}`,big(b),`At ${pct(r)} a month`,'cy'],['Money put in',big(c),`${big(proj.start)} now + ${big(proj.dep||0)} a month`,''],['Projected earnings','+'+big(b-c),c?`${pct((b-c)/c,0)} on money put in`:'','up']]);
+  drawProj(pts);LS.set('tst_proj',proj);
+}
+function drawProj(pts){
+  const s=$('#projChart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht||!pts)return;s._pts=pts;
+  const P={l:8,r:W<520?56:70,t:14,b:24},hi=Math.max(...pts.map(x=>x.b))*1.05||1,n=pts.length-1,X=k=>P.l+k/n*(W-P.l-P.r),Y=v=>P.t+(hi-v)/hi*(Ht-P.t-P.b);
+  const lb=pts.map((x,i)=>(i?'L':'M')+X(x.k).toFixed(1)+' '+Y(x.b).toFixed(1)).join(''),lc=pts.map((x,i)=>(i?'L':'M')+X(x.k).toFixed(1)+' '+Y(x.c).toFixed(1)).join('');
+  let g='';for(let k=0;k<=4;k++){const v=hi*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${Y(v)+4}">${esc(big(v))}</text>`}
+  let yl='';for(let y=1;y*12<=n;y++)yl+=`<text x="${X(y*12)}" y="${Ht-6}" text-anchor="middle">Yr ${y}</text>`;
+  s.innerHTML=`<defs>${GLOW}<linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--up)" stop-opacity=".25"/><stop offset="1" stop-color="var(--up)" stop-opacity="0"/></linearGradient></defs>${g}${yl}<path d="${lb}L${X(n)} ${Y(pts.at(-1).c)}${pts.slice().reverse().map(x=>'L'+X(x.k).toFixed(1)+' '+Y(x.c).toFixed(1)).join('')}Z" fill="url(#gp)"/><path d="${lc}" fill="none" stroke="var(--vi)" stroke-width="1.8" stroke-dasharray="5 4"/><path d="${lb}" fill="none" stroke="var(--up)" stroke-width="2.4" filter="url(#glow)"/>`;
+  hover(s,pts.map(x=>X(x.k)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.b),c:'var(--up)'},{y:Y(x.c),c:'var(--vi)'}],html:`<div class="th">${x.k?`Month ${x.k}`:'Today'}${x.k%12===0&&x.k?` (year ${x.k/12})`:''}</div>`+tipRow('Balance',big(x.b),'var(--up)')+tipRow('Money put in',big(x.c),'var(--vi)')+tipRow('Earnings','+'+big(x.b-x.c))}});
+}
+function drawInvRoi(){
+  const s=$('#invRoi'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht||!IM)return;
+  const rows=IM.closed.map(r=>({ym:r[0],v:r[3]/100,g:r[2],st:r[1]}));if(IM.roi!=null)rows.push({ym:IM.cur,v:IM.roi,live:true});
+  const hi=Math.max(.01,...rows.map(r=>r.v)),lo=Math.min(0,...rows.map(r=>r.v)),P={l:36,r:8,t:10,b:22},bw=(W-P.l-P.r)/rows.length,Y=v=>P.t+(hi-v)/(hi-lo)*(Ht-P.t-P.b);
+  let o='';for(const g of[0,.01,.02,.03])if(g<=hi)o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--line)"/><text x="${P.l-4}" y="${Y(g)+4}" text-anchor="end">${g*100}%</text>`;
+  rows.forEach((r,i)=>{const x=P.l+i*bw;o+=`<rect x="${x+bw*.15}" y="${Math.min(Y(r.v),Y(0))}" width="${bw*.7}" height="${Math.abs(Y(r.v)-Y(0))||1}" rx="2" fill="${r.live?'var(--cy)':r.v>=0?'var(--up)':'var(--dn)'}" opacity="${r.live?.55:.8}"/>`;if(r.ym.endsWith('-01')||i===0)o+=`<text x="${x+bw/2}" y="${Ht-6}" text-anchor="middle">${esc(r.ym.endsWith('-01')?r.ym.slice(0,4):ymL(r.ym))}</text>`});
+  s.innerHTML=o;
+  hover(s,rows.map((_,i)=>P.l+i*bw+bw/2),i=>{const r=rows[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(ymL(r.ym))}${r.live?' (so far)':''}</div>`+tipRow('Fund return',pct(r.v))+(r.g!=null?tipRow('Fund gain',big(r.g)):'')+(r.st?tipRow('Fund size',big(r.st)):'')}});
+}
+function redrawInv(){if(!IM)return;drawInvFund();drawInvChart(IM.people.find(x=>x.n===invSel));drawProj($('#projChart')._pts);drawInvRoi()}
+document.addEventListener('click',e=>{
+  const th=e.target.closest('[data-isort]');if(th){const k=th.dataset.isort;invSort=invSort[0]===k?[k,-invSort[1]]:[k,k==='n'?1:-1];LS.set('tst_invSort',invSort);renderInvestors(invRoi());return}
+  const tr=e.target.closest('tr[data-inv]');if(tr){invSel=tr.dataset.inv;LS.set('tst_invSel',invSel);renderInvestors(invRoi());$('#invDetailP')?.scrollIntoView({behavior:'smooth',block:'start'})}
+});
+document.addEventListener('change',e=>{
+  const t=e.target,num=v=>{const x=+String(v).replace(/[^0-9.]/g,'');return isFinite(x)?x:0};
+  if(t.id==='invSel'){invSel=t.value;LS.set('tst_invSel',invSel);renderInvestors(invRoi())}
+  if(t.id==='pjStart'){proj.start=num(t.value);proj.edited=true;renderProj()}
+  if(t.id==='pjDep'){proj.dep=num(t.value);renderProj()}
+  if(t.id==='pjYears'){proj.years=+t.value;renderProj()}
+  if(t.id==='pjBasis'){proj.basis=t.value;renderProj()}
+  if(t.id==='pjCustom'){proj.custom=num(t.value);renderProj()}
+});
+
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('#invLink,#invNewLink');if(!b||!invSel||typeof key==='undefined')return;
+  if(b.id==='invNewLink'){if(!confirm(`Make a new secret link for ${invSel}? Their old link stops working once the investor page updates.`))return;
+    DATA.tokens=DATA.tokens||{};DATA.tokens[invSel]=FUNDCORE.newToken();changed();return}
+  const tok=DATA.tokens&&DATA.tokens[invSel];
+  if(!tok){b.textContent=gh?'Publishing first…':'Needs your GitHub token';if(gh){await publishNow('secret links');renderInvestors(invRoi())}setTimeout(()=>b.textContent='Copy secret link',2200);if(!(DATA.tokens&&DATA.tokens[invSel]))return}
+  const url='https://zynfire.github.io/darkfire-stonks/investors/#'+DATA.tokens[invSel];
+  const done=()=>{b.textContent='Link copied';setTimeout(()=>b.textContent='Copy secret link',1800)};
+  if(navigator.clipboard)navigator.clipboard.writeText(url).then(done,()=>{copyText(url);done()});else{copyText(url);done()}
+});
+
+function drawInvFund(){
+  const s=$('#invFundChart');if(!s||!IM)return;const W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  const pts=IM.closed.map(r=>({ym:r[0],v:r[1]+r[2],g:r[2],r:r[3]/100}));pts.push({ym:IM.cur,v:fundTotal(IM.roi),g:IM.roi!=null?fundInfo().base*IM.roi:null,r:IM.roi,live:true});
+  if(pts.length<2){s.innerHTML='';hover(s,[],null);return}
+  const P={l:8,r:W<520?56:70,t:14,b:24},hi=Math.max(...pts.map(x=>x.v))*1.05,X=i=>P.l+i/(pts.length-1)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/hi*(Ht-P.t-P.b);
+  const line=pts.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(x.v).toFixed(1)).join('');
+  let g='';for(let k=0;k<=4;k++){const v=hi*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${Y(v)+4}">${esc(big(v))}</text>`}
+  let yl='';pts.forEach((x,i)=>{if(x.ym.endsWith('-01'))yl+=`<text x="${X(i)}" y="${Ht-6}" text-anchor="middle">${x.ym.slice(0,4)}</text>`});
+  s.innerHTML=`<defs>${GLOW}<linearGradient id="gfund" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cy)" stop-opacity=".28"/><stop offset="1" stop-color="var(--cy)" stop-opacity="0"/></linearGradient></defs>${g}${yl}<path d="${line}L${X(pts.length-1)} ${Ht-P.b}L${X(0)} ${Ht-P.b}Z" fill="url(#gfund)"/><path d="${line}" fill="none" stroke="var(--cy)" stroke-width="2.4" filter="url(#glow)"/><circle cx="${X(pts.length-1)}" cy="${Y(pts.at(-1).v)}" r="4.5" fill="var(--cy)"/>`;
+  hover(s,pts.map((_,i)=>X(i)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.v),c:'var(--cy)'}],html:`<div class="th">${x.live?'Now ('+esc(ymL(x.ym))+' so far)':'End of '+esc(ymL(x.ym))}</div>`+tipRow('Fund balance',big(x.v))+(x.r!=null?tipRow('Net ROI',pct(x.r)):'')+(x.g!=null?tipRow('Net gain',sg(x.g)):'')}});
+}
+
+const invRoi=()=>LIVE&&LIVE.cur===DATA.cur&&LIVE.roi!=null?LIVE.roi:null;
+function redrawAll(){redrawInv()}
+$('#custBtn').onclick=openCustom;$('#custClose').onclick=()=>$('#custDlg').close();$('#custReset').onclick=resetLayout;
+const ro=new ResizeObserver(()=>redrawAll());['#invChart','#projChart','#invRoi'].forEach(x=>ro.observe($(x)));
+initLayout();
+load().then(ok=>{if(!ok){$('#ik').innerHTML='<p class="note">Loading the fund’s figures…</p>';return}renderInvestors(invRoi());if(DATA.name)$('#invName').textContent=DATA.name+'’s account'});
+setInterval(()=>load().then(ok=>{if(ok){renderInvestors(invRoi());if(DATA.name)$('#invName').textContent=DATA.name+'’s account'}}),120e3);
+window.addEventListener('hashchange',()=>{TOKEN=location.hash.slice(1);load().then(ok=>{if(ok){renderInvestors(invRoi());if(DATA.name){$('#invName').textContent=DATA.name+'’s account';$('#invDetailP').scrollIntoView({behavior:'smooth',block:'start'})}}})});
+}
+</script>
+</body></html>

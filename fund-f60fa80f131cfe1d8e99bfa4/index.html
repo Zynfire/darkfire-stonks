@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>39th Street Stock Fund</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&family=Exo+2:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a starship trading console; calm, exact, a little theatrical
+   IDEA: a holographic HUD over the Torn City exchange
+   PICTURE: glowing price trace and the strategy's equity curve as the hero lines
+   COLOUR and TYPE: deep space black-blue, cyan for signal, mint up, magenta down, amber for money; Orbitron mark, Rajdhani figures, Exo 2 text
+   LAYOUT: glass top bar with three views; KPI strip; one hero chart; tables in bracketed glass panels */
+:root{color-scheme:dark;--bg:#03050b;--panel:rgba(10,18,34,.72);--panel2:rgba(14,26,48,.9);--line:rgba(90,200,255,.14);--line2:rgba(90,210,255,.42);
+--ink:#e8f5ff;--mut:#7d91ab;--cy:#38e8ff;--up:#2dffb0;--dn:#ff4f86;--amb:#ffc94d;--vi:#9b8cff;--hi:rgba(56,232,255,.08);--glow:0 0 18px rgba(56,232,255,.35)}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.5 "Exo 2",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;min-height:100vh;
+background:radial-gradient(1100px 520px at 85% -8%,rgba(56,232,255,.14),transparent 62%),radial-gradient(900px 600px at -12% 108%,rgba(155,140,255,.13),transparent 60%),
+linear-gradient(rgba(90,200,255,.045) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(90,200,255,.045) 1px,transparent 1px) 0 0/44px 44px,var(--bg)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);z-index:50}
+.band{padding:16px max(4vw,14px)}
+header{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px max(4vw,14px);background:rgba(4,8,18,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--cy),var(--vi),transparent);opacity:.8}
+header h1{font:800 22px/1 Orbitron,sans-serif;margin:0;letter-spacing:.06em;color:var(--ink)}
+header h1 b{color:var(--cy);text-shadow:var(--glow)}
+nav{display:flex;gap:2px}
+nav a{color:var(--mut);text-decoration:none;padding:8px 14px;min-height:40px;display:flex;align-items:center;font:600 16px Rajdhani,sans-serif;letter-spacing:.08em;border-bottom:2px solid transparent}
+nav a:hover{color:var(--ink)}
+nav a.on{color:var(--cy);border-bottom-color:var(--cy);text-shadow:var(--glow)}
+.live{display:flex;align-items:center;gap:8px;font:500 14px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.04em}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy);animation:pulse 2s infinite}
+.dot.off{background:#56637a;box-shadow:none;animation:none}.dot.err{background:var(--dn);box-shadow:0 0 10px var(--dn);animation:none}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.sp{flex:1}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;font-size:15px;color:inherit;border-radius:6px}
+header button,header select,.btn{background:rgba(56,232,255,.04);color:var(--ink);border:1px solid var(--line2);min-height:40px;padding:0 13px;cursor:pointer;font:600 15px Rajdhani,sans-serif;letter-spacing:.05em}
+header select option{background:#0a1222}
+header button:hover,.btn:hover,header select:hover{background:rgba(56,232,255,.12);box-shadow:var(--glow)}
+.btn.pri{background:linear-gradient(90deg,rgba(56,232,255,.25),rgba(155,140,255,.25));border-color:var(--cy)}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.msg{margin:0;padding:10px max(4vw,14px);font-size:14px;background:rgba(56,232,255,.07);border-bottom:1px solid var(--line)}
+.msg.bad{background:rgba(255,79,134,.12);color:#ffd3e0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
+.kpi,.panel{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:4px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.kpi::before,.panel::before,.kpi::after,.panel::after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--cy);opacity:.7;pointer-events:none}
+.kpi::before,.panel::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.kpi::after,.panel::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.kpi{padding:12px 14px}
+.kpi span{display:block;font:600 13px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.08em}
+.kpi strong{display:block;font:700 clamp(26px,3.2vw,36px)/1.1 Rajdhani,sans-serif;white-space:nowrap;text-shadow:0 0 22px currentColor}
+.kpi strong.flat{text-shadow:none}
+.kpi small{font-size:13px;color:var(--mut)}
+.up{color:var(--up)}.dn{color:var(--dn)}.amb{color:var(--amb)}.cy{color:var(--cy)}
+h2{font:700 19px Rajdhani,sans-serif;letter-spacing:.06em;margin:0 0 10px;color:var(--ink)}
+.stack-g{display:grid;gap:14px}
+.panel{padding:16px}
+.chead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin-bottom:6px}
+.chead .big{font:700 clamp(30px,4.4vw,46px)/1 Rajdhani,sans-serif;text-shadow:var(--glow)}
+.nm{font-size:15px;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.seg button{background:none;border:0;min-height:38px;padding:0 12px;cursor:pointer;color:var(--mut);font:600 15px Rajdhani,sans-serif;letter-spacing:.05em}
+.seg button.on{background:rgba(56,232,255,.18);color:var(--cy);text-shadow:var(--glow)}
+.fig{position:relative;min-height:320px}.fig.s{min-height:220px}.fig.m{min-height:280px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:500 12px Rajdhani,sans-serif;fill:var(--mut);letter-spacing:.03em}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td{font-family:Rajdhani,sans-serif;font-size:16px;font-weight:500}
+th{font:600 13px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.07em;border-bottom-color:var(--line2)}
+#board th{cursor:pointer;user-select:none}
+th.l,td.l{text-align:left}th.on{color:var(--cy)}
+tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--hi)}tr.sel{background:var(--hi);box-shadow:inset 3px 0 0 var(--cy)}
+.ac{font-weight:700;font-size:17px;letter-spacing:.04em}.sub{display:block;font:400 13px "Exo 2",sans-serif;color:var(--mut);max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.star{background:none;border:0;cursor:pointer;font-size:18px;color:var(--mut);min-width:36px;min-height:36px}.star.on{color:var(--amb);text-shadow:0 0 10px var(--amb)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.tools input,td input{border:1px solid var(--line2);background:rgba(0,0,0,.35);padding:6px 10px;min-height:38px;color:var(--ink)}
+.tools input{width:min(260px,100%)}td input{width:170px;text-align:right;font-size:16px;font-family:Rajdhani,sans-serif}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;width:90px;display:inline-block;vertical-align:middle}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--vi),var(--cy));box-shadow:0 0 8px var(--cy)}
+.pill{display:inline-block;font:700 12px Rajdhani,sans-serif;letter-spacing:.08em;padding:1px 8px;border-radius:3px;border:1px solid var(--line2);color:var(--mut)}
+.pill.g{border-color:var(--up);color:var(--up);box-shadow:0 0 8px rgba(45,255,176,.25)}.pill.r{border-color:var(--dn);color:var(--dn);box-shadow:0 0 8px rgba(255,79,134,.25)}.pill.c{border-color:var(--cy);color:var(--cy)}.pill.a{border-color:var(--amb);color:var(--amb)}
+.recap{position:relative;padding:22px 24px;border:1px solid var(--line2);border-radius:6px;background:radial-gradient(120% 140% at 0% 0%,rgba(56,232,255,.13),transparent 55%),radial-gradient(120% 140% at 100% 100%,rgba(155,140,255,.12),transparent 55%),#070d1a}
+.rc-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.rc-brand{font:800 18px/1 Orbitron,sans-serif;letter-spacing:.06em;color:var(--ink)}.rc-brand b{color:var(--cy);font-weight:800}
+.rc-m{font:600 16px Rajdhani,sans-serif;letter-spacing:.08em;color:var(--mut);text-transform:uppercase}
+.rc-g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.rc-g div{padding:14px 16px;border:1px solid var(--line);border-radius:4px;background:rgba(0,0,0,.25)}
+.rc-g span{display:block;font:600 13px Rajdhani,sans-serif;letter-spacing:.08em;color:var(--mut);text-transform:uppercase}
+.rc-g strong{display:block;margin-top:4px;font:700 clamp(26px,3vw,36px)/1.1 Rajdhani,sans-serif;white-space:nowrap}
+.rc-f{margin-top:14px;font-size:13px;color:var(--mut)}
+@media(max-width:760px){.rc-g{grid-template-columns:repeat(2,1fr)}.recap{padding:16px}}
+.movebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px 18px;border:1px solid rgba(255,79,134,.7);border-left:4px solid var(--dn);border-radius:4px;background:linear-gradient(90deg,rgba(255,79,134,.22),rgba(255,79,134,.06));color:var(--ink);font:600 17px Rajdhani,sans-serif;letter-spacing:.03em}
+.movebar b{color:#ff8fb0;letter-spacing:.08em}.movebar .sp{flex:1}.movebar .btn{min-height:34px}
+nav a.alert::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--dn);margin-left:7px;box-shadow:0 0 8px var(--dn)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font:600 14px Rajdhani,sans-serif;color:var(--mut)}.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{position:relative;border:1px solid var(--line2);border-radius:4px;padding:14px;background:linear-gradient(180deg,rgba(56,232,255,.07),rgba(56,232,255,.01))}
+.card .rk{position:absolute;top:10px;right:12px;font:800 13px Orbitron,sans-serif;color:var(--cy);opacity:.75}
+.card .ac{font-size:24px}
+.card .exp{font:700 30px/1.1 Rajdhani,sans-serif;text-shadow:0 0 20px currentColor}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0;font-size:13px}.card dt{color:var(--mut)}.card dd{margin:0;text-align:right;font:600 14px Rajdhani,sans-serif}
+.view{display:none}.view.on{display:block}
+details summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:32px}
+dialog{border:1px solid var(--line2);border-radius:6px;background:var(--panel2);color:var(--ink);max-width:min(540px,92vw);padding:22px;box-shadow:0 0 40px rgba(56,232,255,.2)}
+dialog::backdrop{background:rgba(0,4,12,.75);backdrop-filter:blur(3px)}
+dialog input{width:100%;border:1px solid var(--line2);background:rgba(0,0,0,.4);color:var(--ink);padding:10px 12px;min-height:44px;font-size:16px;margin:6px 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+textarea.copy{position:fixed;left:-9999px}
+.tip{position:fixed;z-index:200;pointer-events:none;background:rgba(5,10,22,.96);border:1px solid var(--cy);border-radius:5px;padding:8px 11px;min-width:150px;box-shadow:var(--glow);font:500 14px Rajdhani,sans-serif;color:var(--ink)}
+.tip .th{font-weight:700;color:var(--cy);margin-bottom:4px;letter-spacing:.04em}
+.tip .tr{display:flex;justify-content:space-between;gap:14px}.tip .tr span{color:var(--mut)}.tip .tr i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:middle}
+svg{touch-action:pan-y}
+.panel{padding-top:40px}
+.ptools{position:absolute;top:6px;right:8px;display:flex;align-items:center;gap:2px;z-index:3}
+.pt{background:none;border:0;color:var(--mut);min-width:32px;min-height:32px;cursor:pointer;border-radius:4px;font-size:16px;line-height:1}
+.pt:hover:not(:disabled){color:var(--cy);background:var(--hi)}.pt:disabled{opacity:.3;cursor:default}.pt.drag{cursor:grab}
+.ptitle{display:none;font:700 17px Rajdhani,sans-serif;letter-spacing:.06em;color:var(--ink);margin-right:auto}
+.panel.collapsed{padding:10px 16px;min-height:0}.panel.collapsed>*:not(.ptools){display:none!important}
+.panel.collapsed>.ptools{position:static;width:100%}.panel.collapsed .ptitle{display:block}.panel.collapsed .pt[data-act="col"]{transform:rotate(-90deg)}
+.panel.uhide{display:none!important}.panel.dragging{opacity:.45;outline:1px dashed var(--cy)}
+.crow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.crow label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.crow input[type=checkbox],#custCompact{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--cy)}
+.sw{width:34px;height:34px;border-radius:50%;border:2px solid transparent;background:var(--c);cursor:pointer;box-shadow:0 0 12px var(--c)}.sw.on{border-color:#fff}
+body.compact .band{padding:10px max(3vw,10px)}body.compact .panel{padding:36px 12px 12px}body.compact th,body.compact td{padding:6px 8px}body.compact .kpi{padding:8px 10px}body.compact .kpi strong{font-size:clamp(22px,2.6vw,28px)}body.compact .stack-g{gap:10px}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px}
+.inputs label[hidden]{display:none}
+.inputs label{display:flex;flex-direction:column;gap:4px;font:600 13px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.06em}
+.inputs input,.inputs select{border:1px solid var(--line2);background:rgba(0,0,0,.35);color:var(--ink);padding:8px 10px;min-height:42px;font:500 17px Rajdhani,sans-serif}
+.inputs select option,#invSel option{background:#0a1222}
+.sharebox{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sharebox code{background:rgba(0,0,0,.4);border:1px solid var(--line2);padding:8px 10px;border-radius:4px;font-size:14px}
+.steps{margin:0 0 12px;padding-left:20px;color:var(--ink)}
+.intro{position:relative;background:linear-gradient(135deg,rgba(56,232,255,.07),rgba(155,140,255,.04) 60%,rgba(10,18,34,.72));border:1px solid var(--line);border-radius:4px;padding:22px 24px 24px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.intro::before,.intro::after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--cy);opacity:.7;pointer-events:none}
+.intro::before{top:-1px;left:-1px;border-right:0;border-bottom:0}.intro::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.intro-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.intro-h h2{margin:0;font-size:22px}.intro-h p{margin:0;color:var(--mut);font-size:15px}
+.intro-g{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.intro-g li{display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:rgba(0,0,0,.22);border:1px solid var(--line);border-top:2px solid var(--cy);border-radius:4px}
+.intro-g .ix{font:700 13px Orbitron,sans-serif;color:var(--cy);letter-spacing:.12em;opacity:.85}
+.intro-g b{font:700 18px/1.2 Rajdhani,sans-serif;letter-spacing:.03em;color:var(--ink)}
+.intro-g span:last-child{font-size:14px;line-height:1.5;color:var(--mut)}
+@media(max-width:1000px){.intro-g{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.intro{padding:18px 16px}.intro-g{grid-template-columns:1fr}}
+textarea{width:100%;font:14px/1.4 "Exo 2",sans-serif;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line2);border-radius:6px;padding:10px}
+#recPrev input,#recPrev select{width:auto;min-height:34px;font-size:15px}#recPrev input[type=checkbox]{width:18px;height:18px;min-height:0}
+.kpi small{display:block}
+table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table.hist th{font-size:14px}
+.pubok{color:var(--up)}.puberr{color:var(--dn)}.steps li{margin:2px 0}
+
+@media(max-width:600px){header h1{font-size:18px}.hide-s{display:none}th,td{padding:7px 6px}td input{width:130px}}
+</style></head><body>
+<header>
+  <h1>39th Street <b>Stock</b> Fund</h1>
+  <nav><a href="#fund" data-v="fund">Fund</a><a href="#picks" data-v="picks">Picks</a><a href="#investors" data-v="investors">Investors</a></nav>
+  <div class="live"><span class="dot off" id="dot"></span><span id="status">Not connected</span></div>
+  <span class="sp"></span>
+  <div class="ctl">
+    <select id="int" aria-label="Refresh interval"><option value="30">Every 30s</option><option value="60">Every 1 min</option><option value="120">Every 2 min</option><option value="300">Every 5 min</option></select>
+    <button id="pause">Pause</button><button id="now">Refresh</button><button id="keyBtn">API key</button><button id="custBtn" aria-label="Customize layout">Customize</button>
+  </div>
+</header>
+<p class="msg" id="msg" hidden></p>
+
+<!-- MARKET -->
+
+<!-- FUND -->
+<main class="view" id="v-fund">
+<section class="band"><div class="kpis" id="fk"></div></section>
+<section class="band" style="padding-top:0"><div class="stack-g" id="sg-fund2">
+  <div class="panel" data-pid="m-chart" data-title="Fund chart">
+    <div class="chead"><span class="big" id="cTitle">Pick a stock</span><span class="nm" id="cName"></span><span class="sp"></span><button class="btn" id="toFund" hidden>Back to whole fund</button><div class="seg" id="win" role="group" aria-label="Chart range"></div></div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Price chart"></svg></div>
+    <p class="note" id="cNote"></p>
+  </div>
+  <div class="panel" data-pid="f-recap" data-title="Monthly recap">
+    <div class="tools"><h2 style="margin:0">Monthly recap</h2><span class="sp"></span><select id="recapM" class="btn" aria-label="Month to show"></select><button class="btn" id="recapImg">Save as image</button></div>
+    <div class="recap" id="recap"></div>
+    <p class="note" id="recapNote"></p>
+  </div>
+  <div class="panel" data-pid="f-ledger" data-title="Investor ledger">
+    <div class="tools"><h2 style="margin:0" id="ledgerTitle">Investor ledger</h2><span class="sp"></span>
+      <button class="btn pri" id="closeMonth" hidden>Close month and start next</button></div>
+    <div class="scroll"><table id="ledger"></table></div>
+    <p class="note" id="ledgerNote"></p>
+  </div>
+  <div class="panel" data-pid="f-roi" data-title="Monthly fund return">
+    <div class="chead"><h2 style="margin:0">Monthly fund return</h2><span class="sp"></span><span class="note" style="margin:0">Net gain (profits minus losses minus fees) divided by the money earning that month.</span></div>
+    <div class="fig s"><svg id="roiChart" role="img" aria-label="Monthly return chart"></svg></div>
+  </div>
+  <div class="panel" data-pid="m-hold" data-title="Your trading holdings" id="holdP" hidden><h2>Your trading holdings</h2><div class="scroll"><table id="hold"></table></div></div>
+  <div class="panel" data-pid="m-board" data-title="Market board">
+    <div class="tools"><h2 style="margin:0">Market board</h2><span class="sp"></span><input id="q" type="search" placeholder="Filter by name or acronym" aria-label="Filter stocks"></div>
+    <div class="scroll"><table id="board"></table></div>
+    <p class="note">Price history from tornsy.com; live prices from the Torn API. Star a stock to pin it to the top.</p>
+  </div>
+</div></section>
+</main>
+
+<!-- PICKS -->
+<main class="view" id="v-picks">
+<section class="band" style="padding-bottom:0" id="moveBand" hidden><div class="movebar" role="alert"><b>NEW MOVE</b><span id="moveTxt"></span><span class="sp"></span><a class="btn" href="#trades" id="moveGo" style="display:inline-flex;align-items:center;text-decoration:none">See trades</a><button class="btn" id="moveAck">Done</button></div></section>
+<section class="band"><div class="tools" style="margin:0">
+  <span class="note" style="margin:0">Hold the best</span><div class="seg" id="optN" role="group" aria-label="Number of stocks to hold"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button></div><span class="note" style="margin:0">stocks</span>
+  <span class="note" style="margin:0" id="optNote"></span>
+</div></section>
+<section class="band" style="padding-top:0"><div class="kpis" id="pk"></div><div class="scroll" style="margin-top:12px"><table id="nCmp"></table></div></section>
+<section class="band" style="padding-top:0"><div class="stack-g" id="sg-picks">
+  <div class="panel" data-pid="p-trades" data-title="What to do today">
+    <div class="tools"><h2 style="margin:0">What to do today</h2><span class="sp"></span>
+      <label class="note" style="margin:0" for="cash" title="Money set aside for this strategy that isn't in stocks yet, for example new deposits sitting in your vault">Cash to invest (not in stocks yet)</label><input id="cash" inputmode="numeric" style="width:180px;text-align:right" placeholder="0"></div>
+    <ol class="steps"><li><b>Sell</b> the red rows in the list below (only shares above your dividend chunks are ever sold).</li><li><b>Buy</b> the green rows with the money that frees up, plus any cash you entered.</li><li><b>Check once a day.</b> The forecast refreshes every hour with live prices, but trading once a day is enough; most days the list is short or empty.</li></ol>
+    <p class="note" style="margin:-4px 0 12px">"Cash to invest" is money set aside for this strategy that isn't in stocks yet, like new deposits sitting in your vault. Leave it at 0 if everything is already invested.</p>
+    <div class="kpis" id="poolK" style="margin-bottom:12px"></div>
+    <div class="cards" id="targets"></div>
+    <h2 style="margin:16px 0 6px;font-size:16px">Trade list</h2><div class="scroll"><table id="trades"></table></div>
+    <p class="note" id="tradeNote"></p>
+  </div>
+  <div class="panel" data-pid="p-bt" data-title="How it would have done">
+    <div class="chead"><h2 style="margin:0">How this strategy would have done</h2><span class="sp"></span>
+      <div class="legend"><span><i style="background:var(--cy);box-shadow:0 0 8px var(--cy)"></i>This strategy</span><span><i style="background:var(--vi)"></i>Every stock, equal weight</span><span><i style="background:#56637a"></i>TCSE index</span></div></div>
+    <div class="fig m"><svg id="btChart" role="img" aria-label="Backtest growth chart"></svg></div>
+    <p class="note" id="btNote"></p>
+  </div>
+  <div class="panel" data-pid="p-vs" data-title="You vs the model">
+    <h2>You vs the model</h2>
+    <div class="kpis" id="vsK" style="margin-bottom:12px"></div>
+    <div class="legend"><span><i style="background:var(--cy)"></i>Your fund</span><span><i style="background:var(--vi)"></i>The model</span></div>
+    <div class="fig s"><svg id="vsChart" role="img" aria-label="Your fund's monthly return next to the model's"></svg></div>
+    <div class="scroll" style="margin-top:10px"><table id="vsT"></table></div>
+    <p class="note" id="vsNote"></p>
+  </div>
+  <div class="panel" data-pid="p-rank" data-title="Full ranking">
+    <div class="tools"><h2 style="margin:0">Full ranking</h2><span class="sp"></span><span class="note" style="margin:0" id="rankNote"></span></div>
+    <div class="scroll"><table id="picks"></table></div>
+  </div>
+  <div class="panel" data-pid="p-model" data-title="How the forecast works">
+    <h2>How the forecast works</h2>
+    <div id="modelCard" style="font-size:15px"></div>
+    <div class="fig s" style="margin-top:12px"><svg id="calChart" role="img" aria-label="Average return by score decile"></svg></div>
+  </div>
+  <div class="panel" data-pid="p-res" data-title="Shares kept for dividends">
+    <details id="resBox"><summary>Shares kept for dividends (left out of the trading pool)</summary>
+      <p class="note">These shares are never counted as tradable or suggested for sale. Anything you hold above them is part of the trading pool. Saved on this device.</p>
+      <div class="scroll"><table id="reserve"></table></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="resAdd">Add a stock</button><button class="btn" id="resReset">Reset to the list you sent</button></div>
+    </details>
+  </div>
+</div></section>
+</main>
+
+<main class="view" id="v-investors">
+<section class="band" style="padding-bottom:0"><div class="intro">
+  <div class="intro-h"><h2>How the fund works</h2><p>One shared pool of Torn stocks, managed for the best net return each month.</p></div>
+  <ul class="intro-g">
+    <li><span class="ix">01</span><b>No fees</b><span>Every dollar the fund earns goes to its investors.</span></li>
+    <li><span class="ix">02</span><b>Same return for everyone</b><span>Each month's return is applied to every balance by the same percentage.</span></li>
+    <li><span class="ix">03</span><b>Money moves on the 1st</b><span>Deposits and withdrawals happen on the 1st. Money added mid-month starts earning the month after; withdrawals cover Torn's 0.1% sell fee.</span></li>
+    <li><span class="ix">04</span><b>Fully transparent</b><span>Fund totals and every monthly return are public. Each investor gets a private link to their own account, updated every few minutes.</span></li>
+  </ul></div></section>
+<section class="band"><div class="kpis" id="ik"></div></section>
+<section class="band" style="padding-top:0"><div class="stack-g" id="sg-inv">
+  <div class="panel" data-pid="inv-table" data-title="Investors">
+    <div class="tools"><h2 style="margin:0">Investors</h2><span class="sp"></span><span class="note" style="margin:0" id="invAsOf"></span></div>
+    <div class="scroll"><table id="invT"></table></div>
+    <p class="note">Click an investor to see their history and plug them into the growth calculator. Click a column title to sort.</p>
+    <details style="margin-top:8px"><summary>Former investors</summary><div class="scroll"><table id="invF"></table></div></details>
+  </div>
+  <div class="panel" data-pid="inv-rec" data-title="Record deposits and withdrawals">
+    <h2>Record deposits and withdrawals</h2>
+    <p class="note" style="margin-top:0">Paste lines from your Torn log any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal. Anything dated the 1st counts for this month; deposits after the 1st start earning next month.</p>
+    <div class="inputs"><label>Investor<select id="recInv"></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
+    <textarea id="recText" rows="5" placeholder="Paste Torn log lines here, one per line"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" id="recParse">Read lines</button><button class="btn pri" id="recApply" hidden>Add to ledger</button><span class="note" id="recMsg" style="margin:0;align-self:center"></span></div>
+    <div class="scroll" style="margin-top:10px"><table id="recPrev"></table></div>
+    <h2 style="margin:16px 0 6px;font-size:16px">Recorded this month</h2><div class="scroll"><table id="recList"></table></div>
+  </div>
+  <div class="panel" data-pid="inv-detail" data-title="Investor detail" id="invDetailP">
+    <div class="tools"><h2 style="margin:0" id="invName">Investor</h2><span class="sp"></span><button class="btn" id="invLink" title="Copies a private link that shows only this investor's account">Copy secret link</button><button class="btn" id="invNewLink" title="Make a new link; the old one stops working">New link</button><label class="note" style="margin:0" for="invSel">Show</label><select id="invSel" class="btn"></select></div>
+    <div class="kpis" id="invDK" style="margin-bottom:12px"></div>
+    <div class="legend"><span><i style="background:var(--cy)"></i>Balance</span><span><i style="background:var(--vi)"></i>Money put in so far</span></div>
+    <div class="fig s"><svg id="invChart" role="img" aria-label="Balance history"></svg></div>
+    <div id="invTx"></div>
+    <div class="scroll" style="margin-top:12px"><table id="invFlows"></table></div>
+  </div>
+  <div class="panel" data-pid="inv-proj" data-title="Growth calculator">
+    <h2>Growth calculator</h2>
+    <div class="inputs">
+      <label>Starting balance<input id="pjStart" inputmode="numeric"></label>
+      <label>Added each month<input id="pjDep" inputmode="numeric" placeholder="0"></label>
+      <label>Time<select id="pjYears"><option value="1">1 year</option><option value="2">2 years</option><option value="3">3 years</option><option value="5">5 years</option><option value="10">10 years</option></select></label>
+      <label>Monthly return<select id="pjBasis"></select></label>
+      <label id="pjCustomW" hidden>Custom % a month<input id="pjCustom" inputmode="decimal"></label>
+    </div>
+    <div class="kpis" id="projK" style="margin-bottom:12px"></div>
+    <div class="legend"><span><i style="background:var(--up)"></i>Projected balance</span><span><i style="background:var(--vi)"></i>Money put in</span></div>
+    <div class="fig s"><svg id="projChart" role="img" aria-label="Projected growth"></svg></div>
+    <p class="note">Projects the balance with returns added monthly and deposits at each month end, at the rate chosen above. Past returns don't guarantee future returns; months can be lower or negative.</p>
+  </div>
+  <div class="panel" data-pid="inv-roi" data-title="Monthly returns">
+    <h2>Fund return each month</h2>
+    <div class="fig s"><svg id="invRoi" role="img" aria-label="Fund return by month"></svg></div>
+  </div>
+  <div class="panel" data-pid="inv-pub" data-title="Investor page">
+    <h2>Investor page</h2>
+    <p style="margin:0 0 10px">Investors get a page with only this tab: no Fund or Picks, no API key, nothing about your holdings or trades. This month's return on it updates on its own every few minutes.</p>
+    <div class="sharebox"><code id="shareUrl">https://zynfire.github.io/darkfire-stonks/investors/</code><button class="btn" id="shareCopy">Copy link</button><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://zynfire.github.io/darkfire-stonks/investors/" target="_blank" rel="noopener">Open it</a><button class="btn pri" id="pubNow">Update it now</button></div>
+    <p class="note" id="pubStatus"></p>
+    <details style="margin-top:6px"><summary>Set up automatic updates (one time)</summary>
+      <ol class="steps" style="margin-top:8px"><li>On GitHub: Settings, Developer settings, Personal access tokens, <b>Fine-grained tokens</b>, Generate new token.</li><li>Repository access: <b>Only select repositories</b>, pick <b>darkfire-stonks</b>. Permissions: <b>Contents: Read and write</b>. Pick an expiry you're happy with.</li><li>Paste the token here and click Save. It stays in this browser only and is sent only to GitHub. Don't share it with anyone, including in chat.</li></ol>
+      <div class="inputs"><label>GitHub token<input id="ghTok" type="password" autocomplete="off" spellcheck="false"></label></div>
+      <div class="row"><button class="btn pri" id="ghSave">Save</button><button class="btn" id="ghClear">Remove token</button></div>
+      <p class="note">With a token saved here, deposits and withdrawals you record in this browser reach the investor page right away. Only needed in the browser you record them in.</p>
+    </details>
+  </div>
+</div></section>
+</main>
+
+<dialog id="custDlg">
+  <h2>Customize</h2>
+  <p class="note" style="margin-top:0">Show, hide or reorder the sections on this tab. You can also drag a section by its ⠿ handle, or collapse it with ▾. Saved on this device.</p>
+  <div id="custList"></div>
+  <h2 style="margin-top:16px;font-size:16px">Accent color</h2><div class="row" id="custAcc"></div>
+  <label class="row" style="margin-top:14px;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" id="custCompact"> Compact layout</label>
+  <div class="row" style="margin-top:16px"><button class="btn" id="custReset">Reset layout</button><span class="sp"></span><button class="btn pri" id="custClose">Done</button></div>
+</dialog>
+<dialog id="dlg">
+  <h2>Torn API key</h2>
+  <p class="note" style="margin-top:0">Paste a key from Torn: Preferences, API Keys. A <b>Limited Access</b> key covers prices, your holdings and your stock profit stats. It's saved only in this browser on this device and sent only to api.torn.com. Price history (5+ years) comes from tornsy.com and needs no key.</p>
+  <label for="keyIn" class="note">Key</label>
+  <input id="keyIn" type="password" autocomplete="off" spellcheck="false" maxlength="32">
+  <div class="row"><button class="btn pri" id="save">Save and connect</button><button class="btn" id="demoBtn">Try sample data</button><button class="btn" id="clear">Forget key</button><span class="sp"></span><button class="btn" id="close">Close</button></div>
+</dialog>
+<textarea class="copy" id="clip" aria-hidden="true"></textarea>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=(n,dp=2)=>n==null||!isFinite(n)?'n/a':(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});
+const big=n=>{if(n==null||!isFinite(n))return'n/a';const a=Math.abs(n),s=n<0?'-$':'$';for(const[v,u]of[[1e12,'t'],[1e9,'b'],[1e6,'m'],[1e3,'k']])if(a>=v)return s+(a/v).toFixed(a/v>=100?0:a/v>=10?1:2)+u;return s+a.toFixed(0)};
+const pct=(x,dp=2)=>x==null||!isFinite(x)?'n/a':(x>0?'+':'')+(x*100).toFixed(dp)+'%';
+const cls=x=>x>0?'up':x<0?'dn':'';
+const ago=ms=>{const s=Math.round(ms/1e3);return s<60?s+'s':s<3600?Math.round(s/60)+'m':Math.round(s/3600)+'h'};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const monthTs=(y,m)=>Date.UTC(y,m-1,1)/1e3;
+const ymOf=d=>[d.getUTCFullYear(),d.getUTCMonth()+1];
+const ymLabel=(y,m)=>new Date(Date.UTC(y,m-1,1)).toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
+const addM=(y,m,k)=>{const d=new Date(Date.UTC(y,m-1+k,1));return ymOf(d)};
+/* ---------- hover tooltips ---------- */
+const tip=document.createElement('div');tip.className='tip';tip.hidden=true;document.body.appendChild(tip);
+function showTip(html,x,y){tip.innerHTML=html;tip.hidden=false;const r=tip.getBoundingClientRect();let L=x+16,T=y+16;if(L+r.width>innerWidth-8)L=x-r.width-16;if(T+r.height>innerHeight-8)T=y-r.height-16;tip.style.left=Math.max(4,L)+'px';tip.style.top=Math.max(4,T)+'px'}
+function hideTip(){tip.hidden=true}
+// xs: x pixel of each data point (ascending); fn(i) -> {html, y0, y1, marks:[{y,c,x?}], band:{x,w}}
+function hover(svg,xs,fn){
+  if(!xs.length){svg.onpointermove=svg.onpointerleave=null;return}
+  const move=e=>{const b=svg.getBoundingClientRect(),mx=e.clientX-b.left;let lo=0,hi=xs.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(xs[m]<mx)lo=m;else hi=m}
+    const i=Math.abs(xs[lo]-mx)<=Math.abs(xs[hi]-mx)?lo:hi,r=fn(i);if(!r)return;
+    let g=svg.querySelector('g.hov');if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','hov');svg.appendChild(g)}
+    g.innerHTML=(r.band?`<rect x="${r.band.x}" y="${r.y0}" width="${r.band.w}" height="${r.y1-r.y0}" fill="var(--cy)" opacity=".08"/>`:`<line x1="${xs[i]}" x2="${xs[i]}" y1="${r.y0}" y2="${r.y1}" stroke="var(--ink)" stroke-opacity=".4" stroke-dasharray="3 3"/>`)+
+      (r.marks||[]).map(m=>`<circle cx="${m.x??xs[i]}" cy="${m.y}" r="5" fill="${m.c}" stroke="#03050b" stroke-width="2"/>`).join('');
+    showTip(r.html,e.clientX,e.clientY)};
+  svg.onpointermove=move;svg.onpointerdown=move;svg.onpointerleave=()=>{hideTip();svg.querySelector('g.hov')?.remove()};
+}
+const tipRow=(label,val,color)=>`<div class="tr"><span>${color?`<i style="background:${color}"></i>`:''}${esc(label)}</span><b>${esc(val)}</b></div>`;
+const fmtDay=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+
+/* ---------- layout and customization ---------- */
+const LAY=Object.assign({order:{},hidden:[],collapsed:[],accent:'cyan',compact:false},LS.get('tst_layout',{}));
+const ACC={cyan:['#38e8ff','56,232,255','Cyan'],mint:['#2dffb0','45,255,176','Mint'],violet:['#9b8cff','155,140,255','Violet'],amber:['#ffc94d','255,201,77','Amber'],magenta:['#ff5fd2','255,95,210','Magenta']};
+function applyTheme(){const a=ACC[LAY.accent]||ACC.cyan,r=document.documentElement.style;r.setProperty('--cy',a[0]);r.setProperty('--cyrgb',a[1]);r.setProperty('--glow',`0 0 18px rgba(${a[1]},.35)`);document.body.classList.toggle('compact',!!LAY.compact)}
+const saveLay=()=>LS.set('tst_layout',LAY);
+function initLayout(){
+  document.querySelectorAll('.stack-g[id]').forEach(g=>{
+    (LAY.order[g.id]||[]).forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);if(p)g.appendChild(p)});
+    g.querySelectorAll(':scope>.panel[data-pid]').forEach(p=>{
+      if(!p.querySelector(':scope>.ptools')){const t=document.createElement('div');t.className='ptools';const ttl=esc(p.dataset.title||'section');
+        t.innerHTML=`<span class="ptitle">${ttl}</span><button class="pt" data-act="col" aria-label="Collapse or expand ${ttl}" title="Collapse or expand">▾</button><button class="pt drag" draggable="true" aria-label="Drag to move ${ttl}" title="Drag to move">⠿</button>`;p.prepend(t)}
+      p.classList.toggle('collapsed',LAY.collapsed.includes(p.dataset.pid));p.classList.toggle('uhide',LAY.hidden.includes(p.dataset.pid));
+    });
+  });
+  applyTheme();
+}
+let dragP=null;
+document.addEventListener('dragstart',e=>{const h=e.target.closest?.('.pt.drag');if(!h)return;dragP=h.closest('.panel');dragP.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragP.dataset.pid||'');e.dataTransfer.setDragImage(dragP,24,24)}catch(_){}});
+document.addEventListener('dragover',e=>{if(!dragP)return;const g=dragP.parentElement,o=e.target.closest?.('.panel[data-pid]');if(!o||o===dragP||o.parentElement!==g)return;e.preventDefault();const r=o.getBoundingClientRect();g.insertBefore(dragP,e.clientY<r.top+r.height/2?o:o.nextSibling)});
+document.addEventListener('drop',e=>{if(dragP)e.preventDefault()});
+document.addEventListener('dragend',()=>{if(!dragP)return;dragP.classList.remove('dragging');const g=dragP.parentElement;LAY.order[g.id]=[...g.querySelectorAll(':scope>.panel[data-pid]')].map(p=>p.dataset.pid);saveLay();dragP=null;redrawAll()});
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.pt[data-act="col"]');if(c){const p=c.closest('.panel'),id=p.dataset.pid;p.classList.toggle('collapsed');LAY.collapsed=LAY.collapsed.filter(x=>x!==id);if(p.classList.contains('collapsed'))LAY.collapsed.push(id);saveLay();redrawAll();return}
+  const mv=e.target.closest('[data-mv]');if(mv){const g=document.getElementById(mv.dataset.g),p=g.querySelector(`:scope>[data-pid="${mv.dataset.pid}"]`),sib=mv.dataset.mv==='up'?p.previousElementSibling:p.nextElementSibling;if(sib){mv.dataset.mv==='up'?g.insertBefore(p,sib):g.insertBefore(sib,p)}LAY.order[g.id]=[...g.querySelectorAll(':scope>.panel[data-pid]')].map(x=>x.dataset.pid);saveLay();openCustom();redrawAll();return}
+  const ac=e.target.closest('[data-accent]');if(ac){LAY.accent=ac.dataset.accent;saveLay();applyTheme();openCustom();redrawAll();return}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.matches('[data-show]')){const id=t.dataset.show;LAY.hidden=LAY.hidden.filter(x=>x!==id);if(!t.checked)LAY.hidden.push(id);saveLay();initLayout();redrawAll()}
+  if(t.matches('#custCompact')){LAY.compact=t.checked;saveLay();applyTheme();redrawAll()}
+});
+function openCustom(){
+  const d=$('#custDlg'),gs=[...document.querySelectorAll('.view.on .stack-g[id]')];
+  $('#custList').innerHTML=gs.map(g=>[...g.querySelectorAll(':scope>.panel[data-pid]')].map((p,i,a)=>`<div class="crow"><label><input type="checkbox" data-show="${esc(p.dataset.pid)}" ${LAY.hidden.includes(p.dataset.pid)?'':'checked'}> ${esc(p.dataset.title||p.dataset.pid)}</label><span class="sp"></span><button class="pt" data-mv="up" data-g="${g.id}" data-pid="${esc(p.dataset.pid)}" ${i?'':'disabled'} aria-label="Move up">↑</button><button class="pt" data-mv="down" data-g="${g.id}" data-pid="${esc(p.dataset.pid)}" ${i<a.length-1?'':'disabled'} aria-label="Move down">↓</button></div>`).join('')).join('');
+  $('#custAcc').innerHTML=Object.entries(ACC).map(([k,v])=>`<button class="sw ${LAY.accent===k?'on':''}" data-accent="${k}" style="--c:${v[0]}" aria-label="${v[2]} accent" title="${v[2]}"></button>`).join('');
+  $('#custCompact').checked=!!LAY.compact;
+  if(!d.open)d.showModal();
+}
+function resetLayout(){const keep={accent:'cyan',compact:false};Object.assign(LAY,{order:{},hidden:[],collapsed:[]},keep);saveLay();location.reload()}
+
+
+
+/* ---------- state ---------- */
+let key=LS.get('tst_key',''),ivl=LS.get('tst_int',60),win=LS.get('tst_win','1M'),sel=LS.get('tst_sel2','fund');
+const RES0={LOS:7500000,PTS:10000000,IOU:3000000,TCM:1000000,EWM:1000000,GRN:500000,IIL:1000000,TCT:100000,WLT:9000000,FHG:6000000,BAG:9000000,MCS:5250000,MUN:5000000,PRN:3000000,TCI:1500000,TMI:6000000,SYM:1500000};
+let opt={N:LS.get('tst_N',3)},eng=null,engP=null,reserve=LS.get('tst_res',null)||{...RES0},cash=LS.get('tst_cash',0);
+const HZ=10,POLICY=(N=opt.N)=>({N,power:N>1?2:0,bonus:0,ema:5,band:.12});
+let watch=new Set(LS.get('tst_watch',[])),sortK=LS.get('tst_sort','cap'),sortD=LS.get('tst_sortd',-1),q='',pickSort='exp';
+let psCache=LS.get('tst_ps',{});
+let d1=LS.get('tst_d1v5',{t:0,d:{}});
+let market={},mine=null,psNow=null,userErr='',paused=false,demo=false,timer=null,nextAt=0,lastAt=0,busy=false,intra=null,model=null,view='fund';
+const KEEP_D1=3600e3;
+
+/* ---------- network ---------- */
+async function api(path){
+  if(demo)return DEMO.api(path);
+  const r=await fetch(`https://api.torn.com/${path}${path.includes('?')?'&':'?'}key=${encodeURIComponent(key)}&comment=StockTerm`,{cache:'no-store'});
+  const j=await r.json();if(j.error){const e=new Error(j.error.error);e.code=j.error.code;throw e}return j;
+}
+async function tornsy(ac,iv,limit){
+  if(demo)return DEMO.tornsy(ac,iv);
+  const r=await fetch(`https://tornsy.com/api/${encodeURIComponent(ac.toLowerCase())}?interval=${iv}${limit?'&limit='+limit:''}`);
+  const j=await r.json();return(j.data||[]).map(x=>[+x[0],+x[4],+x[5]]);
+}
+function readStats(j){ // v1 object or v2 array
+  const p=j.personalstats;if(!p)return null;const o={};
+  if(Array.isArray(p))for(const s of p)o[s.name]=+s.value;else for(const k in p)o[k]=typeof p[k]=='object'&&p[k]!==null&&'value'in p[k]?+p[k].value:+p[k];
+  return o;
+}
+const PS='stockprofits,stocklosses,stockfees,networthstockmarket';
+async function statsAt(ts){
+  if(psCache[ts])return psCache[ts];
+  const s=readStats(await api(`user/?selections=personalstats&stat=${PS}&timestamp=${ts}`));
+  if(s&&ts<Date.now()/1e3-86400){psCache[ts]=s;if(!demo)LS.set('tst_ps',psCache)}
+  return s;
+}
+
+/* ---------- loading ---------- */
+async function refresh(){
+  if(busy)return;busy=true;setStatus('Updating…');
+  try{
+    if(!demo&&!key){setStatus('Add your API key to start','off');busy=false;return}
+    const m=await api('torn/?selections=stocks');market=m.stocks||{};
+    try{const u=await api('user/?selections=stocks');mine=u.stocks||{};userErr=''}
+    catch(e){mine=null;userErr=e.code==16?'Your key can read prices but not your portfolio or stock stats. Use a Limited Access key.':'Portfolio not loaded: '+e.message}
+    if(mine&&(!psNow||Date.now()-psNow.t>50e3)){try{const s=readStats(await api(`user/?selections=personalstats&stat=${PS}`));psNow={t:Date.now(),s}}catch(e){}}
+    lastAt=Date.now();
+    if(sel!=='fund'&&!market[sel])sel='fund';
+    showMsg(userErr,false);
+    await loadHistory();
+    render();setStatus('Live','');if(key||demo)updateMtd();
+  }catch(e){
+    const tip=e.code===2?'That key was rejected by Torn. Check it and try again.':e.code===5?'Torn says too many requests. Slow the refresh rate.':e.message==='Failed to fetch'?'Could not reach api.torn.com. Check your connection.':'Torn API error: '+e.message;
+    showMsg(tip,true);setStatus('Error','err');
+  }
+  busy=false;schedule();
+}
+async function loadHistory(){
+  const acs=[...Object.values(market).map(s=>s.acronym),'TCSE'];
+  if(Date.now()-d1.t>KEEP_D1||acs.some(a=>!d1.d[a])){
+    setStatus('Loading 5 years of price history…');
+    const out={};let i=0;
+    await Promise.all(Array.from({length:4},async()=>{while(i<acs.length){const a=acs[i++];try{out[a]=await tornsy(a,'d1',2000)}catch(e){out[a]=d1.d[a]||[]}}}));
+    d1={t:Date.now(),d:out};if(!demo)LS.set('tst_d1v5',d1);engP=null;
+  }
+  if(!engP||Date.now()-engAt>3600e3){setStatus('Updating forecast…');await sleep(30);buildEngine()}  // hourly, with live prices
+  await loadIntra();
+}
+const WINS={'1D':['m5',288],'1W':['h1',168],'1M':['h4',180],'1Y':['d1',365],'All':['w1',400]};
+async function loadIntra(){
+  if(sel==='fund'){
+    const[iv,n]=WINS[win];if(iv==='d1'||iv==='w1'){intra={ac:'fund',w:win,d:[]};return}
+    const H=holdings(),ser={};
+    await Promise.all(H.map(async h=>{try{ser[h.ac]=(await tornsy(h.ac,iv)).slice(-n)}catch(e){ser[h.ac]=[]}}));
+    const ts=[...new Set(Object.values(ser).flatMap(r=>r.map(x=>x[0])))].sort((a,b)=>a-b),idx={},last={};
+    const d=[];for(const t of ts){let v=0,ok=true;for(const h of H){const r=ser[h.ac]||[];let i=idx[h.ac]||0;while(i<r.length&&r[i][0]<=t){last[h.ac]=r[i][1];i++}idx[h.ac]=i;if(last[h.ac]==null){ok=false;break}v+=h.sh*last[h.ac]}if(ok)d.push([t,v])}
+    intra={ac:'fund',w:win,d};return;
+  }
+  const m=market[sel];if(!m){intra=null;return}
+  const[iv,n]=WINS[win];
+  try{const d=iv==='d1'?(d1.d[m.acronym]||[]):await tornsy(m.acronym,iv);intra={ac:m.acronym,w:win,d:d.slice(-n)}}catch(e){intra={ac:m.acronym,w:win,d:[]}}
+}
+function pickDefault(){
+  const h=holdings();if(h[0])return h[0].id+'';
+  return Object.keys(market)[0]||null;
+}
+const price=id=>+(market[id]?.current_price??NaN);
+const closes=ac=>(d1.d[ac]||[]).map(x=>x[1]).filter(isFinite);
+
+/* ---------- holdings ---------- */
+const SELL_FEE=0.001; // Torn charges 0.1% when you sell
+function rawShares(){const o={};if(mine)for(const s of Object.values(mine)){const m=market[s.stock_id];if(m)o[m.acronym]=+s.total_shares||0}return o}
+function holdings(){ // trading holdings only: shares kept for dividends are left out entirely
+  if(!mine)return[];
+  return Object.values(mine).filter(s=>s.total_shares>0&&market[s.stock_id]).map(s=>{
+    const id=s.stock_id,m=market[id],px=price(id),tot=+s.total_shares,trd=Math.max(0,tot-(+reserve[m.acronym]||0));let lc=0,ls=0;
+    for(const t of Object.values(s.transactions||{})){lc+=t.shares*t.bought_price;ls+=t.shares}
+    const avgAll=ls?lc/ls:null,sh=trd,cost=avgAll!=null?avgAll*trd:0;
+    const value=sh*px,avg=avgAll,fee=value*SELL_FEE,net=sh?value-fee-cost:null;
+    return{id,ac:m.acronym,name:m.name,sh,avg,px,value,cost,fee,net,roi:cost?net/cost:null};
+  }).filter(h=>h.sh>0).sort((a,b)=>b.value-a.value);
+}
+
+/* ---------- forecasting engine (validated offline on 2022 to 2026 tornsy data) ---------- */
+
+const ENGINE=(()=>{
+const FEATS=['ret1','ret5','ret10','ret20','ret60','sma10','sma30','sma90','rsi','rng90','vol20','sh5','sh20'];
+const DAY=86400;
+// series: {ACR:[[ts,close,shares],...]}; returns aligned panel (stocks only) plus market closes
+function panel(series,mktKey='TCSE'){
+  const acs=Object.keys(series).filter(a=>a!==mktKey&&series[a].length>120).sort();
+  const set=new Set();for(const a of acs)for(const r of series[a])set.add(Math.floor(r[0]/DAY)*DAY);
+  const T=[...set].sort((a,b)=>a-b),pos=new Map(T.map((t,i)=>[t,i])),N=acs.length,n=T.length;
+  const C=new Float64Array(n*N).fill(NaN),S=new Float64Array(n*N).fill(NaN),M=new Float64Array(n).fill(NaN);
+  acs.forEach((a,i)=>{for(const r of series[a]){const t=pos.get(Math.floor(r[0]/DAY)*DAY);C[t*N+i]=+r[1];S[t*N+i]=+r[2]}});
+  if(series[mktKey])for(const r of series[mktKey]){const t=pos.get(Math.floor(r[0]/DAY)*DAY);if(t!=null)M[t]=+r[1]}
+  return{acs,T,N,n,C,S,M};
+}
+function roll(get,n,k,minp,fn){ // generic rolling over one stock's series
+  const out=new Float64Array(n).fill(NaN),buf=[];
+  for(let t=0;t<n;t++){buf.push(get(t));if(buf.length>k)buf.shift();const v=buf.filter(x=>!isNaN(x));if(v.length>=minp)out[t]=fn(v,buf)}
+  return out;
+}
+function features(P){
+  const{N,n,C,S}=P,F={};for(const f of FEATS)F[f]=new Float64Array(n*N).fill(NaN);
+  for(let i=0;i<N;i++){
+    const lc=t=>Math.log(C[t*N+i]),r1=t=>t>0?lc(t)-lc(t-1):NaN;
+    for(let t=0;t<n;t++){for(const k of[1,5,10,20,60])if(t>=k)F['ret'+k][t*N+i]=lc(t)-lc(t-k)}
+    for(const k of[10,30,90]){const m=roll(t=>C[t*N+i],n,k,Math.floor(k*.8),v=>v.reduce((a,b)=>a+b,0)/v.length);for(let t=0;t<n;t++)F['sma'+k][t*N+i]=lc(t)-Math.log(m[t])}
+    let up=NaN,dn=NaN;const a=1/14;
+    for(let t=1;t<n;t++){const r=r1(t);if(!isNaN(r)){const u=Math.max(r,0),d=Math.max(-r,0);up=isNaN(up)?u:up*(1-a)+u*a;dn=isNaN(dn)?d:dn*(1-a)+d*a}F.rsi[t*N+i]=up+dn>0?up/(up+dn):NaN}
+    const hi=roll(t=>C[t*N+i],n,90,70,v=>Math.max(...v)),lo=roll(t=>C[t*N+i],n,90,70,v=>Math.min(...v));
+    for(let t=0;t<n;t++){const c=C[t*N+i];F.rng90[t*N+i]=hi[t]>lo[t]?(c-lo[t])/(hi[t]-lo[t]):NaN}
+    const vol=roll(r1,n,20,15,v=>{const m=v.reduce((a,b)=>a+b,0)/v.length;return Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/(v.length-1))});
+    for(let t=0;t<n;t++)F.vol20[t*N+i]=vol[t];
+    const ds=t=>{if(t<1)return NaN;const d=Math.log(S[t*N+i])-Math.log(S[(t-1)*N+i]);return isNaN(d)?NaN:Math.max(-.05,Math.min(.05,d))};
+    const s5=roll(ds,n,5,4,v=>v.reduce((a,b)=>a+b,0)),s20=roll(ds,n,20,16,v=>v.reduce((a,b)=>a+b,0));
+    for(let t=0;t<n;t++){F.sh5[t*N+i]=s5[t];F.sh20[t*N+i]=s20[t]}
+  }
+  return F;
+}
+function rankRow(vals){ // pandas rank(pct=True) with average ties, minus 0.5; NaN stays NaN
+  const idx=[];vals.forEach((v,i)=>{if(!isNaN(v))idx.push(i)});idx.sort((a,b)=>vals[a]-vals[b]);
+  const out=new Array(vals.length).fill(NaN),m=idx.length;
+  for(let j=0;j<m;){let k=j;while(k+1<m&&vals[idx[k+1]]===vals[idx[j]])k++;const r=(j+k)/2+1;for(let q=j;q<=k;q++)out[idx[q]]=r/m-.5;j=k+1}
+  return out;
+}
+function design(P,F){ // X[t][i] = ranked features (null if too many missing)
+  const{N,n}=P,X=new Array(n);
+  for(let t=0;t<n;t++){
+    const R=FEATS.map(f=>rankRow(Array.from({length:N},(_,i)=>F[f][t*N+i])));X[t]=new Array(N).fill(null);
+    for(let i=0;i<N;i++){let miss=0;const x=[1];for(let j=0;j<FEATS.length;j++){const v=R[j][i];if(isNaN(v)){miss++;x.push(0)}else x.push(v)}if(miss<=2&&!isNaN(P.C[t*N+i]))X[t][i]=x}
+  }
+  return X;
+}
+function fwd(P,H){ // demeaned forward log returns y[t][i], plus absolute
+  const{N,n,C}=P,Y=new Array(n),A=new Array(n);
+  for(let t=0;t<n;t++){Y[t]=new Array(N).fill(NaN);A[t]=new Array(N).fill(NaN);if(t+H>=n)continue;
+    let s=0,c=0;for(let i=0;i<N;i++){const v=Math.log(C[(t+H)*N+i]/C[t*N+i]);if(!isNaN(v)){A[t][i]=v;s+=v;c++}}
+    for(let i=0;i<N;i++)if(!isNaN(A[t][i]))Y[t][i]=A[t][i]-s/c}
+  return{Y,A};
+}
+function solve(Ain,b){const n=b.length,M=Ain.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];if(Math.abs(M[c][c])<1e-12)continue;
+    for(let r=0;r<n;r++)if(r!==c){const f=M[r][c]/M[c][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k]}}
+  return M.map((r,i)=>Math.abs(r[i])<1e-12?0:r[n]/r[i]);}
+const dotp=(w,x)=>{let s=0;for(let j=0;j<w.length;j++)s+=w[j]*x[j];return s};
+function spearman(a,b){const ra=rankRow(a),rb=rankRow(b);let ma=0,mb=0,n=ra.length;for(let i=0;i<n;i++){ma+=ra[i];mb+=rb[i]}ma/=n;mb/=n;let sab=0,saa=0,sbb=0;for(let i=0;i<n;i++){sab+=(ra[i]-ma)*(rb[i]-mb);saa+=(ra[i]-ma)**2;sbb+=(rb[i]-mb)**2}return saa&&sbb?sab/Math.sqrt(saa*sbb):NaN}
+function weights(s,held,pol){ // s: scores (NaN = unavailable); held: boolean per stock
+  const N=s.length,s2=s.map((v,i)=>isNaN(v)?-Infinity:v+(held[i]?pol.bonus:0)),order=[...s2.keys()].sort((a,b)=>s2[b]-s2[a]);
+  const top=order.slice(0,pol.N).filter(i=>isFinite(s2[i])),w=new Array(N).fill(0);if(!top.length)return w;
+  if(!pol.power){top.forEach(i=>w[i]=1/top.length);return w}
+  const ref=isFinite(s2[order[pol.N]])?s2[order[pol.N]]:Math.min(...top.map(i=>s2[i]))-1e-4;
+  const e=top.map(i=>Math.pow(Math.max(s2[i]-ref,1e-6),pol.power)),tot=e.reduce((a,b)=>a+b,0);top.forEach((i,j)=>w[i]=e[j]/tot);return w;
+}
+function smooth(pred,k){if(!k||k<=1)return pred;const a=2/(k+1);let prev=null;return pred.map(r=>{if(!r){prev=null;return r}const o=prev?r.map((v,i)=>isNaN(v)?v:isNaN(prev[i])?v:prev[i]*(1-a)+v*a):r.slice();prev=o;return o})}
+function applyBand(w,tw,band){ // skip small reweights of positions that stay in the portfolio
+  const o=tw.map((x,i)=>x>0&&w[i]>0&&Math.abs(x-w[i])<band?w[i]:x),t=o.reduce((a,b)=>a+b,0);return t>0?o.map(x=>x/t):o}
+function sim(P,pred,from,to,pol,fee=.001){
+  const{N,n,T,C,M}=P,idx=[];for(let t=0;t<n;t++)if(T[t]>=from&&T[t]<to&&pred[t])idx.push(t);if(idx.length<3)return null;
+  let w=new Array(N).fill(0),V=1,E=1,Mk=1,peak=1,dd=0,fees=0,beat=0;const curve=[{t:T[idx[0]],s:1,e:1,m:1}];
+  for(let j=0;j+1<idx.length;j++){const t=idx[j],u=idx[j+1];
+    const s=pred[t].map((v,i)=>C[t*N+i]>0&&C[u*N+i]>0?v:NaN);let tw=weights(s,w.map(x=>x>0),pol);if(pol.band)tw=applyBand(w,tw,pol.band);
+    let sold=0;for(let i=0;i<N;i++)sold+=Math.max(0,w[i]-tw[i]);V*=1-fee*sold;fees+=fee*sold;w=tw;
+    let g=0,ws=0,ec=0,en=0;for(let i=0;i<N;i++){const r=C[u*N+i]/C[t*N+i];if(w[i]>0){g+=w[i]*r;ws+=w[i]}if(r>0&&isFinite(r)){ec+=r;en++}}
+    const gross=g+(1-ws);V*=gross;w=w.map((x,i)=>x>0?x*(C[u*N+i]/C[t*N+i])/gross:0);E*=en?ec/en:1;if(M[u]>0&&M[t]>0)Mk*=M[u]/M[t];
+    if(gross>(en?ec/en:1))beat++;peak=Math.max(peak,V);dd=Math.min(dd,V/peak-1);curve.push({t:T[u],s:V,e:E,m:Mk});}
+  const days=(T[idx.at(-1)]-T[idx[0]])/DAY,mo=x=>Math.pow(x,30.44/days)-1;
+  return{mo:mo(V),moEW:mo(E),moM:mo(Mk),dd,feeMo:fees/days*30.44,beat:beat/(idx.length-1),days,curve};
+}
+function run(P,opt={}){
+  const H=opt.H||10,K=opt.K||5,alpha=opt.alpha??50,fee=opt.fee??.001,step=opt.retrain||90,testFrom=opt.testFrom||Date.UTC(2022,3,1)/1e3,trainFrom=opt.trainFrom||Date.UTC(2021,10,1)/1e3;
+  const F=opt.F||features(P),X=opt.X||design(P,F),{Y,A}=fwd(P,H),{N,n,T}=P,D=FEATS.length+1;
+  // per-date sufficient statistics for ridge, then prefix sums
+  const XtX=[],Xty=[];
+  for(let t=0;t<n;t++){const a=Array.from({length:D},()=>new Float64Array(D)),b=new Float64Array(D);
+    if(T[t]<trainFrom){XtX.push(a);Xty.push(b);continue}
+    for(let i=0;i<N;i++){const x=X[t][i],y=Y[t][i];if(!x||isNaN(y))continue;const yc=Math.max(-.1,Math.min(.1,y));for(let r=0;r<D;r++){b[r]+=x[r]*yc;for(let c=0;c<D;c++)a[r][c]+=x[r]*x[c]}}
+    XtX.push(a);Xty.push(b)}
+  const fitUpTo=lastT=>{const a=Array.from({length:D},()=>new Array(D).fill(0)),b=new Array(D).fill(0);
+    for(let t=0;t<=lastT;t++)for(let r=0;r<D;r++){b[r]+=Xty[t][r];for(let c=0;c<D;c++)a[r][c]+=XtX[t][r][c]}
+    for(let j=1;j<D;j++)a[j][j]+=alpha;return solve(a,b)};
+  const lastLabeled=t0=>{let k=-1;for(let t=0;t<n;t++)if(T[t]<=t0-H*DAY&&t+H<n)k=t;return k};
+  // walk-forward predictions
+  const pred=new Array(n).fill(null);let firstTest=-1,w=null;
+  for(let t0=testFrom;t0<=T[n-1];t0+=step*DAY){
+    const lt=lastLabeled(t0);if(lt<0||T[lt]-trainFrom<150*DAY)continue;w=fitUpTo(lt);
+    for(let t=0;t<n;t++){if(T[t]<t0||T[t]>=t0+step*DAY)continue;if(firstTest<0)firstTest=t;pred[t]=X[t].map(x=>x?dotp(w,x):NaN)}
+  }
+  // skill
+  const ics=[],icYear={};
+  for(let t=Math.max(firstTest,0);t<n;t++){if(!pred[t])continue;const a=[],b=[];for(let i=0;i<N;i++)if(!isNaN(pred[t][i])&&!isNaN(Y[t][i])){a.push(pred[t][i]);b.push(Y[t][i])}
+    if(a.length>=10){const ic=spearman(a,b);if(!isNaN(ic)){ics.push({t:T[t],ic});const y=new Date(T[t]*1e3).getUTCFullYear();(icYear[y]=icYear[y]||[]).push(ic)}}}
+  const mean=v=>v.reduce((s,x)=>s+x,0)/v.length,sd=v=>{const m=mean(v);return Math.sqrt(v.reduce((s,x)=>s+(x-m)**2,0)/(v.length-1))};
+  const icv=ics.map(x=>x.ic),icNO=icv.filter((_,j)=>j%H===0);
+  // calibration: decile of predicted rank -> realized absolute H-day return
+  const q=(v,p)=>{const s=[...v].sort((a,b)=>a-b);return s[Math.floor(p*(s.length-1))]};
+  const bins=Array.from({length:10},()=>[]),cx=[],cy=[];
+  for(let t=firstTest;t<n;t++){if(!pred[t])continue;const r=rankRow(pred[t].map((p,i)=>isNaN(A[t][i])?NaN:p));for(let i=0;i<N;i++)if(!isNaN(r[i])){const a=Math.exp(A[t][i])-1;bins[Math.min(9,Math.floor((r[i]+.5)*10-1e-9))].push(a);cx.push(pred[t][i]);cy.push(a)}}
+  // smooth calibration: out-of-sample OLS of realized absolute return on model score, with residual quantiles
+  const mx=mean(cx),my=mean(cy);let sxy=0,sxx=0;for(let j=0;j<cx.length;j++){sxy+=(cx[j]-mx)*(cy[j]-my);sxx+=(cx[j]-mx)**2}
+  const cb=sxx?sxy/sxx:0,ca=my-cb*mx,res=cx.map((x,j)=>cy[j]-(ca+cb*x));
+  const cal=bins.map(v=>v.length?{mean:mean(v),p10:q(v,.1),p90:q(v,.9),n:v.length}:null);
+  // daily policy backtests (decide once a day, forecast-weighted, hold bonus, 0.1% fee on value sold)
+  const pol=opt.policy||{N:3,power:2,bonus:.004},sp=smooth(pred,pol.ema||1);
+  const sims={full:sim(P,sp,Date.UTC(2023,0,1)/1e3,Infinity,pol,fee),recent:sim(P,sp,T[n-1]-365*DAY,Infinity,pol,fee),held:sim(P,sp,Date.UTC(2025,0,1)/1e3,Infinity,pol,fee),tune:sim(P,sp,Date.UTC(2023,0,1)/1e3,Date.UTC(2025,0,1)/1e3,pol,fee)};
+  const byYear={};for(let y=2023;y<=new Date(T[n-1]*1e3).getUTCFullYear();y++){const r=sim(P,sp,Date.UTC(y,0,1)/1e3,Date.UTC(y+1,0,1)/1e3,pol,fee);if(r)byYear[y]=r.mo}
+  // today's forecast from a model fit on everything labeled
+  const wAll=fitUpTo(lastLabeled(T[n-1]+H*DAY)),tl=n-1,today=[],sc=X[tl].map(x=>x?dotp(wAll,x):NaN),rk=rankRow(sc),r10=q(res,.1),r90=q(res,.9);
+  for(let i=0;i<N;i++){if(isNaN(sc[i]))continue;const e=ca+cb*sc[i];
+    today.push({acr:P.acs[i],score:sc[i],pct:rk[i]+.5,exp:e,lo:e+r10,hi:e+r90,sma30:Math.exp(F.sma30[tl*N+i])-1,ret10:Math.exp(F.ret10[tl*N+i])-1,ret60:Math.exp(F.ret60[tl*N+i])-1})}
+  today.sort((a,b)=>b.score-a.score);
+  const icY={};for(const y in icYear)icY[y]=mean(icYear[y]);
+  return{H,pol,pred,ca,cb,w:wAll,feats:FEATS,ic:mean(icv),icT:mean(icNO)/sd(icNO)*Math.sqrt(icNO.length),icYear:icY,sims,byYear,cal,today,asOf:T[n-1],F,X};
+}
+return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand};
+})();
+let engAt=0;
+function buildEngine(){engAt=Date.now();
+  const series={},today=Math.floor(Date.now()/864e5)*86400;
+  for(const a in d1.d){const rows=d1.d[a].map(r=>r.slice());const m=byAcr(a),px=m?price(m.stock_id):NaN;
+    if(rows.length&&isFinite(px)&&px>0){const last=rows.at(-1);if(last[0]>=today)last[1]=px;else rows.push([today,px,last[2]])}  // use the live Torn price for today
+    series[a]=rows}
+  try{engP=ENGINE.panel(series);if(engP.N<10){engP=null;return}engP.F=ENGINE.features(engP);engP.X=ENGINE.design(engP,engP.F)}catch(e){engP=null}
+  eng=null;
+}
+function getEng(){
+  if(!engP)return null;const k='base';
+  if(!eng||eng.key!==k){try{eng=ENGINE.run(engP,{H:HZ,policy:POLICY(3),F:engP.F,X:engP.X});eng.key=k;eng.sp=ENGINE.smooth(eng.pred,5);eng.simC={}}catch(e){console.error(e);eng=null}}
+  return eng;
+}
+function todayList(E){ // smoothed walk-forward scores for the latest day, same as the backtest uses
+  const tl=engP.n-1,sc=E.sp[tl]||[];const L=[];
+  engP.acs.forEach((a,i)=>{const v=sc[i];if(v==null||isNaN(v))return;const N=engP.N,F=engP.F,e=E.ca+E.cb*v;
+    L.push({acr:a,i,score:v,exp:e,sma30:Math.exp(F.sma30[tl*N+i])-1,ret10:Math.exp(F.ret10[tl*N+i])-1,ret60:Math.exp(F.ret60[tl*N+i])-1})});
+  L.sort((a,b)=>b.score-a.score);const n=L.length;L.forEach((x,j)=>x.pct=1-j/Math.max(1,n-1));return L;
+}
+function book(){ // trading pool: holdings above the dividend reserve, plus uninvested cash
+  const pos={};let inv=0;
+  for(const h of holdings()){pos[h.ac]={sh:h.sh,v:h.value,px:h.px};inv+=h.value}
+  return{pos,inv,pool:inv+(+cash||0)};
+}
+const byAcr=a=>Object.values(market).find(m=>m.acronym===a);
+function simsFor(N){ // backtests for holding the best N stocks, cached
+  const E=eng;if(!E)return null;if(E.simC[N])return E.simC[N];
+  const P=engP,T=P.T,n=P.n,pol=POLICY(N),sp=E.sp,r={full:ENGINE.sim(P,sp,Date.UTC(2023,0,1)/1e3,Infinity,pol),recent:ENGINE.sim(P,sp,T[n-1]-365*86400,Infinity,pol),held:ENGINE.sim(P,sp,Date.UTC(2025,0,1)/1e3,Infinity,pol),byYear:{}};
+  for(let y=2023;y<=new Date(T[n-1]*1e3).getUTCFullYear();y++){const q=ENGINE.sim(P,sp,Date.UTC(y,0,1)/1e3,Date.UTC(y+1,0,1)/1e3,pol);if(q)r.byYear[y]=q.mo}
+  return E.simC[N]=r;
+}
+
+/* ---------- fund math ---------- */
+const FORMULAS={a:['Profits - losses - fees',s=>s.stockprofits-s.stocklosses-s.stockfees]};
+const bestFormula=()=>'a';
+const XWS=[[1796143285, 4658141820], [1796262891, 4813783148], [1796358694, 10526291273]];
+function xwAdd(tS){if(DATA.cur!=='2026-12')return 0;let a=0;for(const[t,amt]of XWS)if(t<=tS)a+=amt;return a}
+const curYM=()=>DATA.cur.split('-').map(Number);
+async function monthToDate(){
+  if(!psNow||!psNow.s)return null;const[y,m]=curYM();
+  // Torn's daily stats for a date hold the totals at the END of that day, so the month starts with the last day of the month before
+  const s0=await statsAt(monthTs(y,m)-86400);if(!s0)return null;
+  const[ny,nm]=addM(y,m,1),end=monthTs(ny,nm),ended=Date.now()/1e3>=end;
+  const s1=ended?await statsAt(end-86400):psNow.s,f=FORMULAS.a[1],MS=monthState(null);
+  const g=f(s1)-f(s0)+xwAdd(ended?end:Date.now()/1e3);
+  return{gain:g,roi:MS.base?g/MS.base:0,ended,base:MS.base};
+}
+function closeMonthData(roi,gain){ // lock in the month and start the next one
+  const cur=DATA.cur,MS=monthState(roi),nx=ymAdd(cur,1);
+  for(const o of Object.values(MS.rows)){const h=DATA.hist[o.n]||(DATA.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi);
+    if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
+    const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
+  DATA.months.push([cur,Math.round(MS.base),Math.round(gain),+(roi*100).toFixed(4)]);DATA.cur=nx;DATA.mtd=null;saveData();
+}
+const invRoi=()=>mtd?mtd.roi:null;
+
+/* ---------- render: common ---------- */
+function render(){renderMarket();renderFund();renderPicks();renderInvestors(invRoi())}
+function redrawAll(){drawChart();drawRoi();drawVs();drawBT();drawCal();redrawInv()}
+function kpis(el,k){$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('')}
+
+/* ---------- render: market ---------- */
+function dayChange(ac,id){const c=closes(ac);if(c.length<2)return null;const last=d1.d[ac].at(-1),today=Math.floor(Date.now()/864e5)*86400;const base=last[0]>=today?c[c.length-2]:c[c.length-1];return price(id)/base-1}
+function renderMarket(){
+  const h=holdings(),tot=h.reduce((a,x)=>a+x.value,0),cost=h.reduce((a,x)=>a+(x.cost||0),0),fee=h.reduce((a,x)=>a+x.fee,0),net=tot-fee-cost;
+  const ch=Object.values(market).map(m=>dayChange(m.acronym,m.stock_id)).filter(x=>x!=null),ups=ch.filter(x=>x>0).length;
+  const m=market[sel];$('#toFund').hidden=sel==='fund';
+  if(sel==='fund'){
+    const[iv]=WINS[win],longW=iv==='d1'||iv==='w1',J=mtd;
+    $('#cTitle').innerHTML=`Fund ${esc(big(fundBal()))}`+(J?` <span class="${cls(J.roi)}" style="font-size:.55em">${esc(pct(J.roi))} this month</span>`:'');
+    $('#cName').textContent='39th Street Stock Fund';
+    $('#cNote').textContent=longW?'Fund balance at the end of each month, from the fund records, and now. Hover for each month\'s return.':`Live value of your trading holdings (${h.length} stock${h.length===1?'':'s'}, dividend shares left out) over this range, at today's share counts. Click a stock in the tables below to chart it on its own.`;
+  }else if(m){
+    const c=dayChange(m.acronym,sel);
+    $('#cTitle').innerHTML=`${esc(m.acronym)} ${esc(money(price(sel)))} <span class="${cls(c)}" style="font-size:.55em">${esc(pct(c))} today</span>`;
+    $('#cName').textContent=m.name;
+    const E=getEng(),L=E?todayList(E):[],f=L.find(x=>x.acr===m.acronym),rk=f?L.indexOf(f)+1:0,hh=h.find(x=>x.id==sel);
+    $('#cNote').textContent=(hh?`You hold ${hh.sh.toLocaleString()} trading shares; net ROI if sold now ${pct(hh.roi)}. `:'')+(f?`Forecast: ranked ${rk} of ${L.length}, expected ${pct(f.exp)} over the next ${HZ} days.`:'');
+  }
+  drawChart();renderHold(h);renderBoard(h);
+  $('#win').innerHTML=Object.keys(WINS).map(w=>`<button data-w="${w}" class="${w==win?'on':''}">${w}</button>`).join('');
+}
+
+function fundBal(){ // fund balance now, from the records plus this month's return so far
+  const MS=monthState(mtd?mtd.roi:null);return Object.values(MS.rows).reduce((a,o)=>a+o.bal,0);
+}
+function drawFundChart(){
+  const s=$('#chart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  const[iv]=WINS[win],longW=iv==='d1'||iv==='w1',B=book(),H=holdings(),cost=H.reduce((a,h)=>a+(h.cost||0),0);let pts;
+  if(longW){ // month-end fund balances from the records
+    const rows=DATA.months.filter(r=>r[3]!=null),from=win==='1Y'?ymAdd(DATA.cur,-12):'0000';
+    pts=rows.filter(r=>r[0]>=from).map(r=>{const[y,m]=ymAdd(r[0],1).split('-').map(Number);return{t:Date.UTC(y,m-1,1),v:r[1]+r[2],ym:r[0],g:r[2],r:r[3]/100}});
+    pts.push({t:Date.now(),v:fundBal(),live:true,g:mtd?mtd.gain:null,r:mtd?mtd.roi:null,ym:DATA.cur});
+  }else{
+    pts=(intra&&intra.ac==='fund'&&intra.w===win?intra.d:[]).map(([t,v])=>({t:t*1e3,v}));
+    if(pts.length)pts.push({t:Date.now(),v:B.inv});
+  }
+  if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${Ht/2}" text-anchor="middle">${mine||longW?'Loading fund history…':'Needs your API key'}</text>`;hover(s,[],null);return}
+  const narrow=W<520,P={l:8,r:narrow?60:78,t:14,b:24},vals=pts.map(p=>p.v);if(!longW&&cost)vals.push(cost);
+  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*.08||hi*.002;lo-=pad;hi+=pad;if(longW)lo=Math.max(0,lo);
+  const t0=pts[0].t,t1=pts.at(-1).t,X=t=>P.l+(t-t0)/(t1-t0||1)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/(hi-lo)*(Ht-P.t-P.b);
+  const up=pts.at(-1).v>=pts[0].v,col=up?'var(--up)':'var(--dn)',gc=up?'#2dffb0':'#ff4f86';
+  const line=pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1)).join('');
+  let g='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${y+4}">${esc(big(v))}</text>`}
+  const long=t1-t0>3*864e5,tf=t=>new Date(t).toLocaleString([],long?{month:'short',day:'numeric',year:t1-t0>300*864e5?'2-digit':undefined}:{hour:'numeric',minute:'2-digit'});
+  let ref='';if(!longW&&cost){const y=Y(cost);ref=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--amb)" stroke-dasharray="5 4"/><text x="${P.l+4}" y="${y-5}" style="fill:var(--amb)">What you paid ${esc(big(cost))}</text>`}
+  s.innerHTML=`<defs>${GLOW}<linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${gc}" stop-opacity=".30"/><stop offset="1" stop-color="${gc}" stop-opacity="0"/></linearGradient></defs>${g}<path d="${line}L${X(t1).toFixed(1)} ${Ht-P.b}L${X(t0).toFixed(1)} ${Ht-P.b}Z" fill="url(#ga)"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" filter="url(#glow)"/>${ref}<circle cx="${X(t1)}" cy="${Y(pts.at(-1).v)}" r="4.5" fill="${col}"/><text x="${P.l}" y="${Ht-6}">${esc(tf(t0))}</text><text x="${W-P.r}" y="${Ht-6}" text-anchor="end">${esc(longW?'Now':tf(t1))}</text>`;
+  const v0=pts[0].v;hover(s,pts.map(p=>X(p.t)),i=>{const p=pts[i];
+    if(longW)return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(p.v),c:col}],html:`<div class="th">${p.live?'Now ('+esc(ymL(p.ym))+' so far)':'End of '+esc(ymL(p.ym))}</div>`+tipRow('Fund balance',big(p.v))+(p.r!=null?tipRow('Month return',pct(p.r)):'')+(p.g!=null?tipRow('Net gain',(p.g>=0?'+':'')+big(p.g)):'')};
+    return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(p.v),c:col}],html:`<div class="th">${esc(new Date(p.t).toLocaleString([],long?{month:'short',day:'numeric',year:'numeric'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</div>`+tipRow('Trading holdings',big(p.v))+tipRow('vs. start of chart',pct(p.v/v0-1))+(cost?tipRow('vs. what you paid',pct(p.v/cost-1)):'')}});
+}
+function projDec(){ // this month's net ROI so far plus what the forecast expects for the rest of the month
+  if(!mtd)return null;const MS=monthState(null),base=MS.base;if(!base)return null;
+  if(mtd.ended)return{roi:mtd.roi,so:mtd.roi,rest:0,dl:0};
+  const[y,m]=curYM(),[ny,nm]=addM(y,m,1),end=monthTs(ny,nm);
+  const dl=Math.max(0,(end-Date.now()/1e3)/86400),E=getEng(),L=E?todayList(E):[],h=holdings(),pool=book().pool;
+  let w=0,ex=0;for(const x of L){const p=h.find(z=>z.ac===x.acr);if(p&&p.value>0){w+=p.value;ex+=p.value*x.exp}}
+  const e10=w?ex/w-SELL_FEE:0,S=E?simsFor(opt.N):null,rMo=S?S.recent.mo:0,d1=Math.min(HZ,dl),d2=dl-d1;
+  const g1=pool*(Math.pow(1+e10,d1/HZ)-1),g2=(pool+g1)*(Math.pow(1+rMo,d2/30.44)-1),rest=(g1+g2)/base;
+  return{roi:(mtd.gain+g1+g2)/base,so:mtd.roi,rest,dl:Math.round(dl),e10,rMo};
+}
+const GLOW='<filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+function drawChart(){
+  if(sel==='fund')return drawFundChart();
+  const s=$('#chart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  let pts=(intra&&market[sel]&&intra.ac===market[sel].acronym?intra.d:[]).map(([t,v])=>({t:t*1e3,v}));
+  if(pts.length&&isFinite(price(sel)))pts.push({t:Date.now(),v:price(sel)});
+  if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${Ht/2}" text-anchor="middle">Loading price history…</text>`;hover(s,[],null);return}
+  const narrow=W<520,P={l:8,r:narrow?60:78,t:14,b:24};
+  const h=holdings().find(x=>x.id==sel),vals=pts.map(p=>p.v);if(h&&h.avg)vals.push(h.avg);
+  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*.08||hi*.002;lo-=pad;hi+=pad;
+  const t0=pts[0].t,t1=pts.at(-1).t,X=t=>P.l+(t-t0)/(t1-t0||1)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/(hi-lo)*(Ht-P.t-P.b);
+  const up=pts.at(-1).v>=pts[0].v,col=up?'var(--up)':'var(--dn)';
+  const line=pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1)).join('');
+  let g='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${y+4}">${esc(money(v))}</text>`}
+  const long=t1-t0>3*864e5,tf=t=>new Date(t).toLocaleString([],long?{month:'short',day:'numeric',year:t1-t0>300*864e5?'2-digit':undefined}:{hour:'numeric',minute:'2-digit'});
+  let avg='';if(h&&h.avg){const y=Y(h.avg);avg=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--amb)" stroke-dasharray="5 4"/><text x="${P.l+4}" y="${y-5}" style="fill:var(--amb)">Your avg ${esc(money(h.avg))}</text>`}
+  const gc=up?'#2dffb0':'#ff4f86';
+  s.innerHTML=`<defs>${GLOW}<linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${gc}" stop-opacity=".30"/><stop offset="1" stop-color="${gc}" stop-opacity="0"/></linearGradient></defs>${g}<path d="${line}L${X(t1).toFixed(1)} ${Ht-P.b}L${X(t0).toFixed(1)} ${Ht-P.b}Z" fill="url(#ga)"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" filter="url(#glow)"/>${avg}<circle cx="${X(t1)}" cy="${Y(pts.at(-1).v)}" r="4.5" fill="${col}"/><text x="${P.l}" y="${Ht-6}">${esc(tf(t0))}</text><text x="${W-P.r}" y="${Ht-6}" text-anchor="end">${esc(tf(t1))}</text>`;
+  const v0=pts[0].v;hover(s,pts.map(p=>X(p.t)),i=>{const p=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(p.v),c:col}],html:`<div class="th">${esc(new Date(p.t).toLocaleString([],long?{month:'short',day:'numeric',year:'numeric'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</div>`+tipRow('Price',money(p.v))+tipRow('vs. start of chart',pct(p.v/v0-1))+(h&&h.avg?tipRow('vs. your avg',pct(p.v/h.avg-1)):'')}});
+}
+function spark(ac){
+  const c=closes(ac).slice(-30);if(c.length<2)return'';
+  const W=90,H=26,lo=Math.min(...c),hi=Math.max(...c);
+  const d=c.map((v,i)=>(i?'L':'M')+(i/(c.length-1)*W).toFixed(1)+' '+(H-2-(v-lo)/((hi-lo)||1)*(H-4)).toFixed(1)).join('');
+  return`<svg width="${W}" height="${H}" style="display:block;margin-left:auto" aria-hidden="true"><path d="${d}" fill="none" stroke="${c.at(-1)>=c[0]?'var(--up)':'var(--dn)'}" stroke-width="1.6"/></svg>`;
+}
+function renderHold(h){
+  $('#holdP').hidden=!h.length;if(!h.length)return;
+  $('#hold').innerHTML=`<thead><tr><th class="l">Stock</th><th>Shares</th><th>Avg paid</th><th>Price</th><th>Value</th><th class="hide-s">Sell fee</th><th>Net profit</th><th>Net ROI</th></tr></thead><tbody>`+
+  h.map(x=>`<tr data-id="${esc(x.id)}" class="click ${x.id==sel?'sel':''}"><td class="l"><span class="ac">${esc(x.ac)}</span><span class="sub">${esc(x.name)}</span></td><td>${esc(x.sh.toLocaleString())}</td><td>${esc(money(x.avg))}</td><td>${esc(money(x.px))}</td><td>${esc(big(x.value))}</td><td class="hide-s">${esc(big(x.fee))}</td><td class="${cls(x.net)}">${esc((x.net>=0?'+':'')+big(x.net))}</td><td class="${cls(x.roi)}"><b>${esc(pct(x.roi))}</b></td></tr>`).join('')+'</tbody>';
+}
+const COLS=[['star',''],['ac','Stock'],['px','Price'],['ch','Today'],['tr','30 days'],['m30','30-day change'],['cap','Market cap'],['inv','Investors']];
+function renderBoard(h){
+  const own=new Set(h.map(x=>x.id+''));
+  let rows=Object.values(market).map(m=>{const c=closes(m.acronym),b=c[c.length-31];return{id:m.stock_id+'',ac:m.acronym,name:m.name,px:price(m.stock_id),ch:dayChange(m.acronym,m.stock_id),m30:b?price(m.stock_id)/b-1:null,cap:+m.market_cap,inv:+m.investors}});
+  if(q)rows=rows.filter(r=>(r.ac+' '+r.name).toLowerCase().includes(q));
+  rows.sort((a,b)=>{const w=(watch.has(b.id)?1:0)-(watch.has(a.id)?1:0);if(w)return w;const A=a[sortK],B=b[sortK];if(typeof A=='string')return A.localeCompare(B)*sortD;return((A??-Infinity)-(B??-Infinity))*sortD});
+  $('#board').innerHTML=`<thead><tr>${COLS.map(([k,l],i)=>`<th data-k="${k}" class="${i==1?'l':''} ${k==sortK?'on':''} ${['inv','tr'].includes(k)?'hide-s':''}">${esc(l)}${k==sortK?(sortD>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+  rows.map(r=>`<tr data-id="${esc(r.id)}" class="click ${r.id==sel?'sel':''}"><td><button class="star ${watch.has(r.id)?'on':''}" data-star="${esc(r.id)}" aria-label="Pin ${esc(r.ac)}">${watch.has(r.id)?'★':'☆'}</button></td><td class="l"><span class="ac">${esc(r.ac)}</span>${own.has(r.id)?' <span class="pill g">held</span>':''}<span class="sub">${esc(r.name)}</span></td><td>${esc(money(r.px))}</td><td class="${cls(r.ch)}">${esc(pct(r.ch))}</td><td class="hide-s">${spark(r.ac)}</td><td class="${cls(r.m30)}">${esc(pct(r.m30))}</td><td>${esc(big(r.cap))}</td><td class="hide-s">${esc(Number(r.inv||0).toLocaleString())}</td></tr>`).join('')+'</tbody>';
+}
+
+/* ---------- render: fund ---------- */
+let mtd=null;
+async function updateMtd(){try{mtd=await monthToDate()}catch(e){mtd=null}renderFund();renderMarket();renderInvestors(invRoi());if(typeof autoPublish==='function')autoPublish()}
+function renderFund(){
+  const[y,m]=curYM(),lbl=ymLabel(y,m),roi=mtd?mtd.roi:null,MS=monthState(roi),rows=Object.values(MS.rows).sort((a,b)=>b.start-a.start||b.base-a.base);
+  const closedR=DATA.months.filter(r=>r[3]!=null),avg=closedR.reduce((a,r)=>a+r[3],0)/Math.max(1,closedR.length);
+  const medR=(a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0})(closedR.map(r=>r[3]/100));
+  const yr=String(y),cl=closedR.filter(r=>r[0].startsWith(yr)),ytdG=cl.reduce((a,r)=>a+r[2],0)+(mtd?mtd.gain:0),ytdR=cl.reduce((a,r)=>a*(1+r[3]/100),1)*(mtd?1+mtd.roi:1)-1;
+  const H=holdings(),B=book(),cost=H.reduce((a,x)=>a+(x.cost||0),0),fee=H.reduce((a,x)=>a+x.fee,0),net=B.inv-fee-cost,J=projDec(),mon=lbl.split(' ')[0];
+  const k=[['Fund balance',big(fundBal()),mtd?`Including ${lbl} so far (${pct(mtd.roi)})`:`At the start of ${lbl}`,'cy']];
+  if(mtd){k.push([mtd.ended?mon+' gains (final)':mon+' gains so far',sg(mtd.gain),'Profits minus losses minus fees · live from Torn',cls(mtd.gain)]);
+    k.push([mtd.ended?mon+' net ROI':mon+' net ROI so far',pct(mtd.roi),`Median ${pct(medR)} a month`,cls(mtd.roi)])}
+  else{k.push([mon+' gains so far',key||demo?'Loading':'Needs API key','Profits minus losses minus fees']);k.push([mon+' net ROI so far',key||demo?'Loading':'Needs API key',`Median ${pct(medR)} a month`])}
+  k.push([`Projected ${mon} net ROI`,J?pct(J.roi):(key||demo?'Loading':'Needs API key'),J?(J.dl?`${pct(J.so)} so far + about ${pct(J.rest)} expected over the ${J.dl} days left`:'Final for the month'):'Whole month, after fees',J?cls(J.roi):'']);
+  k.push([yr+' gains so far',sg(ytdG),`${cl.length} closed month${cl.length===1?'':'s'}${mtd?' + '+mon+' so far':''}`,cls(ytdG)]);
+  k.push([yr+' net ROI so far',pct(ytdR,1),'Each month\'s net ROI compounded',cls(ytdR)]);
+  if(mine){k.push(['Trading holdings',big(B.inv),`${H.length} stock${H.length===1?'':'s'} · live value, dividend shares left out`,'']);
+    k.push(['Net ROI if sold now',cost?pct(net/cost):'n/a',`${sg(net)} after the 0.1% sell fee`,cls(net)])}
+  kpis('#fk',k);
+  $('#ledgerTitle').textContent='Investor ledger, '+lbl;
+  const T=a=>rows.reduce((x,o)=>x+a(o),0);
+  $('#ledger').innerHTML=`<thead><tr><th class="l">Investor</th><th>Start of month</th><th class="hide-s">Added</th><th class="hide-s">Withdrawn</th><th>Earning this month</th><th>${mtd&&mtd.ended?'Return':'Return so far'}</th><th>Balance now</th><th></th></tr></thead><tbody>`+
+    rows.map(o=>`<tr><td class="l"><span class="ac">${esc(o.n)}</span></td><td><input inputmode="numeric" data-ls="${esc(o.n)}" value="${esc(Math.round(o.start).toLocaleString('en-US'))}" aria-label="Start of month balance for ${esc(o.n)}"></td><td class="hide-s up">${o.dep1+o.dep?esc('+'+big(o.dep1+o.dep)):''}</td><td class="hide-s dn">${o.wd+o.fee?esc('-'+big(o.wd+o.fee)):''}</td><td>${esc(big(o.base))}</td><td class="${cls(o.earn)}">${o.earn==null?'':esc((o.earn>=0?'+':'')+big(o.earn))}</td><td><b>${esc(big(o.bal))}</b></td><td><button class="star" data-ldel="${esc(o.n)}" aria-label="Remove ${esc(o.n)} from this month">×</button></td></tr>`).join('')+
+    `<tr><td class="l"><b>Total</b></td><td><b>${esc(big(MS.start))}</b></td><td class="hide-s up">${T(o=>o.dep1+o.dep)?esc('+'+big(T(o=>o.dep1+o.dep))):''}</td><td class="hide-s dn">${T(o=>o.wd+o.fee)?esc('-'+big(T(o=>o.wd+o.fee))):''}</td><td><b>${esc(big(MS.base))}</b></td><td class="${cls(roi)}"><b>${roi==null?'':esc((T(o=>o.earn||0)>=0?'+':'')+big(T(o=>o.earn||0)))}</b></td><td><b>${esc(big(T(o=>o.bal)))}</b></td><td></td></tr></tbody>`;
+  $('#ledgerNote').textContent=(mtd?`Return ${pct(mtd.roi)} applied evenly to the money earning this month. `:'Connect your API key to work out this month\'s return. ')+'Record deposits and withdrawals on the Investors tab; edit a start-of-month balance only to correct it.';
+  $('#closeMonth').hidden=!(mtd&&mtd.ended);
+  drawRoi();renderRecap();
+}
+function drawRoi(){
+  const s=$('#roiChart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  const rows=DATA.months.filter(r=>r[3]!=null).map(r=>({ym:r[0],v:r[3]/100,g:r[2],st:r[1]}));if(mtd)rows.push({ym:DATA.cur,v:mtd.roi,g:mtd.gain,st:mtd.base,live:true});
+  const hi=Math.max(.01,...rows.map(r=>r.v)),lo=Math.min(0,...rows.map(r=>r.v)),P={l:36,r:8,t:10,b:22},bw=(W-P.l-P.r)/rows.length,Y=v=>P.t+(hi-v)/(hi-lo)*(Ht-P.t-P.b);
+  let o='';for(const g of[-.02,-.01,0,.01,.02,.03])if(g<=hi&&g>=lo)o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--line)"/><text x="${P.l-4}" y="${Y(g)+4}" text-anchor="end">${g*100}%</text>`;
+  rows.forEach((r,i)=>{const x=P.l+i*bw;o+=`<rect x="${x+bw*.15}" y="${Math.min(Y(r.v),Y(0))}" width="${bw*.7}" height="${Math.abs(Y(r.v)-Y(0))||1}" rx="2" fill="${r.live?'var(--cy)':r.v>=0?'var(--up)':'var(--dn)'}" opacity="${r.live?.55:.8}"/>`;if(r.ym.endsWith('-01')||i===0)o+=`<text x="${x+bw/2}" y="${Ht-6}" text-anchor="middle">${esc(r.ym.endsWith('-01')?r.ym.slice(0,4):ymL(r.ym))}</text>`});
+  s.innerHTML=o;
+  hover(s,rows.map((_,i)=>P.l+i*bw+bw/2),i=>{const r=rows[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(ymL(r.ym))}${r.live?' (so far)':''}</div>`+tipRow('Return',pct(r.v))+(r.g!=null?tipRow('Net gain',(r.g>=0?'+':'')+big(r.g)):'')+(r.st?tipRow('Money earning',big(r.st)):'')}});
+}
+function copyText(t){const c=$('#clip');c.value=t;c.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>{},()=>{});return ok||!!navigator.clipboard}
+
+/* ---------- render: picks ---------- */
+function renderPicks(){
+  document.querySelectorAll('#optN button').forEach(b=>b.classList.toggle('on',+b.dataset.n===opt.N));
+  
+  if(document.activeElement!==$('#cash'))$('#cash').value=cash?Math.round(cash).toLocaleString('en-US'):'';
+  renderReserve();
+  const E=getEng();
+  if(!E){kpis('#pk',[['Forecast',demo||key?'Loading':'Needs data','Uses tornsy.com price history from November 2021 on']]);['#targets','#trades','#picks','#modelCard','#poolK'].forEach(x=>$(x).innerHTML='');return}
+  const S=simsFor(opt.N),ok=E.ic>.05&&E.icT>3,MB=monthsAhead(S.full.curve),PB=book();
+  kpis('#pk',[
+    ['Last 12 months',pct(S.recent.mo)+'/mo',`After fees · holding every stock made ${pct(S.recent.moEW)}/mo`,S.recent.mo>0?'up':'dn'],
+    ['Tested on unseen prices',pct(S.held.mo)+'/mo','2025 to now: prices the model never saw while it was being built',S.held.mo>0?'up':'dn'],
+    ['Months ahead of the market',Math.round(MB.share*100)+'%',`${MB.ahead} of ${MB.n} months since 2023 beat holding every stock`,'cy'],
+    ['If you follow it',PB.pool?sg(PB.pool*S.recent.mo)+'/mo':pct(S.recent.mo)+'/mo',PB.pool?`${pct(S.recent.mo)} a month on your ${big(PB.pool)} trading pool · about ${pct(Math.pow(1+S.recent.mo,12)-1,0)} a year`:`About ${pct(Math.pow(1+S.recent.mo,12)-1,0)} a year at the last 12 months' pace`,'up'],
+    ['Fees',(S.recent.feeMo*100).toFixed(2)+'%/mo','Cost of the 0.1% sell fee, already subtracted above','amb'],
+    ['Forecast skill',E.ic.toFixed(3),`Rank correlation, t-stat ${E.icT.toFixed(1)}`,ok?'up':'dn']]);
+  const L=todayList(E),B=book(),N=engP.N,pol=POLICY();
+  const w=new Array(N).fill(0),held=new Array(N).fill(false),sc=new Array(N).fill(NaN);
+  L.forEach(x=>{sc[x.i]=x.score;const p=B.pos[x.acr];if(p&&p.v>0&&B.pool>0){w[x.i]=p.v/B.pool;held[x.i]=true}});
+  let tw=ENGINE.weights(sc,held,pol);renderNCmp();tw=ENGINE.applyBand(w,tw,pol.band);
+  kpis('#poolK',[['Trading pool',big(B.pool),`${big(B.inv)} in stocks above your dividend shares + ${big(+cash||0)} cash`],['Expected next '+HZ+' days',pct(L.reduce((a,x)=>a+tw[x.i]*x.exp,0)),'Weighted by the targets below','up']]);
+  const tgt=L.filter(x=>tw[x.i]>0);
+  $('#targets').innerHTML=tgt.map((x,j)=>{const m=byAcr(x.acr),px=m?price(m.stock_id):NaN,amt=tw[x.i]*B.pool,p=B.pos[x.acr],cur=p?p.v:0,d=amt-cur;
+    const act=cur>0?(Math.abs(d)<px?'<span class="pill c">HOLD</span>':d>0?'<span class="pill g">ADD</span>':'<span class="pill a">TRIM</span>'):'<span class="pill g">BUY</span>';
+    const pctSh=m&&m.total_shares?(amt/px)/m.total_shares:null;
+    return`<div class="card" data-acr="${esc(x.acr)}"><span class="rk">${Math.round(tw[x.i]*100)}%</span><div>${act}</div><div class="ac" style="margin-top:6px">${esc(x.acr)}</div><div class="sub">${esc(m?.name||'')}</div>
+      <div class="exp ${cls(x.exp)}" style="margin-top:8px">${esc(pct(x.exp))}</div><div class="note" style="margin:0">expected over ${HZ} days</div>
+      <dl><dt>Target</dt><dd>${B.pool?esc(big(amt)):esc(Math.round(tw[x.i]*100)+'% of pool')}</dd><dt>vs. 30-day avg</dt><dd class="${cls(x.sma30)}">${esc(pct(x.sma30,1))}</dd><dt>Last 10 days</dt><dd class="${cls(x.ret10)}">${esc(pct(x.ret10,1))}</dd><dt>Price</dt><dd>${esc(money(px))}</dd>
+      <dt>Of all shares</dt><dd class="${pctSh>.1?'amb':''}">${pctSh!=null&&B.pool?esc((pctSh*100).toFixed(2)+'%'):'n/a'}</dd></dl>
+      ${pctSh>.1?'<p class="note amb" style="margin-top:8px">Over 10% of all shares, beyond anything in the price history. Consider spreading the buy over a few days.</p>':''}</div>`}).join('')||'<p class="note">No targets yet.</p>';
+  // trade list
+  const tr=[];let fee=0;
+  for(const x of L){const m=byAcr(x.acr);if(!m)continue;const px=price(m.stock_id),p=B.pos[x.acr],cur=p?p.v:0,amt=tw[x.i]*B.pool,d=amt-cur;
+    if(!B.pool||Math.abs(d)<px)continue;
+    if(d<0){const sh=Math.min(p.sh,Math.ceil(-d/px));fee+=sh*px*.001;tr.push({x,act:'SELL',sh,v:-sh*px,cur,amt})}else tr.push({x,act:'BUY',sh:Math.floor(d/px),v:Math.floor(d/px)*px,cur,amt})}
+  tr.sort((a,b)=>(a.act==='SELL'?0:1)-(b.act==='SELL'?0:1)||Math.abs(b.v)-Math.abs(a.v));
+  {const sig=tr.map(t=>t.act+':'+t.x.acr).sort().join(','),show=!!sig&&sig!==LS.get('tst_moveAck','');moveSig=sig;
+   $('#moveBand').hidden=!show;document.querySelector('nav a[data-v="picks"]')?.classList.toggle('alert',show);
+   if(show)$('#moveTxt').textContent=tr.map(t=>`${t.act==='SELL'?'Sell':'Buy'} ${t.x.acr} (${big(Math.abs(t.v))})`).join(', ')+'. Sell first, then buy.';}
+  $('#trades').innerHTML=!B.pool?'<tbody><tr><td class="l note">Connect your key, or enter cash above, to turn the targets into share counts.</td></tr></tbody>':
+    tr.length?`<thead><tr><th class="l">Do</th><th class="l">Stock</th><th>Shares</th><th>Amount</th><th class="hide-s">Now</th><th class="hide-s">Target</th><th>Forecast ${HZ}d</th></tr></thead><tbody>`+
+    tr.map(t=>`<tr><td class="l"><span class="pill ${t.act==='BUY'?'g':'r'}">${t.act}</span></td><td class="l"><span class="ac">${esc(t.x.acr)}</span></td><td>${esc(t.sh.toLocaleString())}</td><td>${esc(big(Math.abs(t.v)))}</td><td class="hide-s">${esc(big(t.cur))}</td><td class="hide-s">${esc(big(t.amt))}</td><td class="${cls(t.x.exp)}">${esc(pct(t.x.exp))}</td></tr>`).join('')+'</tbody>'
+    :'<tbody><tr><td class="l">Nothing to trade today. Your trading pool already matches the targets.</td></tr></tbody>';
+  $('#tradeNote').textContent=`Sells first, then buys. Selling fees today: ${big(fee)}. Check once a day; the targets change slowly because scores are averaged over 5 days and small reweights under 12% are skipped.`;
+  // ranking table
+  $('#picks').innerHTML=`<thead><tr><th>#</th><th class="l">Stock</th><th class="l">Score</th><th>Expected ${HZ}d</th><th>vs. 30-day avg</th><th class="hide-s">10 days</th><th class="hide-s">60 days</th><th class="l"></th></tr></thead><tbody>`+
+    L.map((x,j)=>{const m=byAcr(x.acr),p=B.pos[x.acr];return`<tr class="click" data-id="${esc(m?.stock_id??'')}"><td>${j+1}</td><td class="l"><span class="ac">${esc(x.acr)}</span>${p&&p.sh>0?' <span class="pill g">owned</span>':''}<span class="sub">${esc(m?.name||'')}</span></td><td class="l"><span class="bar"><i style="width:${(x.pct*100).toFixed(0)}%"></i></span></td><td class="${cls(x.exp)}"><b>${esc(pct(x.exp))}</b></td><td class="${cls(x.sma30)}">${esc(pct(x.sma30,1))}</td><td class="hide-s ${cls(x.ret10)}">${esc(pct(x.ret10,1))}</td><td class="hide-s ${cls(x.ret60)}">${esc(pct(x.ret60,1))}</td><td class="l">${tw[x.i]>0?`<span class="pill c">TARGET ${Math.round(tw[x.i]*100)}%</span>`:''}</td></tr>`}).join('')+'</tbody>';
+  $('#rankNote').textContent=`Forecast refreshed ${new Date(engAt||Date.now()).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} with live prices · refreshes every hour`;
+  const yrs=Object.entries(S.byYear).map(([y,v])=>`${y} ${pct(v)}/mo`).join(' · ');
+  $('#btNote').textContent=`This replays the strategy day by day on Torn's real price history since Jan 2023, as if you'd followed it: each day it only uses prices known by then, holds the best ${opt.N} stock${opt.N>1?'s weighted by forecast':''}, and pays the 0.1% fee on every sale. The shaded part (2025 on) is the unseen-price test: the strategy's settings were picked using 2023 and 2024 only, so this stretch shows how it does on prices it had never seen. By year: ${yrs}.`;
+  $('#modelCard').innerHTML=`<p style="margin:0 0 8px"><b class="cy">The pattern.</b> In Torn prices since 2022, a stock that has run up relative to the others tends to give some of it back over the next one to four weeks, and one that has lagged tends to catch up. It holds in every year and for every stock. Training starts in November 2021: prices behaved abnormally from April to July 2021, and the model's 90-day averages need three normal months to warm up.</p>
+  <p style="margin:0 0 8px"><b class="cy">The model.</b> Every day all ${L.length} stocks are ranked on 13 measures of recent movement; a regression turns those ranks into a ${HZ}-day forecast, averaged over the last 5 days to avoid churn. ${opt.N>1?`The best ${opt.N} stocks get money in proportion to how far their forecast beats the next stock's, so stronger forecasts get bigger positions.`:'All money goes into the single best-scoring stock.'}</p>
+  <p style="margin:0 0 8px"><b class="cy">How it was tested.</b> Like studying with practice exams and then taking a final: the settings were picked using 2023 and 2024 prices only, then the strategy was run once on 2025 to now, prices it had never seen. That unseen-price result is the most honest guide to what to expect. Richer signals (4-hour data, volatility-scaled and per-stock measures), gradient boosting and trading every 4 hours added nothing. The table at the top compares holding 1 to 5 stocks on the same tests; fewer stocks means bigger swings, not reliably a higher return.</p>
+  <p class="note" style="margin:0"><b>Limits.</b> The edge per trade has shrunk since 2024 (smaller price swings), so expect returns closer to the last 12 months than the early years. In the price history, players buying 2 to 10% of a stock's shares at once didn't push its price up, so position size shouldn't hurt your fills, but anything above 10% is untested. Past patterns can break if Torn changes how prices move.</p>`;
+  drawBT();drawCal();renderVs();
+}
+
+/* ---------- monthly recap ---------- */
+let recapSel=null,recapPicked=false;
+function recapRows(){
+  const R=DATA.months.filter(r=>r[3]!=null).map(r=>({ym:r[0],start:r[1],gain:r[2],roi:r[3]/100,done:true}));
+  if(mtd){const MS=monthState(null);R.push({ym:DATA.cur,start:MS.base,gain:mtd.gain,roi:mtd.roi,done:!!mtd.ended})}
+  return R.reverse();
+}
+function renderRecap(){
+  const R=recapRows();if(!R.length){$('#recap').innerHTML='<p class="note">Loading…</p>';return}
+  if(!recapPicked||!R.find(r=>r.ym===recapSel))recapSel=R[0].ym;
+  $('#recapM').innerHTML=R.map(r=>`<option value="${esc(r.ym)}" ${r.ym===recapSel?'selected':''}>${esc(ymL(r.ym))}${r.done?'':' (so far)'}</option>`).join('');
+  const r=R.find(x=>x.ym===recapSel),end=r.start+r.gain;
+  $('#recap').innerHTML=`<div class="rc-h"><span class="rc-brand">39th Street <b>Stock</b> Fund</span><span class="rc-m">${esc(ymL(r.ym))}${r.done?' recap':' so far'}</span></div>
+    <div class="rc-g"><div><span>Starting balance</span><strong class="cy">${esc(big(r.start))}</strong></div><div><span>Net gain</span><strong class="${cls(r.gain)}">${esc(sg(r.gain))}</strong></div>
+    <div><span>Net ROI</span><strong class="${cls(r.roi)}">${esc(pct(r.roi))}</strong></div><div><span>Ending balance</span><strong class="cy">${esc(big(end))}</strong></div></div>
+    <div class="rc-f">Net gain is profits minus losses minus fees.${r.done?'':' As of '+esc(new Date().toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'.'}</div>`;
+  $('#recapNote').textContent='Starting balance is the money earning that month; ending balance is that plus the net gain (deposits made after the 1st start in the next month).';
+}
+async function recapImage(){
+  const b=$('#recapImg');b.disabled=true;b.textContent='Saving…';
+  try{
+    if(!window.htmlToImage)await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js';x.onload=ok;x.onerror=()=>no(new Error('could not load the image tool'));document.head.appendChild(x)});
+    const el=$('#recap'),url=await htmlToImage.toPng(el,{pixelRatio:2,backgroundColor:'#070d1a',width:Math.max(el.offsetWidth,900),style:{width:Math.max(el.offsetWidth,900)+'px'}});
+    const a=document.createElement('a');a.href=url;a.download=`39th Street Stock Fund ${ymL(recapSel)}.png`;document.body.appendChild(a);a.click();a.remove();
+  }catch(e){showMsg('Couldn\'t save the image: '+(e.message||e),true)}
+  b.disabled=false;b.textContent='Save as image';
+}
+
+/* ---------- you vs the model ---------- */
+function vsRows(){
+  const E=eng,S=E&&simsFor(opt.N);if(!S||!S.full)return[];
+  const last={};for(const p of S.full.curve){const d=new Date(p.t*1e3);last[d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')]=p.s}
+  const mine=DATA.months.filter(r=>r[3]!=null).map(r=>({ym:r[0],you:r[3]/100}));if(mtd)mine.push({ym:DATA.cur,you:mtd.roi,live:!mtd.ended});
+  return mine.map(r=>{const a=last[ymAdd(r.ym,-1)],b=last[r.ym];return a&&b?{...r,model:b/a-1}:null}).filter(Boolean);
+}
+function renderVs(){
+  const R=vsRows();if(!R.length){kpis('#vsK',[['You vs the model','Loading','Needs the forecast']]);$('#vsT').innerHTML='';return}
+  const full=R.filter(r=>!r.live),med=a=>{const q=[...a].sort((x,y)=>x-y),n=q.length;return n?(n%2?q[(n-1)/2]:(q[n/2-1]+q[n/2])/2):0},y=med(full.map(r=>r.you)),m=med(full.map(r=>r.model)),beat=full.filter(r=>r.you>=r.model).length;
+  const since=R.filter(r=>r.ym>='2026-12');
+  kpis('#vsK',[['Your fund',pct(y)+'/mo',`Median month, ${full.length} months since ${ymL(full[0].ym)}`,'cy'],['The model',pct(m)+'/mo',`Median month, same months, ${opt.N} stock${opt.N>1?'s':''}, after fees`,'up'],
+    ['Difference',(m-y>=0?'+':'')+((m-y)*100).toFixed(2)+'%/mo',m>=y?'Model\'s median minus yours':'Your median minus the model\'s',m>=y?'amb':'up'],
+    ['Months you beat it',`${beat} of ${full.length}`,since.length?`Since you started using it: you ${pct(since.at(-1).you)} vs model ${pct(since.at(-1).model)}${since.at(-1).live?' so far':''}`:'',beat*2>=full.length?'up':'']]);
+  $('#vsT').innerHTML=`<thead><tr><th class="l">Month</th><th>Your fund</th><th>The model</th><th>Difference</th></tr></thead><tbody>`+R.slice().reverse().slice(0,12).map(r=>`<tr><td class="l">${esc(ymL(r.ym))}${r.live?' <span class="pill c">so far</span>':''}</td><td class="${cls(r.you)}">${esc(pct(r.you))}</td><td class="${cls(r.model)}">${esc(pct(r.model))}</td><td class="${cls(r.you-r.model)}">${esc((r.you-r.model>=0?'+':'')+((r.you-r.model)*100).toFixed(2)+'%')}</td></tr>`).join('')+'</tbody>';
+  $('#vsNote').textContent='The model is the strategy above, replayed on Torn\'s real prices for the same months. You started using it in December 2026, so earlier months show what it would have done, not how closely you followed it. Your fund counts only sold shares (profits minus losses minus fees); the model counts its whole pool at month end, so single months can differ even when you follow it exactly.';
+  drawVs(R);
+}
+function drawVs(R){
+  R=R||vsRows();const s=$('#vsChart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht||!R.length)return;
+  const vals=R.flatMap(r=>[r.you,r.model]),hi=Math.max(.01,...vals),lo=Math.min(0,...vals),P={l:36,r:8,t:10,b:22},bw=(W-P.l-P.r)/R.length,Y=v=>P.t+(hi-v)/(hi-lo)*(Ht-P.t-P.b);
+  let o='';for(const g of[-.04,-.02,0,.02,.04,.06,.08])if(g<=hi&&g>=lo)o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--line)"/><text x="${P.l-4}" y="${Y(g)+4}" text-anchor="end">${g*100}%</text>`;
+  R.forEach((r,i)=>{const x=P.l+i*bw,w=bw*.36;
+    o+=`<rect x="${x+bw*.12}" y="${Math.min(Y(r.you),Y(0))}" width="${w}" height="${Math.abs(Y(r.you)-Y(0))||1}" rx="1.5" fill="var(--cy)" opacity="${r.live?.5:.85}"/>`;
+    o+=`<rect x="${x+bw*.52}" y="${Math.min(Y(r.model),Y(0))}" width="${w}" height="${Math.abs(Y(r.model)-Y(0))||1}" rx="1.5" fill="var(--vi)" opacity="${r.live?.5:.85}"/>`;
+    if(r.ym.endsWith('-01')||i===0)o+=`<text x="${x+bw/2}" y="${Ht-6}" text-anchor="middle">${esc(r.ym.endsWith('-01')?r.ym.slice(0,4):ymL(r.ym))}</text>`});
+  s.innerHTML=o;
+  hover(s,R.map((_,i)=>P.l+i*bw+bw/2),i=>{const r=R[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(ymL(r.ym))}${r.live?' (so far)':''}</div>`+tipRow('Your fund',pct(r.you),'var(--cy)')+tipRow('The model',pct(r.model),'var(--vi)')+tipRow('Difference',(r.you-r.model>=0?'+':'')+((r.you-r.model)*100).toFixed(2)+'%')}});
+}
+function monthsAhead(c){ // calendar months where the strategy beat holding every stock
+  const last={};for(const p of c){const d=new Date(p.t*1e3),k=d.getUTCFullYear()*12+d.getUTCMonth();last[k]=p}
+  const ks=Object.keys(last).map(Number).sort((a,b)=>a-b);let n=0,ahead=0;
+  for(let i=1;i<ks.length;i++){const a=last[ks[i-1]],b=last[ks[i]];n++;if(b.s/a.s>b.e/a.e)ahead++}
+  return{n,ahead,share:n?ahead/n:0};
+}
+function renderReserve(){
+  const rows=Object.entries(reserve).sort((a,b)=>a[0].localeCompare(b[0])),hm=mine?rawShares():{};
+  $('#reserve').innerHTML=`<thead><tr><th class="l">Stock</th><th>Kept for dividends</th><th>You hold</th><th>Tradable</th><th></th></tr></thead><tbody>`+
+    rows.map(([a,v])=>`<tr><td class="l"><input data-resname="${esc(a)}" value="${esc(a)}" style="width:80px;text-align:left" aria-label="Acronym"></td><td><input inputmode="numeric" data-res="${esc(a)}" value="${esc(Number(v).toLocaleString('en-US'))}" aria-label="Dividend shares for ${esc(a)}"></td><td>${hm[a]!=null?esc(hm[a].toLocaleString()):'<span class="note">none</span>'}</td><td>${hm[a]!=null?esc(Math.max(0,hm[a]-v).toLocaleString()):''}</td><td><button class="star" data-resdel="${esc(a)}" aria-label="Remove ${esc(a)}">×</button></td></tr>`).join('')+'</tbody>';
+}
+function renderNCmp(){
+  const rows=[1,2,3,4,5].map(N=>({N,S:simsFor(N)}));
+  $('#nCmp').innerHTML=`<thead><tr><th class="l">Stocks held</th><th>Last 12 months</th><th>Unseen prices, 2025 on</th><th>Worst drop</th><th class="hide-s">Fees</th><th class="l"></th></tr></thead><tbody>`+
+    rows.map(({N,S})=>`<tr class="${N===opt.N?'sel':''}" data-pickn="${N}" style="cursor:pointer"><td class="l"><b>${N}</b>${N===1?' <span class="note">all in one</span>':''}</td><td class="up">${esc(pct(S.recent.mo))}/mo</td><td class="up">${esc(pct(S.held.mo))}/mo</td><td class="amb">${esc(pct(S.full.dd,1))}</td><td class="hide-s">${esc((S.recent.feeMo*100).toFixed(2))}%/mo</td><td class="l">${N===opt.N?'<span class="pill c">SELECTED</span>':''}</td></tr>`).join('')+'</tbody>';
+}
+function drawBT(){
+  const s=$('#btChart'),W=s.clientWidth,Ht=s.clientHeight,E=eng,SS=E&&simsFor(opt.N);if(!W||!Ht||!SS||!SS.full||SS.full.curve.length<2)return;
+  const c=SS.full.curve,P={l:8,r:W<520?52:64,t:14,b:24},vals=c.flatMap(x=>[x.s,x.e,x.m]),lo=Math.min(...vals)*.98,hi=Math.max(...vals)*1.02;
+  const X=t=>P.l+(t-c[0].t)/(c.at(-1).t-c[0].t)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/(hi-lo)*(Ht-P.t-P.b);
+  const path=k=>c.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p[k]).toFixed(1)).join('');
+  let g='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${Y(v)+4}">${esc(pct(v-1,0))}</text>`}
+  let yl='';for(let y=new Date(c[0].t*1e3).getUTCFullYear()+1;Date.UTC(y,0,1)/1e3<c.at(-1).t;y++){const x=X(Date.UTC(y,0,1)/1e3);yl+=`<line x1="${x}" x2="${x}" y1="${P.t}" y2="${Ht-P.b}" stroke="var(--line)"/><text x="${x+4}" y="${Ht-6}">${y}</text>`}
+  const L=c.at(-1),hx=X(Date.UTC(2025,0,1)/1e3),hold=hx>P.l&&hx<W-P.r?`<rect x="${hx}" y="${P.t}" width="${W-P.r-hx}" height="${Ht-P.t-P.b}" fill="rgba(155,140,255,.07)"/><text x="${hx+6}" y="${P.t+14}" style="fill:var(--vi)">Unseen prices</text>`:'';
+  s.innerHTML=`<defs>${GLOW}<linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38e8ff" stop-opacity=".22"/><stop offset="1" stop-color="#38e8ff" stop-opacity="0"/></linearGradient></defs>${hold}${g}${yl}
+  <path d="${path('s')}L${X(L.t)} ${Ht-P.b}L${X(c[0].t)} ${Ht-P.b}Z" fill="url(#gb)"/>
+  <path d="${path('m')}" fill="none" stroke="#56637a" stroke-width="1.6"/><path d="${path('e')}" fill="none" stroke="var(--vi)" stroke-width="1.8"/>
+  <path d="${path('s')}" fill="none" stroke="var(--cy)" stroke-width="2.4" filter="url(#glow)"/><circle cx="${X(L.t)}" cy="${Y(L.s)}" r="4.5" fill="var(--cy)"/>
+  <text x="${X(L.t)-8}" y="${Y(L.s)-10}" text-anchor="end" style="fill:var(--cy);font-size:14px;font-weight:700">${esc(pct(L.s-1,0))}</text>`;
+  hover(s,c.map(p=>X(p.t)),i=>{const p=c[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(p.m),c:'#56637a'},{y:Y(p.e),c:'var(--vi)'},{y:Y(p.s),c:'var(--cy)'}],html:`<div class="th">${esc(fmtDay(p.t*1e3))}${p.t>=Date.UTC(2025,0,1)/1e3?' · unseen prices':''}</div>`+tipRow('This strategy',pct(p.s-1),'var(--cy)')+tipRow('Equal weight',pct(p.e-1),'var(--vi)')+tipRow('TCSE index',pct(p.m-1),'#56637a')}});
+}
+function drawCal(){
+  const s=$('#calChart'),W=s.clientWidth,Ht=s.clientHeight,E=eng;if(!W||!Ht||!E)return;
+  const v=E.cal.map(c=>c?c.mean:0),hi=Math.max(.001,...v),lo=Math.min(0,...v),P={l:40,r:8,t:12,b:30},bw=(W-P.l-P.r)/10,Y=x=>P.t+(hi-x)/(hi-lo)*(Ht-P.t-P.b);
+  let o=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line2)"/><text x="${P.l-6}" y="${Y(hi)+4}" text-anchor="end">${esc(pct(hi,1))}</text><text x="${P.l-6}" y="${Y(lo)+4}" text-anchor="end">${esc(pct(lo,1))}</text>`;
+  v.forEach((x,i)=>{const X0=P.l+i*bw+bw*.18,col=x>=0?'var(--up)':'var(--dn)';o+=`<rect x="${X0}" y="${Math.min(Y(x),Y(0))}" width="${bw*.64}" height="${Math.max(1,Math.abs(Y(x)-Y(0)))}" fill="${col}" opacity=".8"><title>Decile ${i+1}: ${pct(x)} average over ${HZ} days</title></rect>`});
+  hover(s,v.map((_,i)=>P.l+i*bw+bw/2),i=>({y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">Tenth ${i+1} of 10${i===0?' (lowest scores)':i===9?' (highest scores)':''}</div>`+tipRow(`Average ${HZ}-day return`,pct(v[i]))+(E.cal[i]?tipRow('Cases',E.cal[i].n.toLocaleString()):'')}));
+  o+=`<text x="${P.l}" y="${Ht-8}">Lowest score</text><text x="${W-P.r}" y="${Ht-8}" text-anchor="end">Highest score</text><text x="${(P.l+W-P.r)/2}" y="${Ht-8}" text-anchor="middle">Average ${HZ}-day return by tenth of the ranking</text>`;
+  s.innerHTML=o;
+}
+
+/* ---------- fund core: shared by the dashboard, the investor page and the background job ---------- */
+const FUNDCORE=(()=>{
+const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1;
+const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+// This month's state. Money in or out on the 1st changes what earns this month; deposits after the 1st start earning next month;
+// withdrawals (and their 0.1% sell fee) stop earning as soon as they happen.
+function monthState(D,roi){
+  const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
+  for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
+  for(const t of D.tx||[]){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
+    if(t.type==='dep'){if(isFirst(t.ts))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
+  let base=0,start=0;for(const o of Object.values(R)){o.base=Math.max(0,o.start+o.dep1-o.wd-o.fee);base+=o.base;start+=o.start}
+  for(const o of Object.values(R)){o.earn=roi!=null?o.base*roi:null;o.bal=o.base+(o.earn||0)+o.dep}
+  return{rows:R,base,start};
+}
+function closeMonth(D,roi,gain){ // lock in the month and start the next one
+  const cur=D.cur,MS=monthState(D,roi),nx=ymAdd(cur,1);
+  for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi);
+    if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
+    const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
+  D.months.push([cur,Math.round(MS.base),Math.round(gain),+(roi*100).toFixed(4)]);D.cur=nx;D.mtd=null;D.updated=Date.now();
+}
+// what the public pages may show: fund totals only, no names
+function fundAgg(D){
+  const MS=monthState(D,null);let dep=0,nAct=0,earned=0,nFormer=0;
+  for(const o of Object.values(MS.rows)){dep+=o.dep;if(o.base>0||o.dep>0)nAct++}
+  for(const[n,h]of Object.entries(D.hist||{})){for(const[ym,s,e]of h)if(ym<D.cur&&e>0)earned+=e-s;
+    const o=MS.rows[n];if(!(o&&(o.base>0||o.dep>0))&&h.some(r=>r[0]<D.cur))nFormer++}
+  return{v:1,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),updated:D.updated||0};
+}
+// one investor's own records, for their secret link
+function personal(D,name){return{v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0}}
+const C=globalThis.crypto,enc=new TextEncoder(),dec=new TextDecoder();
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function keyFor(secret,salt){
+  const base=await C.subtle.importKey('raw',enc.encode(secret),'PBKDF2',false,['deriveKey']);
+  return C.subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function lock(obj,secret){
+  const salt=C.getRandomValues(new Uint8Array(16)),iv=C.getRandomValues(new Uint8Array(12)),k=await keyFor(secret,salt);
+  const ct=await C.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(obj)));
+  return{v:1,salt:b64(salt),iv:b64(iv),ct:b64(ct)};
+}
+async function unlock(box,secret){
+  const k=await keyFor(secret,unb64(box.salt));
+  return JSON.parse(dec.decode(await C.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},k,unb64(box.ct))));
+}
+async function fileId(token){const h=new Uint8Array(await C.subtle.digest('SHA-256',enc.encode('39th-fund|'+token)));return[...h.slice(0,12)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const newToken=()=>b64(C.getRandomValues(new Uint8Array(18))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+// every file the site needs, from the full records. secret = the Torn API key that locks the full records.
+async function publishFiles(D,secret){
+  D.tokens=D.tokens||{};
+  for(const n of Object.keys(D.hist||{}))if(!D.tokens[n])D.tokens[n]=newToken();
+  for(const t of D.tx||[])if(!D.tokens[t.name])D.tokens[t.name]=newToken();
+  const files={'investors/records.json':await lock(D,secret),'investors/fund.json':fundAgg(D)};
+  for(const[n,tok]of Object.entries(D.tokens))files[`investors/p/${await fileId(tok)}.json`]=await lock(personal(D,n),tok);
+  return files;
+}
+return{isFirst,ymAdd,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
+})();
+
+/* ---------- ledger: the fund's records (single source of truth, locked with your Torn key) ---------- */
+const RAW='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/main/investors/';
+const LIVE_URL='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/live/live.json';
+let LIVE=null; // this month's return so far, worked out every few minutes by the fund's background job
+async function pullLive(){try{const r=await fetch(LIVE_URL+'?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.cur){LIVE=j;return true}}}catch(e){}return false}
+const curYmNow=()=>{const d=new Date();return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+let DATA=(()=>{const l=LS.get('tst_data',null);return l&&l.v?l:{v:1,cur:curYmNow(),hist:{},months:[],tx:[],updated:0,empty:true}})();
+const saveData=()=>{if(DATA.empty)return;DATA.updated=Date.now();LS.set('tst_data',DATA)};
+let dataMsg='';
+async function pullData(){ // take the published records if they're newer than this browser's
+  const k=typeof key!=='undefined'?key:'';if(!k)return false;
+  try{
+    const r=await fetch(RAW+'records.json?t='+Date.now(),{cache:'no-store'});
+    if(r.ok){const box=await r.json();let j;try{j=await FUNDCORE.unlock(box,k)}catch(e){dataMsg='!The fund records are locked with a different Torn API key than the one saved in this browser.';return false}
+      dataMsg='';if(j&&j.v&&(j.updated||0)>(DATA.updated||0)){DATA=j;LS.set('tst_data',DATA);return true}return false}
+    if(r.status===404&&!DATA.empty){markDirty();return false}
+    if(DATA.empty){const o=await fetch(RAW+'data.json?t='+Date.now(),{cache:'no-store'});if(o.ok){const j=await o.json();if(j&&j.v){DATA=j;LS.set('tst_data',DATA);markDirty();return true}}}
+  }catch(e){}
+  return false;
+}
+const monthState=roi=>FUNDCORE.monthState(DATA,roi);
+const isFirst=FUNDCORE.isFirst;
+const ymOfTs=ts=>{const d=new Date(ts*1e3);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+// Torn log lines -> deposits and withdrawals
+function parseLogs(text){
+  const out=[],now=Math.floor(Date.now()/1e3),num=s=>+String(s).replace(/[$,]/g,'');
+  for(const raw of String(text).split(/\n+/)){
+    const l=raw.replace(/\s+/g,' ').trim();if(!l)continue;let ts=now,m;
+    if(m=l.match(/(\d{1,2}):(\d{2}):(\d{2})\s*-\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})/)){const y=+m[6]<100?2000+ +m[6]:+m[6];ts=Date.UTC(y,+m[5]-1,+m[4],+m[1],+m[2],+m[3])/1e3}
+    else if(m=l.match(/^(\d+)\s*(mo|m|h|d|w)\b/i)){const u={m:60,h:3600,d:86400,w:604800,mo:2629800}[m[2].toLowerCase()];ts=now-(+m[1])*u}
+    if(m=l.match(/You sold ([\d,]+)x? (.+?) shares? at \$([\d,.]+) each for a total of \$([\d,]+) after \$([\d,]+) in fees?/i))out.push({ts,type:'wd',amt:num(m[4]),fee:num(m[5]),desc:`Sold ${m[1]} ${m[2]} shares`});
+    else if(m=l.match(/You bought ([\d,]+)x? (.+?) shares? at \$([\d,.]+) each for a total of \$([\d,]+)/i))out.push({ts,type:'dep',amt:num(m[4]),fee:0,desc:`Bought ${m[1]} ${m[2]} shares`});
+    else if(m=l.match(/You were sent \$([\d,]+) from (.+?)(?: with the message:? (.*))?$/i))out.push({ts,type:'dep',amt:num(m[1]),fee:0,who:m[2].replace(/^[-\s]+|[-\s]+$/g,''),desc:`Sent by ${m[2].trim()}${m[3]?': '+m[3]:''}`});
+    else if(m=l.match(/You sent \$([\d,]+) to (.+?)(?: with the message:? (.*))?$/i))out.push({ts,type:'wd',amt:num(m[1]),fee:0,who:m[2].replace(/^[-\s]+|[-\s]+$/g,''),desc:`Sent to ${m[2].trim()}`});
+    else out.push({ts,type:null,amt:0,fee:0,desc:l.slice(0,90),skip:true});
+  }
+  return out;
+}
+
+/* ---------- investors ---------- */
+const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+const ymL=ym=>{const[y,m]=ym.split('-').map(Number);return ymLabel(y,m)};
+const ymDiff=(a,b)=>{const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return(y2-y1)*12+(m2-m1)};
+const sg=v=>(v>=0?'+':'')+big(v);
+const dur=n=>{const y=Math.floor(n/12),m=n%12;return[y?y+(y>1?' yrs':' yr'):'',m?m+(m>1?' mos':' mo'):''].filter(Boolean).join(' ')||'new'};
+let invSel=LS.get('tst_invSel',null),invSort=LS.get('tst_invSort',['bal',-1]),proj=Object.assign({start:null,dep:0,years:3,basis:'all',custom:1.5},LS.get('tst_proj',{}));
+if(proj.basis==='12')proj.basis='all';
+function invModel(roi){ // roi = this month's return so far (null if not known)
+  const cur=DATA.cur,closed=DATA.months.filter(r=>r[0]<cur&&r[3]!=null),rois=closed.map(r=>r[3]/100),mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+  const med=(a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0})(rois),avgAll=mean(rois),avg12=mean(rois.slice(-12)),yr=rois.slice(-12).reduce((a,r)=>a*(1+r),1)-1,pos=rois.filter(x=>x>0).length;
+  const yy=cur.slice(0,4),ytd=closed.filter(r=>r[0].startsWith(yy)).reduce((a,r)=>a*(1+r[3]/100),1)*(roi!=null?1+roi:1)-1;
+  const MS=monthState(roi),rmap={};for(const r of closed)rmap[r[0]]=r[3]/100;
+  const names=[...new Set([...Object.keys(DATA.hist),...Object.keys(MS.rows)])],prevYm=ymAdd(cur,-1),people=[];
+  for(const n of names){
+    const h=(DATA.hist[n]||[]).filter(r=>r[0]<cur),o=MS.rows[n];
+    let earned=0,best=null,prevE=0,prevYm2=null,dep=0,wd=0,twr=1,cumIn=0;const months=[];
+    for(const[ym,s,e]of h){const gain=e>0?e-s:0,added=prevYm2&&ymDiff(prevYm2,ym)===1?s-prevE:s;
+      if(prevYm2&&ymDiff(prevYm2,ym)>1&&prevE>0){wd+=prevE;cumIn-=prevE}
+      if(added>0)dep+=added;else wd-=added;cumIn+=added;earned+=gain;if(s>0)twr*=1+(e>0?e/s-1:(rmap[ym]||0));
+      if(best==null||gain>best[1])best=[ym,gain];months.push({ym,s,added,gain,e:e>0?e:0,cumIn});prevE=e>0?e:0;prevYm2=ym}
+    if(o){const carried=prevYm2&&ymDiff(prevYm2,cur)===1?prevE:0,moved=o.start-carried,added=moved+o.dep1+o.dep-o.wd-o.fee;
+      if(moved>0)dep+=moved;else wd-=moved;dep+=o.dep1+o.dep;wd+=o.wd+o.fee;cumIn+=added;if(roi!=null&&o.base>0)twr*=1+roi;
+      months.push({ym:cur,s:o.start,added,gain:o.earn,e:null,live:true,cumIn})}
+    else if(prevE>0&&prevYm2===prevYm)wd+=prevE;
+    const active=!!o&&o.bal>0,mtdE=o?o.earn:null,lifetime=earned+(mtdE||0),bal=o?o.bal:0;
+    const last=h.find(r=>r[0]===prevYm),lastE=last&&last[2]>0?last[2]-last[1]:(active?0:null);
+    people.push({n,active,o,start:o?o.start:0,bal,mtdE,lastE,earned,lifetime,netIn:active?bal-lifetime:null,dep,wd,twr:twr-1,first:months[0]?.ym||null,
+      since:months.length?ymDiff(months[0].ym,active?cur:months.at(-1).ym)+1:0,months,best,lastYm:months.at(-1)?.ym});
+  }
+  const act=people.filter(p=>p.active),total=act.reduce((a,p)=>a+p.bal,0);act.forEach(p=>p.share=total?p.bal/total:0);
+  return{cur,closed,med,avgAll,avg12,yr,ytd,pos,total,people,act,former:people.filter(p=>!p.active&&p.months.length),roi,lifetimeAll:people.reduce((a,p)=>a+p.lifetime,0)};
+}
+let IM=null;
+const fundInfo=()=>typeof FUNDPUB!=='undefined'&&FUNDPUB?FUNDPUB:FUNDCORE.fundAgg(DATA);
+const fundTotal=roi=>{const F=fundInfo();return F.base*(1+(roi||0))+F.dep};
+function renderInvestors(roi){
+  const M=IM=invModel(roi),live=M.roi!=null,F=fundInfo();
+  kpis('#ik',[
+    ['Fund at start of '+ymL(F.cur),big(F.start),`${F.nAct} investors · ${big(F.base)} earning this month`,'cy'],
+    ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
+    ['Yearly return',pct(M.yr,1),`Last 12 months compounded · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`,'up'],
+    ['Positive months',`${M.pos} of ${M.closed.length}`,'Months the fund made money','cy'],
+    ['Earned for investors',big(F.earned+(live?F.base*M.roi:0)),'Fund returns only, all investors, all time','amb'],
+    ['Investors',String(F.nAct),`${F.nFormer} former`,'']]);
+  if($('#invAsOf'))$('#invAsOf').textContent=live?`Balances include ${ymL(M.cur)} returns so far${typeof key==='undefined'&&LIVE&&LIVE.at?' · updated '+new Date(LIVE.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}`:`Balances as of the start of ${ymL(M.cur)}`;
+  const[sk,sd]=invSort,val=p=>({n:p.n.toLowerCase(),bal:p.bal,share:p.share,mtd:p.mtdE??-Infinity,last:p.lastE??-Infinity,life:p.lifetime,net:p.netIn??-Infinity,twr:p.twr,since:p.since})[sk];
+  const rows=[...M.act].sort((a,b)=>{const A=val(a),B=val(b);return(typeof A==='string'?A.localeCompare(B):A-B)*sd});
+  const C=[['n','Investor',1],['bal','Balance'],['share','Share'],['mtd','This month'],['last','Last month'],['life','Lifetime earned'],['net','Money in'],['twr','Return since joining'],['since','In fund']];
+  if($('#invT'))$('#invT').innerHTML=`<thead><tr>${C.map(([k,l,left])=>`<th data-isort="${k}" class="${left?'l':''} ${k===sk?'on':''} ${['net','twr'].includes(k)?'hide-s':''}" style="cursor:pointer">${esc(l)}${k===sk?(sd>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+    rows.map(p=>`<tr class="click ${p.n===invSel?'sel':''}" data-inv="${esc(p.n)}"><td class="l"><span class="ac">${esc(p.n)}</span></td><td><b>${esc(big(p.bal))}</b></td><td><span class="bar" style="width:60px;margin-right:6px"><i style="width:${(p.share*100).toFixed(1)}%"></i></span>${esc((p.share*100).toFixed(1)+'%')}</td><td class="${cls(p.mtdE)}">${p.mtdE==null?'<span class="note">at month end</span>':esc(sg(p.mtdE))}</td><td class="${cls(p.lastE)}">${p.lastE?esc(sg(p.lastE)):'<span class="note">new</span>'}</td><td class="${cls(p.lifetime)}">${esc(sg(p.lifetime))}</td><td class="hide-s">${esc(big(p.netIn))}</td><td class="hide-s ${cls(p.twr)}">${esc(pct(p.twr,1))}</td><td>${esc(dur(p.since))}<span class="sub">since ${esc(ymL(p.first))}</span></td></tr>`).join('')+
+    `<tr><td class="l"><b>Total</b></td><td><b>${esc(big(M.total))}</b></td><td>100%</td><td class="${cls(M.roi)}">${live?esc(sg(M.act.reduce((a,p)=>a+(p.mtdE||0),0))):''}</td><td class="up">${esc(sg(M.act.reduce((a,p)=>a+(p.lastE||0),0)))}</td><td class="up">${esc(sg(M.act.reduce((a,p)=>a+p.lifetime,0)))}</td><td class="hide-s">${esc(big(M.act.reduce((a,p)=>a+(p.netIn||0),0)))}</td><td class="hide-s"></td><td></td></tr></tbody>`;
+  if($('#invF'))$('#invF').innerHTML=M.former.length?`<thead><tr><th class="l">Investor</th><th>Lifetime earned</th><th>Months in fund</th><th class="l">Period</th></tr></thead><tbody>`+M.former.sort((a,b)=>b.lifetime-a.lifetime).map(p=>`<tr><td class="l">${esc(p.n)}</td><td class="up">${esc(sg(p.lifetime))}</td><td>${esc(p.months.length)}</td><td class="l">${esc(ymL(p.first))} to ${esc(ymL(p.lastYm))}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="note">None</td></tr></tbody>';
+  if(DATA.name)invSel=DATA.name;else if(!invSel||!M.act.find(p=>p.n===invSel))invSel=[...M.act].sort((a,b)=>b.bal-a.bal)[0]?.n||null;
+  if($('#invSel'))$('#invSel').innerHTML=M.act.map(p=>`<option ${p.n===invSel?'selected':''}>${esc(p.n)}</option>`).join('');
+  renderInvDetail();renderProj();drawInvRoi();drawInvFund();
+  if(typeof renderRecords==='function')renderRecords();
+}
+function renderInvDetail(){
+  const p=IM&&IM.people.find(x=>x.n===invSel),P=$('#invDetailP');if(P&&!$('#invT'))P.hidden=!p;if(!p)return;
+  $('#invName').textContent=p.n;
+  kpis('#invDK',[['Balance',big(p.bal),`${(fundTotal(IM.roi)?p.bal/fundTotal(IM.roi)*100:0).toFixed(2)}% of the fund`,'cy'],['Lifetime earned',sg(p.lifetime),'Fund returns only; deposits not counted','up'],
+    ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}`,''],
+    ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb']]);
+  const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
+  $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
+    txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.type==='dep'&&!isFirst(t.ts)?' · starts earning next month':''}</td></tr>`).join('')+'</tbody></table></div>':'';
+  {let run=0;const rows=p.months.map(r=>{const roi=r.live?(r.gain==null?null:IM.roi):(r.s>0&&r.e>0?r.gain/r.s:null);run+=r.gain||0;return{...r,roi,run}});
+  $('#invFlows').className='hist';
+  $('#invFlows').innerHTML=`<thead><tr><th class="l">Month</th><th>Start</th><th>Added or withdrawn</th><th>Earned</th><th>Net ROI</th><th>End</th><th class="hide-s">Total earned</th></tr></thead><tbody>`+
+    rows.reverse().slice(0,24).map(r=>`<tr><td class="l">${esc(ymL(r.ym))}${r.live?' <span class="pill c">now</span>':''}</td><td>${esc(big(r.s))}</td><td class="${cls(r.added)}">${Math.abs(r.added)>1e6?esc(sg(r.added)):''}</td><td class="${cls(r.gain)}">${r.gain==null?'<span class="note">at month end</span>':esc(sg(r.gain))}</td><td class="${cls(r.roi)}">${r.roi==null?'':esc(pct(r.roi))}</td><td>${r.e?esc(big(r.e)):r.live?esc(big(p.bal)):'<span class="note">withdrawn</span>'}</td><td class="hide-s ${cls(r.run)}">${esc(sg(r.run))}</td></tr>`).join('')+'</tbody>';}
+  drawInvChart(p);
+}
+function drawInvChart(p){
+  const s=$('#invChart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht||!p)return;
+  const pts=p.months.map(r=>({ym:r.ym,v:r.live?p.bal:(r.e||r.s),g:r.gain,a:r.added,c:r.cumIn}));if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${Ht/2}" text-anchor="middle">History builds after the first full month</text>`;hover(s,[],null);return}
+  const P={l:8,r:W<520?56:70,t:14,b:24},hi=Math.max(...pts.map(x=>x.v))*1.05,X=i=>P.l+i/(pts.length-1)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/hi*(Ht-P.t-P.b);
+  const line=pts.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(x.v).toFixed(1)).join('');
+  let g='';for(let k=0;k<=4;k++){const v=hi*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${Y(v)+4}">${esc(big(v))}</text>`}
+  const lc=pts.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(Math.max(0,x.c)).toFixed(1)).join('');
+  s.innerHTML=`<defs>${GLOW}<linearGradient id="gi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cy)" stop-opacity=".25"/><stop offset="1" stop-color="var(--cy)" stop-opacity="0"/></linearGradient></defs>${g}<path d="${line}L${X(pts.length-1)} ${Ht-P.b}L${X(0)} ${Ht-P.b}Z" fill="url(#gi)"/><path d="${lc}" fill="none" stroke="var(--vi)" stroke-width="1.8" stroke-dasharray="5 4"/><path d="${line}" fill="none" stroke="var(--cy)" stroke-width="2.2" filter="url(#glow)"/><text x="${P.l}" y="${Ht-6}">${esc(ymL(pts[0].ym))}</text><text x="${W-P.r}" y="${Ht-6}" text-anchor="end">${esc(ymL(pts.at(-1).ym))}</text>`;
+  hover(s,pts.map((_,i)=>X(i)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.v),c:'var(--cy)'},{y:Y(Math.max(0,x.c)),c:'var(--vi)'}],html:`<div class="th">${esc(ymL(x.ym))}${i===pts.length-1&&p.active?' (now)':''}</div>`+tipRow('Balance',big(x.v),'var(--cy)')+tipRow('Money put in so far',big(x.c),'var(--vi)')+tipRow('Earned so far',big(x.v-x.c))+(x.g!=null?tipRow('Earned',(x.g>=0?'+':'')+big(x.g)):'')+(Math.abs(x.a)>1e6?tipRow(x.a>0?'Added':'Withdrawn',big(Math.abs(x.a))):'')}});
+}
+function projRate(){const M=IM;return proj.basis==='all'?M.med:proj.basis==='12'?M.avg12:(+proj.custom||0)/100}
+function renderProj(){
+  if(!IM)return;const p=IM.people.find(x=>x.n===invSel);
+  if(proj.who!==invSel){proj.edited=false;proj.who=invSel}
+  if(!proj.edited||proj.start==null)proj.start=p?Math.round(p.bal):1e9;  // follow the live balance until the user types their own
+  const sIn=$('#pjStart');if(document.activeElement!==sIn)sIn.value=Math.round(proj.start).toLocaleString('en-US');
+  const dIn=$('#pjDep');if(document.activeElement!==dIn)dIn.value=Math.round(proj.dep||0).toLocaleString('en-US');
+  $('#pjYears').value=String(proj.years);$('#pjBasis').innerHTML=`<option value="all">Median since ${esc(ymL(IM.closed[0]?IM.closed[0][0]:IM.cur))}: ${esc(pct(IM.med))}/mo</option><option value="12">Last 12 months: ${esc(pct(IM.avg12))}/mo</option><option value="custom">Custom rate</option>`;$('#pjBasis').value=proj.basis;
+  $('#pjCustomW').hidden=proj.basis!=='custom';$('#pjCustom').value=proj.custom;
+  const r=projRate(),n=proj.years*12,pts=[{k:0,b:proj.start,c:proj.start}];let b=proj.start,c=proj.start;
+  for(let k=1;k<=n;k++){b=b*(1+r)+(+proj.dep||0);c+=+proj.dep||0;pts.push({k,b,c})}
+  kpis('#projK',[[`Balance in ${proj.years} year${proj.years>1?'s':''}`,big(b),`At ${pct(r)} a month`,'cy'],['Money put in',big(c),`${big(proj.start)} now + ${big(proj.dep||0)} a month`,''],['Projected earnings','+'+big(b-c),c?`${pct((b-c)/c,0)} on money put in`:'','up']]);
+  drawProj(pts);LS.set('tst_proj',proj);
+}
+function drawProj(pts){
+  const s=$('#projChart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht||!pts)return;s._pts=pts;
+  const P={l:8,r:W<520?56:70,t:14,b:24},hi=Math.max(...pts.map(x=>x.b))*1.05||1,n=pts.length-1,X=k=>P.l+k/n*(W-P.l-P.r),Y=v=>P.t+(hi-v)/hi*(Ht-P.t-P.b);
+  const lb=pts.map((x,i)=>(i?'L':'M')+X(x.k).toFixed(1)+' '+Y(x.b).toFixed(1)).join(''),lc=pts.map((x,i)=>(i?'L':'M')+X(x.k).toFixed(1)+' '+Y(x.c).toFixed(1)).join('');
+  let g='';for(let k=0;k<=4;k++){const v=hi*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${Y(v)+4}">${esc(big(v))}</text>`}
+  let yl='';for(let y=1;y*12<=n;y++)yl+=`<text x="${X(y*12)}" y="${Ht-6}" text-anchor="middle">Yr ${y}</text>`;
+  s.innerHTML=`<defs>${GLOW}<linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--up)" stop-opacity=".25"/><stop offset="1" stop-color="var(--up)" stop-opacity="0"/></linearGradient></defs>${g}${yl}<path d="${lb}L${X(n)} ${Y(pts.at(-1).c)}${pts.slice().reverse().map(x=>'L'+X(x.k).toFixed(1)+' '+Y(x.c).toFixed(1)).join('')}Z" fill="url(#gp)"/><path d="${lc}" fill="none" stroke="var(--vi)" stroke-width="1.8" stroke-dasharray="5 4"/><path d="${lb}" fill="none" stroke="var(--up)" stroke-width="2.4" filter="url(#glow)"/>`;
+  hover(s,pts.map(x=>X(x.k)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.b),c:'var(--up)'},{y:Y(x.c),c:'var(--vi)'}],html:`<div class="th">${x.k?`Month ${x.k}`:'Today'}${x.k%12===0&&x.k?` (year ${x.k/12})`:''}</div>`+tipRow('Balance',big(x.b),'var(--up)')+tipRow('Money put in',big(x.c),'var(--vi)')+tipRow('Earnings','+'+big(x.b-x.c))}});
+}
+function drawInvRoi(){
+  const s=$('#invRoi'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht||!IM)return;
+  const rows=IM.closed.map(r=>({ym:r[0],v:r[3]/100,g:r[2],st:r[1]}));if(IM.roi!=null)rows.push({ym:IM.cur,v:IM.roi,live:true});
+  const hi=Math.max(.01,...rows.map(r=>r.v)),lo=Math.min(0,...rows.map(r=>r.v)),P={l:36,r:8,t:10,b:22},bw=(W-P.l-P.r)/rows.length,Y=v=>P.t+(hi-v)/(hi-lo)*(Ht-P.t-P.b);
+  let o='';for(const g of[0,.01,.02,.03])if(g<=hi)o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--line)"/><text x="${P.l-4}" y="${Y(g)+4}" text-anchor="end">${g*100}%</text>`;
+  rows.forEach((r,i)=>{const x=P.l+i*bw;o+=`<rect x="${x+bw*.15}" y="${Math.min(Y(r.v),Y(0))}" width="${bw*.7}" height="${Math.abs(Y(r.v)-Y(0))||1}" rx="2" fill="${r.live?'var(--cy)':r.v>=0?'var(--up)':'var(--dn)'}" opacity="${r.live?.55:.8}"/>`;if(r.ym.endsWith('-01')||i===0)o+=`<text x="${x+bw/2}" y="${Ht-6}" text-anchor="middle">${esc(r.ym.endsWith('-01')?r.ym.slice(0,4):ymL(r.ym))}</text>`});
+  s.innerHTML=o;
+  hover(s,rows.map((_,i)=>P.l+i*bw+bw/2),i=>{const r=rows[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(ymL(r.ym))}${r.live?' (so far)':''}</div>`+tipRow('Fund return',pct(r.v))+(r.g!=null?tipRow('Fund gain',big(r.g)):'')+(r.st?tipRow('Fund size',big(r.st)):'')}});
+}
+function redrawInv(){if(!IM)return;drawInvFund();drawInvChart(IM.people.find(x=>x.n===invSel));drawProj($('#projChart')._pts);drawInvRoi()}
+document.addEventListener('click',e=>{
+  const th=e.target.closest('[data-isort]');if(th){const k=th.dataset.isort;invSort=invSort[0]===k?[k,-invSort[1]]:[k,k==='n'?1:-1];LS.set('tst_invSort',invSort);renderInvestors(invRoi());return}
+  const tr=e.target.closest('tr[data-inv]');if(tr){invSel=tr.dataset.inv;LS.set('tst_invSel',invSel);renderInvestors(invRoi());$('#invDetailP')?.scrollIntoView({behavior:'smooth',block:'start'})}
+});
+document.addEventListener('change',e=>{
+  const t=e.target,num=v=>{const x=+String(v).replace(/[^0-9.]/g,'');return isFinite(x)?x:0};
+  if(t.id==='invSel'){invSel=t.value;LS.set('tst_invSel',invSel);renderInvestors(invRoi())}
+  if(t.id==='pjStart'){proj.start=num(t.value);proj.edited=true;renderProj()}
+  if(t.id==='pjDep'){proj.dep=num(t.value);renderProj()}
+  if(t.id==='pjYears'){proj.years=+t.value;renderProj()}
+  if(t.id==='pjBasis'){proj.basis=t.value;renderProj()}
+  if(t.id==='pjCustom'){proj.custom=num(t.value);renderProj()}
+});
+
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('#invLink,#invNewLink');if(!b||!invSel||typeof key==='undefined')return;
+  if(b.id==='invNewLink'){if(!confirm(`Make a new secret link for ${invSel}? Their old link stops working once the investor page updates.`))return;
+    DATA.tokens=DATA.tokens||{};DATA.tokens[invSel]=FUNDCORE.newToken();changed();return}
+  const tok=DATA.tokens&&DATA.tokens[invSel];
+  if(!tok){b.textContent=gh?'Publishing first…':'Needs your GitHub token';if(gh){await publishNow('secret links');renderInvestors(invRoi())}setTimeout(()=>b.textContent='Copy secret link',2200);if(!(DATA.tokens&&DATA.tokens[invSel]))return}
+  const url='https://zynfire.github.io/darkfire-stonks/investors/#'+DATA.tokens[invSel];
+  const done=()=>{b.textContent='Link copied';setTimeout(()=>b.textContent='Copy secret link',1800)};
+  if(navigator.clipboard)navigator.clipboard.writeText(url).then(done,()=>{copyText(url);done()});else{copyText(url);done()}
+});
+
+function drawInvFund(){
+  const s=$('#invFundChart');if(!s||!IM)return;const W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  const pts=IM.closed.map(r=>({ym:r[0],v:r[1]+r[2],g:r[2],r:r[3]/100}));pts.push({ym:IM.cur,v:fundTotal(IM.roi),g:IM.roi!=null?fundInfo().base*IM.roi:null,r:IM.roi,live:true});
+  if(pts.length<2){s.innerHTML='';hover(s,[],null);return}
+  const P={l:8,r:W<520?56:70,t:14,b:24},hi=Math.max(...pts.map(x=>x.v))*1.05,X=i=>P.l+i/(pts.length-1)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/hi*(Ht-P.t-P.b);
+  const line=pts.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(x.v).toFixed(1)).join('');
+  let g='';for(let k=0;k<=4;k++){const v=hi*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${Y(v)+4}">${esc(big(v))}</text>`}
+  let yl='';pts.forEach((x,i)=>{if(x.ym.endsWith('-01'))yl+=`<text x="${X(i)}" y="${Ht-6}" text-anchor="middle">${x.ym.slice(0,4)}</text>`});
+  s.innerHTML=`<defs>${GLOW}<linearGradient id="gfund" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cy)" stop-opacity=".28"/><stop offset="1" stop-color="var(--cy)" stop-opacity="0"/></linearGradient></defs>${g}${yl}<path d="${line}L${X(pts.length-1)} ${Ht-P.b}L${X(0)} ${Ht-P.b}Z" fill="url(#gfund)"/><path d="${line}" fill="none" stroke="var(--cy)" stroke-width="2.4" filter="url(#glow)"/><circle cx="${X(pts.length-1)}" cy="${Y(pts.at(-1).v)}" r="4.5" fill="var(--cy)"/>`;
+  hover(s,pts.map((_,i)=>X(i)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.v),c:'var(--cy)'}],html:`<div class="th">${x.live?'Now ('+esc(ymL(x.ym))+' so far)':'End of '+esc(ymL(x.ym))}</div>`+tipRow('Fund balance',big(x.v))+(x.r!=null?tipRow('Net ROI',pct(x.r)):'')+(x.g!=null?tipRow('Net gain',sg(x.g)):'')}});
+}
+
+/* ---------- records: deposits and withdrawals from Torn log lines ---------- */
+let recRows=[],gh=LS.get('tst_gh',''),pubAt=LS.get('tst_pubAt',0),pubDirty=LS.get('tst_pubDirty',false),pubMsg='';
+const markDirty=()=>{pubDirty=true;LS.set('tst_pubDirty',true)};
+function invNames(){return[...new Set([...Object.keys(monthState(null).rows),...Object.keys(DATA.hist)])].sort((a,b)=>a.localeCompare(b))}
+function renderRecords(){
+  const names=invNames(),act=IM?IM.act.map(p=>p.n):[],cur=$('#recInv').value;
+  $('#recInv').innerHTML=act.concat(names.filter(n=>!act.includes(n))).map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
+  const opts=sel=>names.concat($('#recNew').value.trim()&&!names.includes($('#recNew').value.trim())?[$('#recNew').value.trim()]:[]).map(n=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join('');
+  $('#recPrev').innerHTML=recRows.length?`<thead><tr><th></th><th class="l">Date (Torn)</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Investor</th><th class="l">From the log</th></tr></thead><tbody>`+
+    recRows.map((r,i)=>`<tr><td><input type="checkbox" data-rp="${i}" data-f="on" ${r.on?'checked':''} aria-label="Include line ${i+1}"></td><td class="l">${esc(new Date(r.ts*1e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}))}</td><td class="l"><select data-rp="${i}" data-f="type"><option value="dep" ${r.type==='dep'?'selected':''}>Deposit</option><option value="wd" ${r.type==='wd'?'selected':''}>Withdrawal</option></select></td><td><input data-rp="${i}" data-f="amt" inputmode="numeric" value="${esc(Math.round(r.amt||0).toLocaleString('en-US'))}" style="width:160px;text-align:right"></td><td><input data-rp="${i}" data-f="fee" inputmode="numeric" value="${esc(Math.round(r.fee||0).toLocaleString('en-US'))}" style="width:120px;text-align:right"></td><td class="l"><select data-rp="${i}" data-f="name">${opts(r.name)}</select></td><td class="l note">${esc(r.desc||'')}${r.skip?' · not recognized':''}</td></tr>`).join('')+'</tbody>':'';
+  $('#recApply').hidden=!recRows.some(r=>r.on);
+  const tx=(DATA.tx||[]).filter(t=>t.ym>=DATA.cur).sort((a,b)=>b.ts-a.ts);
+  $('#recList').innerHTML=tx.length?`<thead><tr><th class="l">Date (Torn)</th><th class="l">Investor</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th><th></th></tr></thead><tbody>`+
+    tx.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}))}</td><td class="l"><span class="ac">${esc(t.name)}</span></td><td class="l">${t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.ym>DATA.cur?' · counts from '+esc(ymL(t.ym)):''}</td><td><button class="star" data-txdel="${esc(t.id)}" aria-label="Delete this entry">×</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="note">Nothing recorded yet this month.</td></tr></tbody>';
+  renderPub();
+}
+function renderPub(){
+  const el=$('#pubStatus');if(!el)return;
+  el.className='note '+(pubMsg&&pubMsg.startsWith('!')?'puberr':'');
+  el.textContent=pubMsg?pubMsg.replace(/^!/,''):gh?(pubAt?`Investor page last updated ${new Date(pubAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}${pubDirty?' · waiting to send new changes':''}.`:'Token saved; the investor page will update with your next change.'):'Automatic updates are off until you add a GitHub token below. The investor page currently shows the records it was last given.';
+  if(document.activeElement!==$('#ghTok'))$('#ghTok').value=gh?'••••••••••••':'';
+}
+async function publishNow(reason){
+  if(!gh){pubMsg='!Add a GitHub token under "Set up automatic updates" to update the investor page.';renderPub();return false}
+  if(DATA.empty){pubMsg='!The fund records haven\'t loaded in this browser yet.';renderPub();return false}
+  if(!key){pubMsg='!Add your Torn API key first; it locks the fund records.';renderPub();return false}
+  try{
+    const files=await FUNDCORE.publishFiles(DATA,key);saveData();files['investors/records.json']=await FUNDCORE.lock(DATA,key);
+    const api='https://api.github.com/repos/Zynfire/darkfire-stonks',hd={Authorization:'Bearer '+gh,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+    const gj=async(u,o)=>{const r=await fetch(api+u,{...o,headers:{...hd,...(o&&o.body?{'Content-Type':'application/json'}:{})},cache:'no-store'});
+      if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}if(r.status===401||r.status===403)throw new Error('GitHub refused the token ('+r.status+(m?': '+m:'')+')');throw new Error(m||('HTTP '+r.status))}return r.json()};
+    for(let a=0;a<2;a++){
+      const ref=await gj('/git/ref/heads/main'),base=ref.object.sha,bc=await gj('/git/commits/'+base),old=await gj('/git/trees/'+bc.tree.sha+'?recursive=1');
+      const tree=Object.entries(files).map(([path,c])=>({path,mode:'100644',type:'blob',content:JSON.stringify(c)}));
+      for(const t of old.tree)if(t.type==='blob'&&(t.path==='investors/data.json'||(t.path.startsWith('investors/p/')&&!files[t.path])))tree.push({path:t.path,mode:'100644',type:'blob',sha:null});
+      const nt=await gj('/git/trees',{method:'POST',body:JSON.stringify({base_tree:bc.tree.sha,tree})});
+      const nc=await gj('/git/commits',{method:'POST',body:JSON.stringify({message:'Update investor records ('+reason+')',tree:nt.sha,parents:[base]})});
+      try{await gj('/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:nc.sha})});break}catch(e){if(a)throw e}
+    }
+    pubAt=Date.now();LS.set('tst_pubAt',pubAt);pubDirty=false;LS.set('tst_pubDirty',false);pubMsg='';renderPub();return true;
+  }catch(e){pubMsg='!Couldn\'t update the investor page: '+e.message;renderPub();return false}
+}
+function autoPublish(){if(gh&&pubDirty)publishNow('records changed')}
+function changed(){saveData();markDirty();render();autoPublish()}
+
+/* ---------- sample data ---------- */
+const DEMO=(()=>{
+  const L=[['TSB','Torn & Shanghai Banking',1012,'$50,000,000',31,3e6],['TCI','Torn City Investments',968,'$80,000,000',31,15e5],['SYS','Syscore MFG',612,'Advanced firewall',0,3e6],['LAG','Legal Authorities Group',402,'1x Lawyer\'s Business Card',7,75e4],['IOU','Insured On Us',158,'$12,000,000',31,3e6],['GRN','Grain',284,'$4,000,000',31,5e5],['TCHS','Torn City Health Service',331,'1x Box of Medical Supplies',7,15e4],['YAZ','Yazoo',52,'1x Six Pack of Energy Drink',7,1e6],['TCT','The Torn City Times',273,'$1,000,000',31,1e5],['CNC','Crude & Co',848,'$80,000,000',31,75e5],['MSG','Messaging Inc.',451,'Free classified ads',0,3e5],['FHG','Feathery Hotels Group',1210,'1x Feathery Hotel Coupon',7,2e6],['EVL','Evil Ducks Candy Corp',631,'1000 happiness',7,1e5],['WSU','West Side University',97,'Education boost',0,1e6],['PRN','Performance Ribaldry',742,'1x Erotic DVD',7,1e6],['ELT','Empty Lunchbox Traders',488,'10% home discount',0,5e6]];
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const now=Math.floor(Date.now()/864e5)*86400,hist={};
+  let mkt=0;const mk=[];for(let i=1100;i>=0;i--){mkt+=(rnd()-.48)*.008;mk.push(mkt)}
+  L.forEach(([a,,b],j)=>{let x=0,arr=[],sh=4e9+j*7e8;for(let i=1100;i>=0;i--){x=x*.93+(rnd()-.5)*.03;sh*=1+(rnd()-.5)*.004;arr.push([now-i*86400,+(b*Math.exp(mk[1100-i]+x)).toFixed(2),Math.round(sh)])}const f=b/arr.at(-1)[1];hist[a]=arr.map(([t,v,s])=>[t,+(v*f).toFixed(2),s])});
+  hist.TCSE=mk.map((v,k)=>[now-(1100-k)*86400,+(10000*Math.exp(v)).toFixed(2),0]);
+  const ps=ts=>{const months=(ts-monthTs(2024,6))/2.6e6;return{stockprofits:1e9+months*1.1e9,stocklosses:5e8+months*6e8,stockfees:1e8+months*1.2e8,stocknetprofits:4e8+months*3.8e8,networthstockmarket:6.9e10+months*2.1e10}};
+  return{
+    api(path){
+      if(path.startsWith('torn/?selections=stocks')){const s={};L.forEach(([a,n,b,d,f,r],i)=>{const id=i+1,px=+(hist[a].at(-1)[1]*(1+(Math.random()-.5)*.003)).toFixed(2);s[id]={stock_id:id,acronym:a,name:n,current_price:px,market_cap:Math.round(px*(4e9+i*7e8)),total_shares:4e9+i*7e8,investors:2000+i*913,benefit:{type:f?'active':'passive',frequency:f,requirement:r,description:d}}});return{stocks:s}}
+      if(path.startsWith('torn/?selections=items'))return{items:{1:{name:"Lawyer's Business Card",market_value:4.2e6},2:{name:'Box of Medical Supplies',market_value:1.9e6},3:{name:'Six Pack of Energy Drink',market_value:3.9e6},4:{name:'Feathery Hotel Coupon',market_value:1.31e7},5:{name:'Erotic DVD',market_value:3.6e6}}};
+      if(path.startsWith('user/?selections=stocks'))return{stocks:{1:{stock_id:1,total_shares:9e6,dividend:{ready:1,increment:2,progress:31,frequency:31},transactions:{a:{shares:9e6,bought_price:986.5}}},10:{stock_id:10,total_shares:75e5,dividend:{ready:0,increment:1,progress:12,frequency:31},transactions:{b:{shares:75e5,bought_price:870}}},8:{stock_id:8,total_shares:3e6,dividend:{ready:0,increment:2,progress:2,frequency:7},transactions:{c:{shares:3e6,bought_price:55.1}}}}};
+      if(path.startsWith('user/?selections=personalstats')){const m=path.match(/timestamp=(\d+)/);return{personalstats:ps(m?+m[1]:Date.now()/1e3)}}
+      return{};
+    },
+    tornsy(a,iv){const h=hist[a]||[];return iv==='d1'?h:iv==='w1'?h.filter((_,i)=>i%7===0):h.slice(-60)}
+  };
+})();
+
+/* ---------- status, timing, views ---------- */
+function setStatus(t,state){$('#dot').className='dot '+(state??'');$('#status').dataset.base=t;tick()}
+function tick(){const b=$('#status').dataset.base||'';let t=b;if(b==='Live'){t=paused?'Paused':`Live${demo?' (sample data)':''} · updated ${ago(Date.now()-lastAt)} ago`;if(paused)$('#dot').className='dot off'}$('#status').textContent=t}
+function schedule(){clearTimeout(timer);if(paused)return;nextAt=Date.now()+ivl*1e3;timer=setTimeout(async()=>{await refresh()},ivl*1e3)}
+function showMsg(t,bad){const m=$('#msg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(bad?' bad':'')}
+function route(){
+  view=['fund','picks','investors'].includes(location.hash.slice(1))?location.hash.slice(1):'fund';
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
+  requestAnimationFrame(redrawAll);
+  if(key||demo)updateMtd();
+}
+
+/* ---------- events ---------- */
+$('#int').value=String(ivl);
+$('#int').onchange=e=>{ivl=+e.target.value;LS.set('tst_int',ivl);schedule();tick()};
+$('#pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause';if(paused)clearTimeout(timer);else refresh();tick()};
+$('#now').onclick=()=>refresh();
+$('#custBtn').onclick=openCustom;$('#custClose').onclick=()=>$('#custDlg').close();$('#custReset').onclick=resetLayout;
+$('#shareCopy').onclick=()=>showMsg(copyText($('#shareUrl').textContent)?'Investor page link copied.':'Copy was blocked by the browser.',false);
+const dlg=$('#dlg');
+$('#keyBtn').onclick=()=>{$('#keyIn').value=key;dlg.showModal()};
+$('#close').onclick=()=>dlg.close();
+$('#save').onclick=()=>{key=$('#keyIn').value.trim();LS.set('tst_key',key);demo=false;d1=LS.get('tst_d1v5',{t:0,d:{}});engP=null;psCache=LS.get('tst_ps',{});dlg.close();refresh().then(route)};
+$('#clear').onclick=()=>{key='';LS.set('tst_key','');$('#keyIn').value='';demo=false;market={};mine=null;render();setStatus('Add your API key to start','off');dlg.close()};
+$('#demoBtn').onclick=()=>{demo=true;d1={t:0,d:{}};engP=null;psCache={};psNow=null;sel='fund';dlg.close();refresh().then(route)};
+$('#q').oninput=e=>{q=e.target.value.trim().toLowerCase();renderBoard(holdings())};
+let moveSig='';
+$('#moveAck').onclick=()=>{LS.set('tst_moveAck',moveSig);$('#moveBand').hidden=true;document.querySelector('nav a[data-v="picks"]')?.classList.remove('alert')};
+$('#moveGo').onclick=e=>{e.preventDefault();$('#trades').scrollIntoView({behavior:'smooth',block:'center'})};
+$('#recapM').onchange=e=>{recapSel=e.target.value;recapPicked=true;renderRecap()};
+$('#recapImg').onclick=recapImage;
+$('#toFund').onclick=async()=>{sel='fund';LS.set('tst_sel2',sel);await loadIntra();renderMarket()};
+$('#win').onclick=async e=>{const b=e.target.closest('button');if(!b)return;win=b.dataset.w;LS.set('tst_win',win);await loadIntra();renderMarket()};
+$('#optN').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.N=+b.dataset.n;LS.set('tst_N',opt.N);renderPicks()};
+document.addEventListener('click',e=>{const r=e.target.closest('tr[data-pickn]');if(r){opt.N=+r.dataset.pickn;LS.set('tst_N',opt.N);renderPicks()}});
+$('#cash').onchange=e=>{const v=+e.target.value.replace(/[^0-9.]/g,'');cash=isFinite(v)?v:0;LS.set('tst_cash',cash);renderPicks()};
+$('#resAdd').onclick=()=>{let k='NEW',j=1;while(reserve[k])k='NEW'+(++j);reserve[k]=0;LS.set('tst_res',reserve);renderPicks()};
+$('#resReset').onclick=()=>{reserve={...RES0};LS.set('tst_res',reserve);render()};
+$('#closeMonth').onclick=async()=>{
+  if(!mtd||!mtd.ended)return;const prev=DATA.cur;closeMonthData(mtd.roi,mtd.gain);mtd=null;markDirty();await updateMtd();
+  showMsg(`Closed ${ymL(prev)} at ${pct(DATA.months.at(-1)[3]/100)} and started ${ymL(DATA.cur)}.`,false);
+};
+$('#recParse').onclick=()=>{
+  const nm=$('#recNew').value.trim()||$('#recInv').value,names=invNames();
+  recRows=parseLogs($('#recText').value).map(r=>{const w=r.who?names.find(n=>n.toLowerCase()===r.who.toLowerCase())||names.find(n=>r.who.toLowerCase().includes(n.toLowerCase())):null;return{...r,name:w||nm,on:!r.skip&&r.amt>0}});
+  $('#recMsg').textContent=recRows.length?`${recRows.filter(r=>r.on).length} of ${recRows.length} lines recognized. Check them, then add to the ledger.`:'No lines found.';renderRecords();
+};
+$('#recApply').onclick=()=>{
+  let n=0,moved=0;for(const r of recRows){if(!r.on||!(r.amt>0)||!r.name)continue;let ym=ymOfTs(r.ts);if(ym<DATA.cur){ym=DATA.cur;moved++}
+    (DATA.tx=DATA.tx||[]).push({id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||''});n++}
+  recRows=[];$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();
+};
+$('#pubNow').onclick=()=>publishNow('manual update');
+$('#ghSave').onclick=()=>{const v=$('#ghTok').value.trim();if(v&&!v.startsWith('•')){gh=v;LS.set('tst_gh',gh);pubMsg='';markDirty();publishNow('first update')}renderPub()};
+$('#ghClear').onclick=()=>{gh='';LS.set('tst_gh','');pubMsg='';renderPub()};
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.matches('input[data-res]')){const v=+t.value.replace(/[^0-9]/g,'');reserve[t.dataset.res]=isFinite(v)?v:0;LS.set('tst_res',reserve);render();return}
+  if(t.matches('input[data-resname]')){const o=t.dataset.resname,nw=t.value.trim().toUpperCase();if(nw&&nw!==o&&!reserve[nw]){reserve[nw]=reserve[o];delete reserve[o];LS.set('tst_res',reserve)}render();return}
+  if(t.matches('#ledger input[data-ls]')){const v=+t.value.replace(/[^0-9.]/g,''),n=t.dataset.ls;if(isFinite(v)){const h=DATA.hist[n]||(DATA.hist[n]=[]),r=h.find(x=>x[0]===DATA.cur);if(r)r[1]=v;else h.push([DATA.cur,v,null]);changed()}return}
+  if(t.matches('#recPrev [data-rp]')){const r=recRows[+t.dataset.rp],f=t.dataset.f;if(f==='on')r.on=t.checked;else if(f==='type')r.type=t.value;else if(f==='name')r.name=t.value;else{const v=+t.value.replace(/[^0-9.]/g,'');r[f]=isFinite(v)?v:0}renderRecords();return}
+  if(t.id==='recNew'){renderRecords();return}
+});
+document.addEventListener('click',async e=>{
+  const rd=e.target.closest('[data-resdel]');if(rd){delete reserve[rd.dataset.resdel];LS.set('tst_res',reserve);render();return}
+  const ld=e.target.closest('[data-ldel]');if(ld){const n=ld.dataset.ldel,h=DATA.hist[n];if(h){const i=h.findIndex(x=>x[0]===DATA.cur);if(i>=0)h.splice(i,1)}DATA.tx=(DATA.tx||[]).filter(t=>!(t.name===n&&t.ym===DATA.cur));changed();return}
+  const xd=e.target.closest('[data-txdel]');if(xd){DATA.tx=(DATA.tx||[]).filter(t=>t.id!==xd.dataset.txdel);changed();return}
+  const st=e.target.closest('[data-star]');if(st){const id=st.dataset.star;watch.has(id)?watch.delete(id):watch.add(id);LS.set('tst_watch',[...watch]);renderBoard(holdings());return}
+  const th=e.target.closest('#board th[data-k]');if(th){const k=th.dataset.k;if(k==='star'||k==='tr')return;if(sortK===k)sortD=-sortD;else{sortK=k;sortD=k==='ac'?1:-1}LS.set('tst_sort',sortK);LS.set('tst_sortd',sortD);renderBoard(holdings());return}
+  const cd=e.target.closest('.card[data-acr]');if(cd){const m=byAcr(cd.dataset.acr);if(m){sel=m.stock_id+'';LS.set('tst_sel2',sel);location.hash='fund';await loadIntra();renderMarket();$('[data-pid="m-chart"]').scrollIntoView({behavior:'smooth',block:'start'})}return}
+  const tr=e.target.closest('tbody tr.click[data-id]');if(tr&&!e.target.closest('input,button')){sel=tr.dataset.id;LS.set('tst_sel2',sel);if(view!=='fund')location.hash='fund';await loadIntra();renderMarket();$('#chart').scrollIntoView({behavior:'smooth',block:'center'})}
+});
+const ro=new ResizeObserver(()=>redrawAll());['#chart','#roiChart','#btChart','#calChart','#invChart','#projChart','#invRoi'].forEach(x=>ro.observe($(x)));
+setInterval(tick,1000);
+window.addEventListener('hashchange',route);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&Date.now()>nextAt)refresh()});
+
+initLayout();route();render();pullData().then(ch=>{if(ch)render();renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
+if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
+}
+</script>
+</body></html>

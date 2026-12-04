@@ -1,0 +1,61 @@
+/* ---------- fund core: shared by the dashboard, the investor page and the background job ---------- */
+const FUNDCORE=(()=>{
+const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1;
+const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+// This month's state. Money in or out on the 1st changes what earns this month; deposits after the 1st start earning next month;
+// withdrawals (and their 0.1% sell fee) stop earning as soon as they happen.
+function monthState(D,roi){
+  const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
+  for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
+  for(const t of D.tx||[]){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
+    if(t.type==='dep'){if(isFirst(t.ts))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
+  let base=0,start=0;for(const o of Object.values(R)){o.base=Math.max(0,o.start+o.dep1-o.wd-o.fee);base+=o.base;start+=o.start}
+  for(const o of Object.values(R)){o.earn=roi!=null?o.base*roi:null;o.bal=o.base+(o.earn||0)+o.dep}
+  return{rows:R,base,start};
+}
+function closeMonth(D,roi,gain){ // lock in the month and start the next one
+  const cur=D.cur,MS=monthState(D,roi),nx=ymAdd(cur,1);
+  for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi);
+    if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
+    const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
+  D.months.push([cur,Math.round(MS.base),Math.round(gain),+(roi*100).toFixed(4)]);D.cur=nx;D.mtd=null;D.updated=Date.now();
+}
+// what the public pages may show: fund totals only, no names
+function fundAgg(D){
+  const MS=monthState(D,null);let dep=0,nAct=0,earned=0,nFormer=0;
+  for(const o of Object.values(MS.rows)){dep+=o.dep;if(o.base>0||o.dep>0)nAct++}
+  for(const[n,h]of Object.entries(D.hist||{})){for(const[ym,s,e]of h)if(ym<D.cur&&e>0)earned+=e-s;
+    const o=MS.rows[n];if(!(o&&(o.base>0||o.dep>0))&&h.some(r=>r[0]<D.cur))nFormer++}
+  return{v:1,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),updated:D.updated||0};
+}
+// one investor's own records, for their secret link
+function personal(D,name){return{v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0}}
+const C=globalThis.crypto,enc=new TextEncoder(),dec=new TextDecoder();
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function keyFor(secret,salt){
+  const base=await C.subtle.importKey('raw',enc.encode(secret),'PBKDF2',false,['deriveKey']);
+  return C.subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function lock(obj,secret){
+  const salt=C.getRandomValues(new Uint8Array(16)),iv=C.getRandomValues(new Uint8Array(12)),k=await keyFor(secret,salt);
+  const ct=await C.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(obj)));
+  return{v:1,salt:b64(salt),iv:b64(iv),ct:b64(ct)};
+}
+async function unlock(box,secret){
+  const k=await keyFor(secret,unb64(box.salt));
+  return JSON.parse(dec.decode(await C.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},k,unb64(box.ct))));
+}
+async function fileId(token){const h=new Uint8Array(await C.subtle.digest('SHA-256',enc.encode('39th-fund|'+token)));return[...h.slice(0,12)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const newToken=()=>b64(C.getRandomValues(new Uint8Array(18))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+// every file the site needs, from the full records. secret = the Torn API key that locks the full records.
+async function publishFiles(D,secret){
+  D.tokens=D.tokens||{};
+  for(const n of Object.keys(D.hist||{}))if(!D.tokens[n])D.tokens[n]=newToken();
+  for(const t of D.tx||[])if(!D.tokens[t.name])D.tokens[t.name]=newToken();
+  const files={'investors/records.json':await lock(D,secret),'investors/fund.json':fundAgg(D)};
+  for(const[n,tok]of Object.entries(D.tokens))files[`investors/p/${await fileId(tok)}.json`]=await lock(personal(D,n),tok);
+  return files;
+}
+return{isFirst,ymAdd,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
+})();
