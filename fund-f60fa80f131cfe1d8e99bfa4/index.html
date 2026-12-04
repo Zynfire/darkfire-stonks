@@ -1319,13 +1319,13 @@ async function publishNow(reason){
     const api='https://api.github.com/repos/Zynfire/darkfire-stonks',hd={Authorization:'Bearer '+gh,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
     const gj=async(u,o)=>{const r=await fetch(api+u,{...o,headers:{...hd,...(o&&o.body?{'Content-Type':'application/json'}:{})},cache:'no-store'});
       if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}if(r.status===401||r.status===403)throw new Error('GitHub refused the token ('+r.status+(m?': '+m:'')+')');throw new Error(m||('HTTP '+r.status))}return r.json()};
-    for(let a=0;a<2;a++){
+    for(let a=0;a<4;a++){if(a)await new Promise(r=>setTimeout(r,2500*a));
       const ref=await gj('/git/ref/heads/main'),base=ref.object.sha,bc=await gj('/git/commits/'+base),old=await gj('/git/trees/'+bc.tree.sha+'?recursive=1');
       const tree=Object.entries(files).map(([path,c])=>({path,mode:'100644',type:'blob',content:JSON.stringify(c)}));
       for(const t of old.tree)if(t.type==='blob'&&(t.path==='investors/data.json'||(t.path.startsWith('investors/p/')&&!files[t.path])))tree.push({path:t.path,mode:'100644',type:'blob',sha:null});
       const nt=await gj('/git/trees',{method:'POST',body:JSON.stringify({base_tree:bc.tree.sha,tree})});
       const nc=await gj('/git/commits',{method:'POST',body:JSON.stringify({message:'Update investor records ('+reason+')',tree:nt.sha,parents:[base]})});
-      try{await gj('/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:nc.sha})});break}catch(e){if(a)throw e}
+      try{await gj('/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:nc.sha})});break}catch(e){if(a===3)throw e}
     }
     remoteSeen=DATA.updated;LS.set('tst_remoteSeen',remoteSeen);pubAt=Date.now();LS.set('tst_pubAt',pubAt);pubDirty=false;LS.set('tst_pubDirty',false);pubMsg='';renderPub();return true;
   }catch(e){pubMsg='!Couldn\'t update the investor page: '+e.message;renderPub();return false}
