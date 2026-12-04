@@ -45,6 +45,20 @@ const mEnd=monthTs(ymAdd(F.cur,1)),ended=now>=mEnd,tS=ended?mEnd:now;
 const s0=await net(monthTs(F.cur)-86400),s1=await net(ended?mEnd-86400:0);
 const fees=(F.wfees||[]).filter(([ts])=>ts<=tS).reduce((a,[,f])=>a+f,0);
 const gain=s1-s0+xw(F.cur,tS)+fees,base=F.base;
-const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,at:Date.now(),keyok};
+// other places to keep money in Torn, for the investor page's comparison card
+async function compare(){
+  const out={cayman:{mo:.005,max:.00675},at:Date.now()};
+  try{const b=(await api('torn/?selections=bank')).bank,terms={'1w':7,'2w':14,'1m':30,'2m':60,'3m':90};let best=null;
+    for(const[k,d]of Object.entries(terms)){const apr=+b[k];if(!apr)continue;const mo=Math.pow(1+apr/100*d/365,30.44/d)-1;if(!best||mo>best.mo)best={term:k,apr,mo}}
+    out.bank=best}catch(e){}
+  try{const v2=async q=>(await fetch(TORN+'v2/'+q+'&key='+KEY)).json();
+    const sal=(await v2('market/13/properties?limit=100')).properties?.listings||[],ren=(await v2('market/13/rentals?limit=100')).rentals?.listings||[];
+    const hmax=Math.max(0,...sal.map(x=>+x.happy||0)),price=Math.min(...sal.filter(x=>+x.happy===hmax).map(x=>+x.cost)),rents=ren.filter(x=>+x.happy===hmax).map(x=>+x.cost_per_day).sort((a,b)=>a-b);
+    if(rents.length&&isFinite(price)&&price>0){const rent=rents[Math.floor(rents.length/2)];out.pi={rent,price,mo:rent*30.44/price}}}catch(e){}
+  return out;
+}
+let cmp=null;try{const old=JSON.parse(fs.readFileSync('out-prev-compare.json','utf8'));if(Date.now()-old.at<15*60e3)cmp=old}catch(e){}
+if(!cmp){cmp=await compare();fs.writeFileSync('out-prev-compare.json',JSON.stringify(cmp))}
+const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,at:Date.now(),keyok,compare:cmp};
 fs.writeFileSync('out/live.json',JSON.stringify(live));
 console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);

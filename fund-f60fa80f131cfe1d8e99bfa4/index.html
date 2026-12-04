@@ -147,6 +147,7 @@ body.compact .band{padding:10px max(3vw,10px)}body.compact .panel{padding:36px 1
 textarea{width:100%;font:14px/1.4 "Exo 2",sans-serif;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line2);border-radius:6px;padding:10px}
 #recPrev input,#recPrev select{width:auto;min-height:34px;font-size:15px}#recPrev input[type=checkbox]{width:18px;height:18px;min-height:0}
 .kpi small{display:block}
+#cmpT .sub{white-space:normal}#cmpT td{vertical-align:middle}
 table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table.hist th{font-size:14px}
 .pubok{color:var(--up)}.puberr{color:var(--dn)}.steps li{margin:2px 0}
 
@@ -262,6 +263,11 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
   </ul></div></section>
 <section class="band"><div class="kpis" id="ik"></div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-inv">
+  <div class="panel" data-pid="inv-cmp" data-title="How the fund compares">
+    <h2>How the fund compares</h2>
+    <div class="scroll"><table id="cmpT"></table></div>
+    <p class="note" id="cmpNote"></p>
+  </div>
   <div class="panel" data-pid="inv-table" data-title="Investors">
     <div class="tools"><h2 style="margin:0">Investors</h2><span class="sp"></span><span class="note" style="margin:0" id="invAsOf"></span></div>
     <div class="scroll"><table id="invT"></table></div>
@@ -1164,7 +1170,7 @@ function renderInvestors(roi){
   if($('#invF'))$('#invF').innerHTML=M.former.length?`<thead><tr><th class="l">Investor</th><th>Lifetime earned</th><th>Months in fund</th><th class="l">Period</th></tr></thead><tbody>`+M.former.sort((a,b)=>b.lifetime-a.lifetime).map(p=>`<tr><td class="l">${esc(p.n)}</td><td class="up">${esc(sg(p.lifetime))}</td><td>${esc(p.months.length)}</td><td class="l">${esc(ymL(p.first))} to ${esc(ymL(p.lastYm))}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="note">None</td></tr></tbody>';
   if(DATA.name)invSel=DATA.name;else if(!invSel||!M.act.find(p=>p.n===invSel))invSel=[...M.act].sort((a,b)=>b.bal-a.bal)[0]?.n||null;
   if($('#invSel'))$('#invSel').innerHTML=M.act.map(p=>`<option ${p.n===invSel?'selected':''}>${esc(p.n)}</option>`).join('');
-  renderInvDetail();renderProj();drawInvRoi();drawInvFund();
+  renderInvDetail();renderProj();drawInvRoi();drawInvFund();renderCompare();
   if(typeof renderRecords==='function')renderRecords();
 }
 function renderInvDetail(){
@@ -1260,6 +1266,18 @@ function drawInvFund(){
   let yl='';pts.forEach((x,i)=>{if(x.ym.endsWith('-01'))yl+=`<text x="${X(i)}" y="${Ht-6}" text-anchor="middle">${x.ym.slice(0,4)}</text>`});
   s.innerHTML=`<defs>${GLOW}<linearGradient id="gfund" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cy)" stop-opacity=".28"/><stop offset="1" stop-color="var(--cy)" stop-opacity="0"/></linearGradient></defs>${g}${yl}<path d="${line}L${X(pts.length-1)} ${Ht-P.b}L${X(0)} ${Ht-P.b}Z" fill="url(#gfund)"/><path d="${line}" fill="none" stroke="var(--cy)" stroke-width="2.4" filter="url(#glow)"/><circle cx="${X(pts.length-1)}" cy="${Y(pts.at(-1).v)}" r="4.5" fill="var(--cy)"/>`;
   hover(s,pts.map((_,i)=>X(i)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.v),c:'var(--cy)'}],html:`<div class="th">${x.live?'Now ('+esc(ymL(x.ym))+' so far)':'End of '+esc(ymL(x.ym))}</div>`+tipRow('Fund balance',big(x.v))+(x.r!=null?tipRow('Net ROI',pct(x.r)):'')+(x.g!=null?tipRow('Net gain',sg(x.g)):'')}});
+}
+
+function renderCompare(){
+  const el=$('#cmpT');if(!el||!IM)return;const C=typeof LIVE!=='undefined'&&LIVE&&LIVE.compare;
+  const yr=mo=>Math.pow(1+mo,12)-1,TERM={'1w':'1-week','2w':'2-week','1m':'1-month','2m':'2-month','3m':'3-month'};
+  const rows=[{n:'39th Street Stock Fund',mo:IM.med,y:IM.yr,sub:'Median month since '+ymL(IM.closed[0]?IM.closed[0][0]:IM.cur)+'',lim:'No limit',acc:'Deposits and withdrawals on the 1st',me:true}];
+  if(C&&C.bank)rows.push({n:'Torn City Bank',mo:C.bank.mo,sub:`${TERM[C.bank.term]||C.bank.term} term, ${C.bank.apr.toFixed(2)}% APR before merits`,lim:'$2b per player ($3b with an Oil Rig job)',acc:`Locked until the ${TERM[C.bank.term]||''} term ends`});
+  if(C&&C.cayman)rows.push({n:'Cayman Islands bank',mo:C.cayman.mo,sub:`Up to ${(C.cayman.max*100).toFixed(3)}% with job and faction perks`,lim:'No limit',acc:'Money must stay the whole month'});
+  if(C&&C.pi)rows.push({n:'Renting out a Private Island',mo:C.pi.mo,sub:`Rent ${big(C.pi.rent)}/day on a ${big(C.pi.price)} maxed island`,lim:'One island per purchase',acc:'Sell the island to get your money back'});
+  el.innerHTML=`<thead><tr><th class="l">Where your money goes</th><th>A month</th><th>A year</th><th class="l hide-s">How much you can put in</th><th class="l hide-s">Getting it out</th></tr></thead><tbody>`+
+    rows.map(r=>`<tr${r.me?' class="sel"':''}><td class="l"><b class="${r.me?'cy':''}">${esc(r.n)}</b><span class="sub">${esc(r.sub)}</span></td><td class="${cls(r.mo)}"><b>${esc(pct(r.mo))}</b></td><td>${esc(pct(r.y!=null?r.y:yr(r.mo),1))}</td><td class="l hide-s">${esc(r.lim)}</td><td class="l hide-s">${esc(r.acc)}</td></tr>`).join('')+'</tbody>';
+  $('#cmpNote').textContent=C?`Bank and island figures update automatically from Torn${C.at?', last checked '+new Date(C.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}. The fund's year is its actual last 12 months; for the others, a year assumes each month's return is reinvested. Past fund returns don't guarantee future returns.`:'Loading the latest bank and island rates…';
 }
 
 /* ---------- records: deposits and withdrawals from Torn log lines ---------- */
@@ -1411,7 +1429,7 @@ setInterval(tick,1000);
 window.addEventListener('hashchange',route);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&Date.now()>nextAt)refresh()});
 
-initLayout();route();render();pullLive().then(()=>renderPub());pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+initLayout();route();render();pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
