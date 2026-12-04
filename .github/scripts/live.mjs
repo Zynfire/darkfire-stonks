@@ -14,8 +14,9 @@ async function api(q){
 }
 const net=async ts=>{const p=(await api(`user/?selections=personalstats&stat=stockprofits,stocklosses,stockfees${ts?'&timestamp='+ts:''}`)).personalstats;
   if(!p||p.stockprofits==null)throw new Error('No stock stats returned');return p.stockprofits-p.stocklosses-p.stockfees};
-// December 2026: Evan's CNC sales are left out of the fund's results (Torn's own recorded losses + fees for those sales)
-const XW={'2026-12':[[1796143285,4658141820],[1796262891,4813783148],[1796358694,10526291273]]};
+// December 2026: Evan's CNC sales are left out of the fund's results. Valued against CNC's Nov 30 close ($830.32):
+// [time of sale, Nov 30 value minus what the sale brought in]
+const XW={'2026-12':[[1796138133,-341379200],[1796142085,-208212820],[1796262891,400826433],[1796358694,2403562760]]};
 const xw=(ym,t)=>(XW[ym]||[]).filter(([ts])=>ts<=t).reduce((a,[,v])=>a+v,0);
 const monthTs=ym=>{const[y,m]=ym.split('-').map(Number);return Date.UTC(y,m-1,1)/1e3};
 const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
@@ -36,12 +37,18 @@ async function tradingCost(){
       c+=trd*(+m.current_price||0)}
     return c}catch(e){console.log('Could not read holdings: '+e.message);return null}
 }
+async function savedValue(ym,after){ // value saved just before midnight: this runner's file, or the last published figures
+  try{const st=JSON.parse(fs.readFileSync('nav-state.json','utf8'));if(st.ym===ym&&st.at>=after)return st.v}catch(e){}
+  try{const j=await (await fetch('https://raw.githubusercontent.com/'+(process.env.GITHUB_REPOSITORY||'Zynfire/darkfire-stonks')+'/live/live.json?t='+Date.now())).json();if(j.cur===ym&&j.v&&j.at/1e3>=after)return j.v}catch(e){}
+  return null}
 // close any month that has ended (an hour's wait so Torn's end-of-month figures are final)
 if(D&&now>=monthTs(ymAdd(D.cur,1))+3600){
   while(now>=monthTs(ymAdd(D.cur,1))+3600){
     const s=monthTs(D.cur),e=monthTs(ymAdd(D.cur,1));
-    const g=(await net(e-86400))-(await net(s-86400))+xw(D.cur,e)+FUNDCORE.feesCharged(D,e),b=FUNDCORE.monthState(D,null).base;
-    console.log(`Closing ${D.cur}`);FUNDCORE.closeMonth(D,b?g/b:0,g,await tradingCost());
+    let V=await savedValue(D.cur,e-1800);
+    if(V==null)V=await tradingCost();if(V==null)throw new Error('Could not value the fund to close the month');
+    const b=FUNDCORE.monthState(D,null).base,g=V-b+xw(D.cur,e);
+    console.log(`Closing ${D.cur}`);FUNDCORE.closeMonth(D,b?g/b:0,g,V);
   }
   const files=await FUNDCORE.publishFiles(D,KEY);files['investors/records.json']=await FUNDCORE.lock(D,KEY);
   if(exists('investors/p'))for(const f of fs.readdirSync('investors/p'))if(!files['investors/p/'+f])fs.unlinkSync('investors/p/'+f);
@@ -50,10 +57,14 @@ if(D&&now>=monthTs(ymAdd(D.cur,1))+3600){
 }
 // this month so far. Torn's figures for a date are the totals at the END of that day, so the month starts from the last day of last month.
 // In the hour after a month ends (before it's closed), stop at the month's last day so next month's trades don't count.
+// From December 2026: gain = today's value of the trading shares minus the money in the fund (start + deposits - withdrawals and fees).
+// In the hour after a month ends (before it's closed), use the value saved just before midnight.
 const mEnd=monthTs(ymAdd(F.cur,1)),ended=now>=mEnd,tS=ended?mEnd:now;
-const s0=await net(monthTs(F.cur)-86400),s1=await net(ended?mEnd-86400:0);
-const fees=(F.wfees||[]).filter(([ts])=>ts<=tS).reduce((a,[,f])=>a+f,0);
-const gain=s1-s0+xw(F.cur,tS)+fees,base=F.base;
+let V=null;
+if(ended)V=await savedValue(F.cur,mEnd-1800);
+if(V==null){V=await tradingCost();if(V!=null&&!ended)fs.writeFileSync('nav-state.json',JSON.stringify({ym:F.cur,v:V,at:now}))}
+if(V==null){console.log('Could not value the fund this round');process.exit(0)}
+const gain=V-F.base+xw(F.cur,tS),base=F.base;
 // other places to keep money in Torn, for the investor page's comparison card
 async function compare(){
   const out={cayman:{mo:.005,max:.00675},at:Date.now()};
@@ -68,6 +79,6 @@ async function compare(){
 }
 let cmp=null;try{const old=JSON.parse(fs.readFileSync('out-prev-compare.json','utf8'));if(Date.now()-old.at<15*60e3)cmp=old}catch(e){}
 if(!cmp){cmp=await compare();fs.writeFileSync('out-prev-compare.json',JSON.stringify(cmp))}
-const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,at:Date.now(),keyok,compare:cmp};
+const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),at:Date.now(),keyok,compare:cmp};
 fs.writeFileSync('out/live.json',JSON.stringify(live));
 console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);

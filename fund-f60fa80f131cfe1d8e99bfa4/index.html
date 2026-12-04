@@ -189,7 +189,7 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
     <p class="note" id="loans"></p>
   </div>
   <div class="panel" data-pid="f-roi" data-title="Monthly fund return">
-    <div class="chead"><h2 style="margin:0">Monthly fund return</h2><span class="sp"></span><span class="note" style="margin:0">Net gain (profits minus losses minus fees) divided by the money earning that month.</span></div>
+    <div class="chead"><h2 style="margin:0">Monthly fund return</h2><span class="sp"></span><span class="note" style="margin:0">Net gain divided by the money in the fund that month. From December 2026, gains count at today’s value, sold or not; earlier months count only sold shares.</span></div>
     <div class="fig s"><svg id="roiChart" role="img" aria-label="Monthly return chart"></svg></div>
   </div>
   <div class="panel" data-pid="m-hold" data-title="Your trading holdings" id="holdP" hidden><h2>Your trading holdings</h2><div class="scroll"><table id="hold"></table></div></div>
@@ -688,16 +688,15 @@ function simsFor(N){ // backtests for holding the best N stocks, cached
 /* ---------- fund math ---------- */
 const FORMULAS={a:['Profits - losses - fees',s=>s.stockprofits-s.stocklosses-s.stockfees]};
 const bestFormula=()=>'a';
-const XWS=[[1796143285, 4658141820], [1796262891, 4813783148], [1796358694, 10526291273]];
+const XWS=[[1796138133, -341379200], [1796142085, -208212820], [1796262891, 400826433], [1796358694, 2403562760]];
 function xwAdd(tS){if(DATA.cur!=='2026-12')return 0;let a=0;for(const[t,amt]of XWS)if(t<=tS)a+=amt;return a}
 const curYM=()=>DATA.cur.split('-').map(Number);
 async function monthToDate(){
-  if(!psNow||!psNow.s||DATA.empty)return null;const[y,m]=curYM();
-  // Torn's daily stats for a date hold the totals at the END of that day, so the month starts with the last day of the month before
-  const s0=await statsAt(monthTs(y,m)-86400);if(!s0)return null;
-  const[ny,nm]=addM(y,m,1),end=monthTs(ny,nm),ended=Date.now()/1e3>=end;
-  const s1=ended?await statsAt(end-86400):psNow.s,f=FORMULAS.a[1],MS=monthState(null);
-  const tS=ended?end:Date.now()/1e3,g=f(s1)-f(s0)+xwAdd(tS)+FUNDCORE.feesCharged(DATA,tS);
+  // From December 2026 the fund counts everything at today's value: gain = what the trading shares are worth now minus the money that went in
+  // (start-of-month value plus deposits minus withdrawals and their sell fees). Sold or not, everyone shares it by the same percentage.
+  const V=tradingCost();if(V==null||DATA.empty)return null;const[y,m]=curYM();
+  const[ny,nm]=addM(y,m,1),end=monthTs(ny,nm),ended=Date.now()/1e3>=end,MS=monthState(null);
+  const tS=ended?end:Date.now()/1e3,g=V-MS.base+xwAdd(tS);
   return{gain:g,roi:MS.base?g/MS.base:0,ended,base:MS.base};
 }
 // the fund's trading money: today's value of the trading shares (dividend shares are Evan's own; unsold gains or losses land in his residual account)
@@ -821,9 +820,9 @@ function renderFund(){
   const yr=String(y),cl=closedR.filter(r=>r[0].startsWith(yr)),ytdG=cl.reduce((a,r)=>a+r[2],0)+(mtd?mtd.gain:0),ytdR=cl.reduce((a,r)=>a*(1+r[3]/100),1)*(mtd?1+mtd.roi:1)-1;
   const H=holdings(),B=book(),cost=H.reduce((a,x)=>a+(x.cost||0),0),fee=H.reduce((a,x)=>a+x.fee,0),net=B.inv-fee-cost,J=projDec(),mon=lbl.split(' ')[0];
   const k=[['Fund balance',big(fundBal()),mtd?`Including ${lbl} so far (${pct(mtd.roi)})`:`At the start of ${lbl}`,'cy']];
-  if(mtd){k.push([mtd.ended?mon+' gains (final)':mon+' gains so far',sg(mtd.gain),'Profits minus losses minus fees · live from Torn',cls(mtd.gain)]);
+  if(mtd){k.push([mtd.ended?mon+' gains (final)':mon+' gains so far',sg(mtd.gain),'Change in the fund’s value · after deposits and withdrawals',cls(mtd.gain)]);
     k.push([mtd.ended?mon+' net ROI':mon+' net ROI so far',pct(mtd.roi),`Median ${pct(medR)} a month`,cls(mtd.roi)])}
-  else{k.push([mon+' gains so far',key||demo?'Loading':'Needs API key','Profits minus losses minus fees']);k.push([mon+' net ROI so far',key||demo?'Loading':'Needs API key',`Median ${pct(medR)} a month`])}
+  else{k.push([mon+' gains so far',key||demo?'Loading':'Needs API key','Change in the fund’s value']);k.push([mon+' net ROI so far',key||demo?'Loading':'Needs API key',`Median ${pct(medR)} a month`])}
   k.push([`Projected ${mon} net ROI`,J?pct(J.roi):(key||demo?'Loading':'Needs API key'),J?(J.dl?`${pct(J.so)} so far + about ${pct(J.rest)} expected over the ${J.dl} days left`:'Final for the month'):'Whole month, after fees',J?cls(J.roi):'']);
   k.push([yr+' gains so far',sg(ytdG),`${cl.length} closed month${cl.length===1?'':'s'}${mtd?' + '+mon+' so far':''}`,cls(ytdG)]);
   k.push([yr+' net ROI so far',pct(ytdR,1),'Each month\'s net ROI compounded',cls(ytdR)]);
@@ -925,7 +924,7 @@ function renderRecap(){
   $('#recap').innerHTML=`<div class="rc-h"><span class="rc-brand">39th Street <b>Stock</b> Fund</span><span class="rc-m">${esc(ymL(r.ym))}${r.done?' recap':' so far'}</span></div>
     <div class="rc-g"><div><span>Starting balance</span><strong class="cy">${esc(big(r.start))}</strong></div><div><span>Net gain</span><strong class="${cls(r.gain)}">${esc(sg(r.gain))}</strong></div>
     <div><span>Net ROI</span><strong class="${cls(r.roi)}">${esc(pct(r.roi))}</strong></div><div><span>Ending balance</span><strong class="cy">${esc(big(end))}</strong></div></div>
-    <div class="rc-f">Net gain is profits minus losses minus fees.${r.done?'':' As of '+esc(new Date().toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'.'}</div>`;
+    <div class="rc-f">Net gain is the change in the fund’s value after deposits and withdrawals${r.ym<'2026-12'?' (counted on sold shares only before December 2026)':''}.${r.done?'':' As of '+esc(new Date().toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'.'}</div>`;
   $('#recapNote').textContent='Starting balance is the money earning that month; ending balance is that plus the net gain (deposits made after the 1st start in the next month).';
 }
 async function recapImage(){
@@ -953,7 +952,7 @@ function renderVs(){
     ['Difference',(m-y>=0?'+':'')+((m-y)*100).toFixed(2)+'%/mo',m>=y?'Model\'s median minus yours':'Your median minus the model\'s',m>=y?'amb':'up'],
     ['Months you beat it',`${beat} of ${full.length}`,since.length?`Since you started using it: you ${pct(since.at(-1).you)} vs model ${pct(since.at(-1).model)}${since.at(-1).live?' so far':''}`:'',beat*2>=full.length?'up':'']]);
   $('#vsT').innerHTML=`<thead><tr><th class="l">Month</th><th>Your fund</th><th>The model</th><th>Difference</th></tr></thead><tbody>`+R.slice().reverse().slice(0,12).map(r=>`<tr><td class="l">${esc(ymL(r.ym))}${r.live?' <span class="pill c">so far</span>':''}</td><td class="${cls(r.you)}">${esc(pct(r.you))}</td><td class="${cls(r.model)}">${esc(pct(r.model))}</td><td class="${cls(r.you-r.model)}">${esc((r.you-r.model>=0?'+':'')+((r.you-r.model)*100).toFixed(2)+'%')}</td></tr>`).join('')+'</tbody>';
-  $('#vsNote').textContent='The model is the strategy above, replayed on Torn\'s real prices for the same months. You started using it in December 2026, so earlier months show what it would have done, not how closely you followed it. Your fund counts only sold shares (profits minus losses minus fees); the model counts its whole pool at month end, so single months can differ even when you follow it exactly.';
+  $('#vsNote').textContent='The model is the strategy above, replayed on Torn\'s real prices for the same months. You started using it in December 2026, so earlier months show what it would have done, not how closely you followed it. Before December 2026 your fund counted only sold shares, while the model counts its whole pool at month end, so single months before then can differ even when the picks were followed exactly.';
   drawVs(R);
 }
 function drawVs(R){
