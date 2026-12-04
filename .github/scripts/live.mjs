@@ -51,7 +51,7 @@ async function compare(){
   try{const b=(await api('torn/?selections=bank')).bank,terms={'1w':7,'2w':14,'1m':30,'2m':60,'3m':90};let best=null;
     for(const[k,d]of Object.entries(terms)){const apr=+b[k];if(!apr)continue;const mo=Math.pow(1+apr/100*d/365,30.44/d)-1;if(!best||mo>best.mo)best={term:k,apr,mo}}
     out.bank=best}catch(e){}
-  try{const v2=async q=>(await fetch(TORN+'v2/'+q+'&key='+KEY)).json();
+  try{const v2=async q=>(await fetch(BASE+'v2/'+q+'&key='+KEY)).json();
     const sal=(await v2('market/13/properties?limit=100')).properties?.listings||[],ren=(await v2('market/13/rentals?limit=100')).rentals?.listings||[];
     const hmax=Math.max(0,...sal.map(x=>+x.happy||0)),price=Math.min(...sal.filter(x=>+x.happy===hmax).map(x=>+x.cost)),rents=ren.filter(x=>+x.happy===hmax).map(x=>+x.cost_per_day).sort((a,b)=>a-b);
     if(rents.length&&isFinite(price)&&price>0){const rent=rents[Math.floor(rents.length/2)];out.pi={rent,price,mo:rent*30.44/price}}}catch(e){}
