@@ -1164,6 +1164,37 @@ async function pullLive(){try{const r=await fetch(LIVE_URL+'?t='+Date.now(),{cac
 const curYmNow=()=>{const d=new Date();return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 let DATA=(()=>{const l=LS.get('tst_data',null);return l&&l.v?l:{v:1,cur:curYmNow(),hist:{},months:[],tx:[],updated:0,empty:true}})();
 const saveData=()=>{if(DATA.empty)return;DATA.updated=Date.now();LS.set('tst_data',DATA)};
+/* ---------- synced settings: stored (locked) inside the records, newest change wins per setting ---------- */
+const SYNC_KEYS=['tst_N','tst_cash','tst_cashAt','tst_res','tst_int','tst_win','tst_layout','tst_moveAck','tst_proj','tst_invSel','tst_invSort'];
+let syncT=LS.get('tst_syncT',{}),setTimer=null;
+const sameV=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+{const raw=LS.set.bind(LS);LS.setLocal=raw;LS.set=(k,v)=>{raw(k,v);if(SYNC_KEYS.includes(k))noteSetting(k,v)}}
+function noteSetting(k,v){try{
+  if(typeof DATA==='undefined'||!DATA||DATA.empty)return;DATA.settings=DATA.settings||{};if(DATA.settings[k]&&sameV(DATA.settings[k].v,v))return;
+  const t=Date.now();DATA.settings[k]={v,t};syncT[k]=t;LS.setLocal('tst_syncT',syncT);saveData();pubDirty=true;LS.setLocal('tst_pubDirty',true);
+  clearTimeout(setTimer);setTimer=setTimeout(()=>{if(gh)publishNow('settings')},2000)}catch(e){}}
+function seedSettings(){ // first run: this browser's current settings fill any that aren't synced yet (they lose to any real change elsewhere)
+  if(DATA.empty)return false;DATA.settings=DATA.settings||{};let n=0;
+  for(const k of SYNC_KEYS){if(DATA.settings[k])continue;const v=LS.get(k,undefined);if(v===undefined)continue;DATA.settings[k]={v,t:1};n++}return n>0}
+function mergeSettings(into,from){ // keep the newer value of each setting
+  into.settings=into.settings||{};let n=0;for(const[k,x]of Object.entries(from&&from.settings||{})){const y=into.settings[k];if(!y||x.t>y.t){into.settings[k]=x;n++}}return n}
+const recSig=d=>JSON.stringify(Object.assign({},d,{settings:0,updated:0}));
+function applySettings(){ // bring this browser in line with the synced settings
+  const ch=new Set();
+  for(const[k,x]of Object.entries(DATA.settings||{})){if(!SYNC_KEYS.includes(k))continue;if((syncT[k]||0)>=x.t&&sameV(LS.get(k,undefined),x.v))continue;
+    if(!sameV(LS.get(k,undefined),x.v)){LS.setLocal(k,x.v);ch.add(k)}syncT[k]=x.t}
+  LS.setLocal('tst_syncT',syncT);if(!ch.size)return false;
+  if(ch.has('tst_N'))opt.N=LS.get('tst_N',3);
+  if(ch.has('tst_cash')||ch.has('tst_cashAt')){cash=LS.get('tst_cash',0);const at=LS.get('tst_cashAt',0),d0=Math.floor(Date.now()/864e5)*864e5+600e3,st=Date.now()>=d0?d0:d0-864e5;if(cash&&at<st){cash=0;LS.set('tst_cash',0)}}
+  if(ch.has('tst_res'))reserve=LS.get('tst_res',null)||{...RES0};
+  if(ch.has('tst_int')){ivl=LS.get('tst_int',60);if($('#int'))$('#int').value=String(ivl);schedule()}
+  if(ch.has('tst_win'))win=LS.get('tst_win','1M');
+  if(ch.has('tst_invSel'))invSel=LS.get('tst_invSel',null);
+  if(ch.has('tst_invSort'))invSort=LS.get('tst_invSort',['bal',-1]);
+  if(ch.has('tst_proj'))proj=Object.assign({start:null,dep:0,years:3,basis:'all',custom:1.5},LS.get('tst_proj',{}));
+  if(ch.has('tst_layout')){for(const k of Object.keys(LAY))delete LAY[k];Object.assign(LAY,{order:{},hidden:[],collapsed:[],accent:'cyan',compact:false},LS.get('tst_layout',{}));initLayout()}
+  return true}
+
 let dataMsg='',remoteSeen=LS.get('tst_remoteSeen',0);
 async function pullData(){ // take the published records if they're newer than this browser's
   const k=typeof key!=='undefined'?key:'';if(!k)return false;
@@ -1172,7 +1203,8 @@ async function pullData(){ // take the published records if they're newer than t
     if(r.ok){const box=await r.json();let j;try{j=await FUNDCORE.unlock(box,k)}catch(e){dataMsg='!The fund records are locked with a different Torn API key than the one saved in this browser.';return false}
       // take the published records when they're newer than this browser's copy, or when they changed elsewhere and this browser has nothing unsaved
       dataMsg='';const ru=j.updated||0,dirty=LS.get('tst_pubDirty',false),take=j&&j.v&&ru!==(DATA.updated||0)&&(ru>(DATA.updated||0)||(ru>remoteSeen&&!dirty));
-      remoteSeen=Math.max(remoteSeen,ru);LS.set('tst_remoteSeen',remoteSeen);if(take){DATA=j;LS.set('tst_data',DATA);return true}return false}
+      remoteSeen=Math.max(remoteSeen,ru);LS.set('tst_remoteSeen',remoteSeen);if(take&&LS.get('tst_recDirty',false)&&recSig(j)===LS.get('tst_baseSig','')){if(mergeSettings(DATA,j)){saveData();applySettings();return true}return false}
+      if(take){const mine=DATA;const keep=mergeSettings(j,mine);DATA=j;if(keep){pubDirty=true;LS.setLocal('tst_pubDirty',true);clearTimeout(setTimer);setTimer=setTimeout(()=>{if(gh)publishNow('settings')},1500)}LS.setLocal('tst_data',DATA);LS.setLocal('tst_baseSig',recSig(j));applySettings();return true}return false}
     if(r.status===404&&!DATA.empty){markDirty();return false}
     if(DATA.empty){const o=await fetch(RAW+'data.json?t='+Date.now(),{cache:'no-store'});if(o.ok){const j=await o.json();if(j&&j.v){DATA=j;LS.set('tst_data',DATA);markDirty();return true}}}
   }catch(e){}
@@ -1394,7 +1426,9 @@ async function publishNow(reason){
   try{
     // someone else (the month close, or another device) may have saved newer records since this browser last loaded them
     {const r=await fetch(RAW+'records.json?t='+Date.now(),{cache:'no-store'});if(r.ok){let rem=null;try{rem=await FUNDCORE.unlock(await r.json(),key)}catch(e){}
-      if(rem&&(rem.updated||0)>remoteSeen&&(rem.updated||0)!==(DATA.updated||0)){DATA=rem;LS.set('tst_data',DATA);remoteSeen=rem.updated;LS.set('tst_remoteSeen',remoteSeen);pubDirty=false;LS.set('tst_pubDirty',false);render();
+      if(rem&&(rem.updated||0)>remoteSeen&&(rem.updated||0)!==(DATA.updated||0)&&LS.get('tst_recDirty',false)&&recSig(rem)===LS.get('tst_baseSig','')){mergeSettings(DATA,rem);DATA.updated=Date.now();LS.setLocal('tst_data',DATA);remoteSeen=rem.updated;applySettings();render()}
+      else if(rem&&(rem.updated||0)>remoteSeen&&(rem.updated||0)!==(DATA.updated||0)&&!LS.get('tst_recDirty',false)){mergeSettings(rem,DATA);DATA=rem;DATA.updated=Date.now();LS.setLocal('tst_data',DATA);remoteSeen=rem.updated;applySettings();render()}
+      else if(rem&&(rem.updated||0)>remoteSeen&&(rem.updated||0)!==(DATA.updated||0)){DATA=rem;LS.set('tst_data',DATA);remoteSeen=rem.updated;LS.set('tst_remoteSeen',remoteSeen);pubDirty=false;LS.set('tst_pubDirty',false);render();
         pubMsg='!Newer records were saved elsewhere (another device or the automatic month close), so this browser loaded them instead of overwriting. Please redo your last change.';renderPub();return false}}}
     const files=await FUNDCORE.publishFiles(DATA,key);saveData();files['investors/records.json']=await FUNDCORE.lock(DATA,key);
     const sentR=Object.keys(pendRcpt);for(const id of sentR)files['investors/r/'+id+'.json']=await FUNDCORE.lock(pendRcpt[id],key);
@@ -1409,11 +1443,11 @@ async function publishNow(reason){
       const nc=await gj('/git/commits',{method:'POST',body:JSON.stringify({message:'Update investor records ('+reason+')',tree:nt.sha,parents:[base]})});
       try{await gj('/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:nc.sha})});break}catch(e){if(a===3)throw e}
     }
-    for(const id of sentR)delete pendRcpt[id];LS.set('tst_rcpt',pendRcpt);remoteSeen=DATA.updated;LS.set('tst_remoteSeen',remoteSeen);pubAt=Date.now();LS.set('tst_pubAt',pubAt);pubDirty=false;LS.set('tst_pubDirty',false);pubMsg='';renderPub();return true;
+    LS.setLocal('tst_recDirty',false);LS.setLocal('tst_baseSig',recSig(DATA));for(const id of sentR)delete pendRcpt[id];LS.set('tst_rcpt',pendRcpt);remoteSeen=DATA.updated;LS.set('tst_remoteSeen',remoteSeen);pubAt=Date.now();LS.set('tst_pubAt',pubAt);pubDirty=false;LS.set('tst_pubDirty',false);pubMsg='';renderPub();return true;
   }catch(e){pubMsg='!Couldn\'t update the investor page: '+e.message;renderPub();return false}
 }
 function autoPublish(){if(gh&&pubDirty)publishNow('records changed')}
-function changed(){saveData();markDirty();render();autoPublish()}
+function changed(){saveData();markDirty();LS.setLocal('tst_recDirty',true);render();autoPublish()}
 
 /* ---------- sample data ---------- */
 const DEMO=(()=>{
@@ -1603,7 +1637,8 @@ setInterval(tick,1000);
 window.addEventListener('hashchange',route);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&Date.now()>nextAt)refresh()});
 
-initLayout();route();render();const syncRecords=()=>pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}});setInterval(syncRecords,120e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+initLayout();route();render();const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
+if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }

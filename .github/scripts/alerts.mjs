@@ -2,7 +2,7 @@
 // when the suggested trades change. Uses the dashboard's own forecast code so the two always agree.
 import fs from 'fs';
 const KEY=process.env.TORN_KEY,HOOK=process.env.DISCORD_WEBHOOK,TORN=process.env.TORN_BASE||'https://api.torn.com/',TSY=process.env.TORNSY_BASE||'https://tornsy.com/api/';
-const N=+(process.env.PICKS_N||3),STATE='alert-state/last.json';
+const N0=+(process.env.PICKS_N||3),STATE='alert-state/last.json';
 if(!KEY||!HOOK){console.log('TORN_KEY or DISCORD_WEBHOOK secret not set yet; nothing to do.');process.exit(0)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -11,7 +11,10 @@ const dir=fs.readdirSync('.').find(d=>d.startsWith('fund-')&&fs.existsSync(d+'/i
 const html=fs.readFileSync(dir+'/index.html','utf8'),DASH='https://zynfire.github.io/darkfire-stonks/'+dir+'/';
 const i=html.indexOf('const ENGINE=(()=>{'),j=html.indexOf('})();',html.indexOf('return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand};',i))+5;
 const ENGINE=new Function(html.slice(i,j)+'\nreturn ENGINE;')();
-const RES0=JSON.parse(html.match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));
+const RES_BUILTIN=JSON.parse(html.match(/const RES_BUILTIN=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));
+// settings synced from the dashboard (dividend list, number of stocks), read from the locked records
+let SET={};try{const FUNDCORE=new Function(fs.readFileSync('.github/scripts/fundcore.js','utf8')+'\nreturn FUNDCORE;')();SET=(await FUNDCORE.unlock(JSON.parse(fs.readFileSync('investors/records.json','utf8')),KEY)).settings||{}}catch(e){}
+const RES0=(SET.tst_res&&SET.tst_res.v)||RES_BUILTIN,N=+((SET.tst_N&&SET.tst_N.v)||N0);
 const HZ=10,POLICY=n=>({N:n,power:n>1?2:0,bonus:0,ema:5,band:.12});
 
 async function api(q){
