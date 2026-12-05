@@ -179,11 +179,11 @@ let W=0,H=0,dpr=1,streams=[],cells=[],rgb='56,232,255',last=0,scanT=0,acc=0;
 const pick=()=>GL[Math.floor(Math.random()*GL.length)];
 function color(){const v=getComputedStyle(document.documentElement).getPropertyValue('--cy').trim();const m=v.match(/^#?([0-9a-f]{6})$/i);if(m){const n=parseInt(m[1],16);rgb=`${n>>16&255},${n>>8&255},${n&255}`}}
 function stream(y){const len=5+Math.floor(Math.random()*10);return{x:(Math.floor(Math.random()*Math.ceil(W/CELL))+.5)*CELL,y:y??-Math.random()*H,v:14+Math.random()*30,len,ch:Array.from({length:len},pick),a:.10+Math.random()*.14,t:0}}
-function size(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+function size(){dpr=Math.min(1.5,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
   const n=Math.round(W/CELL*.22);streams=Array.from({length:n},()=>stream(Math.random()*H*1.2-H*.2));color()}
 function frame(now){const dt=Math.min(.1,(now-last)/1e3||0);last=now;acc+=dt;
   if(document.hidden){requestAnimationFrame(frame);return}
-  if(acc<1/30&&!still){requestAnimationFrame(frame);return}const step=acc;acc=0;
+  if(acc<1/75&&!still){requestAnimationFrame(frame);return}const step=Math.min(acc,.05);acc=0;
   g.clearRect(0,0,W,H);g.font='11px "Share Tech Mono",ui-monospace,monospace';g.textAlign='center';
   // blinking grid cells
   if(Math.random()<step*.9)cells.push({x:Math.floor(Math.random()*W/CELL)*CELL,y:Math.floor(Math.random()*H/CELL)*CELL,t:0,d:1.6+Math.random()*1.8});
@@ -248,7 +248,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
 
 <!-- PICKS -->
 <main class="view" id="v-picks">
-<section class="band" style="padding-bottom:0" id="moveBand" hidden><div class="movebar" role="alert"><b>NEW MOVE</b><span id="moveTxt"></span><span class="sp"></span><a class="btn" href="#trades" id="moveGo" style="display:inline-flex;align-items:center;text-decoration:none">See trades</a><button class="btn" id="moveAck">Done</button></div></section>
+<section class="band" style="padding-bottom:0" id="moveBand" hidden><div class="movebar" role="alert"><b>NEW MOVE</b><span id="moveTxt"></span><span class="sp"></span><a class="btn" href="#trades" id="moveGo" style="display:inline-flex;align-items:center;text-decoration:none">See moves</a><button class="btn" id="moveAck">Done</button></div></section>
 <section class="band"><div class="tools" style="margin:0">
   <span class="note" style="margin:0">Hold the best</span><div class="seg" id="optN" role="group" aria-label="Number of stocks to hold"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button></div><span class="note" style="margin:0">stocks</span>
   <span class="note" style="margin:0" id="optNote"></span>
@@ -261,7 +261,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <p class="note" style="margin:-4px 0 12px">"Cash to invest" is money set aside for this strategy that isn't in stocks yet, like new deposits sitting in your vault. Leave it at 0 if everything is already invested.</p>
     <div class="kpis" id="poolK" style="margin-bottom:12px"></div>
     <div class="cards" id="targets"></div>
-    <h2 style="margin:16px 0 6px;font-size:16px">Trade list</h2><div class="scroll"><table id="trades"></table></div>
+    <h2 style="margin:16px 0 6px;font-size:16px">Moves</h2><div class="scroll"><table id="trades"></table></div>
     <p class="note" id="tradeNote"></p>
   </div>
   <div class="panel" data-pid="m-hold" data-title="Your trading holdings" id="holdP" hidden><h2>Your trading holdings</h2><div class="scroll"><table id="hold"></table></div></div>
@@ -474,6 +474,7 @@ function resetLayout(){const keep={accent:'cyan',compact:false};Object.assign(LA
 let key=LS.get('tst_key',''),ivl=LS.get('tst_int',60),win=LS.get('tst_win','1M'),sel=LS.get('tst_sel2','fund');
 const RES0={LOS:7500000,PTS:10000000,IOU:3000000,TCM:1000000,EWM:1000000,GRN:500000,IIL:1000000,TCT:100000,WLT:9000000,FHG:6000000,BAG:9000000,MCS:5250000,MUN:5000000,PRN:3000000,TCI:1500000,TMI:6000000,SYM:1500000};
 let opt={N:LS.get('tst_N',3)},eng=null,engP=null,reserve=LS.get('tst_res',null)||{...RES0},cash=LS.get('tst_cash',0);
+{const at=LS.get('tst_cashAt',0),d0=Math.floor(Date.now()/864e5)*864e5+600e3,set=Date.now()>=d0?d0:d0-864e5;if(cash&&at<set){cash=0;LS.set('tst_cash',0)}}  // cash typed in counts until the next set of moves
 const HZ=10,POLICY=(N=opt.N)=>({N,power:N>1?2:0,bonus:0,ema:5,band:.12});
 let watch=new Set(LS.get('tst_watch',[])),sortK=LS.get('tst_sort','cap'),sortD=LS.get('tst_sortd',-1),q='',pickSort='exp';
 let psCache=LS.get('tst_ps',{});
@@ -919,7 +920,7 @@ function renderPicks(){
     ['Months ahead of the market',Math.round(MB.share*100)+'%',`${MB.ahead} of ${MB.n} months since 2023 beat holding every stock`,'cy'],
     ['If you follow it',PB.pool?sg(PB.pool*S.recent.mo)+'/mo':pct(S.recent.mo)+'/mo',PB.pool?`${pct(S.recent.mo)} a month on your ${big(PB.pool)} trading pool · about ${pct(Math.pow(1+S.recent.mo,12)-1,0)} a year`:`About ${pct(Math.pow(1+S.recent.mo,12)-1,0)} a year at the last 12 months' pace`,'up'],
     ['Fees',(S.recent.feeMo*100).toFixed(2)+'%/mo','Cost of the 0.1% sell fee, already subtracted above','amb'],
-    ['Forecast skill',E.ic.toFixed(3),`Rank correlation, t-stat ${E.icT.toFixed(1)}`,ok?'up':'dn']]);
+    ['Forecast skill',E.ic.toFixed(3),`How well the ranking picks which stocks beat the others over ${HZ} days, on prices it hadn’t seen (0 = guessing, 1 = perfect). Very unlikely to be luck (t-stat ${E.icT.toFixed(1)})`,ok?'up':'dn']]);
   const L=todayList(E),B=book(),N=engP.N,pol=POLICY();
   const w=new Array(N).fill(0),held=new Array(N).fill(false),sc=new Array(N).fill(NaN);
   L.forEach(x=>{sc[x.i]=x.score;const p=B.pos[x.acr];if(p&&p.v>0&&B.pool>0){w[x.i]=p.v/B.pool;held[x.i]=true}});
@@ -949,7 +950,7 @@ function renderPicks(){
     tr.length?`<thead><tr><th class="l">Do</th><th class="l">Stock</th><th>Shares</th><th>Amount</th><th class="hide-s">Now</th><th class="hide-s">Target</th><th>Forecast ${HZ}d</th></tr></thead><tbody>`+
     tr.map(t=>`<tr><td class="l"><span class="pill ${t.act==='BUY'?'g':'r'}">${t.act}</span></td><td class="l"><span class="ac">${esc(t.x.acr)}</span></td><td>${esc(t.sh.toLocaleString())}</td><td>${esc(big(Math.abs(t.v)))}</td><td class="hide-s">${esc(big(t.cur))}</td><td class="hide-s">${esc(big(t.amt))}</td><td class="${cls(t.x.exp)}">${esc(pct(t.x.exp))}</td></tr>`).join('')+'</tbody>'
     :'<tbody><tr><td class="l">Nothing to trade today. Your trading pool already matches the targets.</td></tr></tbody>';
-  $('#tradeNote').textContent=`Sells first, then buys. Selling fees today: ${big(fee)}. Check once a day; the targets change slowly because scores are averaged over 5 days and small reweights under 12% are skipped.`;
+  $('#tradeNote').innerHTML=(cash>0?`<b style="color:var(--amb)">These moves include ${esc(big(cash))} of cash to invest you typed in.</b> Once it’s invested, <a href="#" id="cashClear">clear it</a> (it also clears itself when the next moves come out). `:'')+esc(`Sells first, then buys. Selling fees today: ${big(fee)}. Check once a day; the targets change slowly because scores are averaged over 5 days and small reweights under 12% are skipped.`);
   // ranking table
   $('#picks').innerHTML=`<thead><tr><th>#</th><th class="l">Stock</th><th>Price</th><th class="hide-s">Today</th><th class="l">Score</th><th>Expected ${HZ}d</th><th>vs. 30-day avg</th><th class="hide-s">10 days</th><th class="hide-s">60 days</th><th class="l"></th></tr></thead><tbody>`+
     L.map((x,j)=>{const m=byAcr(x.acr),p=B.pos[x.acr];return`<tr class="click" data-id="${esc(m?.stock_id??'')}"><td>${j+1}</td><td class="l"><span class="ac">${esc(x.acr)}</span>${p&&p.sh>0?' <span class="pill g">owned</span>':''}<span class="sub">${esc(m?.name||'')}</span></td><td>${m?esc(money(price(m.stock_id))):''}</td><td class="hide-s ${m?cls(dayChange(x.acr,m.stock_id)):''}">${m?esc(pct(dayChange(x.acr,m.stock_id))):''}</td><td class="l"><span class="bar"><i style="width:${(x.pct*100).toFixed(0)}%"></i></span></td><td class="${cls(x.exp)}"><b>${esc(pct(x.exp))}</b></td><td class="${cls(x.sma30)}">${esc(pct(x.sma30,1))}</td><td class="hide-s ${cls(x.ret10)}">${esc(pct(x.ret10,1))}</td><td class="hide-s ${cls(x.ret60)}">${esc(pct(x.ret60,1))}</td><td class="l">${tw[x.i]>0?`<span class="pill c">TARGET ${Math.round(tw[x.i]*100)}%</span>`:''}</td></tr>`}).join('')+'</tbody>';
@@ -1477,7 +1478,8 @@ $('#toFund').onclick=async()=>{sel='fund';LS.set('tst_sel2',sel);placeChart();aw
 $('#win').onclick=async e=>{const b=e.target.closest('button');if(!b)return;win=b.dataset.w;LS.set('tst_win',win);await loadIntra();renderMarket()};
 $('#optN').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.N=+b.dataset.n;LS.set('tst_N',opt.N);renderPicks()};
 document.addEventListener('click',e=>{const r=e.target.closest('tr[data-pickn]');if(r){opt.N=+r.dataset.pickn;LS.set('tst_N',opt.N);renderPicks()}});
-$('#cash').onchange=e=>{const v=+e.target.value.replace(/[^0-9.]/g,'');cash=isFinite(v)?v:0;LS.set('tst_cash',cash);renderPicks()};
+document.addEventListener('click',e=>{if(e.target.id==='cashClear'){e.preventDefault();cash=0;LS.set('tst_cash',0);renderPicks()}});
+$('#cash').onchange=e=>{const v=+e.target.value.replace(/[^0-9.]/g,'');cash=isFinite(v)?v:0;LS.set('tst_cash',cash);LS.set('tst_cashAt',Date.now());renderPicks()};
 $('#resAdd').onclick=()=>{let k='NEW',j=1;while(reserve[k])k='NEW'+(++j);reserve[k]=0;LS.set('tst_res',reserve);renderPicks()};
 $('#resReset').onclick=()=>{reserve={...RES0};LS.set('tst_res',reserve);render()};
 $('#closeMonth').onclick=async()=>{

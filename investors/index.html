@@ -153,11 +153,11 @@ let W=0,H=0,dpr=1,streams=[],cells=[],rgb='56,232,255',last=0,scanT=0,acc=0;
 const pick=()=>GL[Math.floor(Math.random()*GL.length)];
 function color(){const v=getComputedStyle(document.documentElement).getPropertyValue('--cy').trim();const m=v.match(/^#?([0-9a-f]{6})$/i);if(m){const n=parseInt(m[1],16);rgb=`${n>>16&255},${n>>8&255},${n&255}`}}
 function stream(y){const len=5+Math.floor(Math.random()*10);return{x:(Math.floor(Math.random()*Math.ceil(W/CELL))+.5)*CELL,y:y??-Math.random()*H,v:14+Math.random()*30,len,ch:Array.from({length:len},pick),a:.10+Math.random()*.14,t:0}}
-function size(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+function size(){dpr=Math.min(1.5,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
   const n=Math.round(W/CELL*.22);streams=Array.from({length:n},()=>stream(Math.random()*H*1.2-H*.2));color()}
 function frame(now){const dt=Math.min(.1,(now-last)/1e3||0);last=now;acc+=dt;
   if(document.hidden){requestAnimationFrame(frame);return}
-  if(acc<1/30&&!still){requestAnimationFrame(frame);return}const step=acc;acc=0;
+  if(acc<1/75&&!still){requestAnimationFrame(frame);return}const step=Math.min(acc,.05);acc=0;
   g.clearRect(0,0,W,H);g.font='11px "Share Tech Mono",ui-monospace,monospace';g.textAlign='center';
   // blinking grid cells
   if(Math.random()<step*.9)cells.push({x:Math.floor(Math.random()*W/CELL)*CELL,y:Math.floor(Math.random()*H/CELL)*CELL,t:0,d:1.6+Math.random()*1.8});
