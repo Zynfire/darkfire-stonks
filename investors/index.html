@@ -518,13 +518,13 @@ function drawInvFund(){
 function renderCompare(){
   const el=$('#cmpT');if(!el||!IM)return;const C=typeof LIVE!=='undefined'&&LIVE&&LIVE.compare;
   const yr=mo=>Math.pow(1+mo,12)-1,TERM={'1w':'1-week','2w':'2-week','1m':'1-month','2m':'2-month','3m':'3-month'};
-  const rows=[{n:'39th Street Stock Fund',mo:IM.med,y:IM.yr,sub:'Median month since '+ymL(IM.closed[0]?IM.closed[0][0]:IM.cur)+'',lim:'No limit',acc:'Deposits and withdrawals on the 1st',me:true}];
+  const rows=[{n:'39th Street Stock Fund',mo:IM.med,y:IM.yr,sub:'Median month since '+ymL(IM.closed[0]?IM.closed[0][0]:IM.cur)+'',lim:'No limit',acc:'Any time (withdrawals pay the 0.1% sell fee)',me:true,y:Math.pow(1+IM.med,12)-1,act:IM.yr}];
   if(C&&C.bank)rows.push({n:'Torn City Bank',mo:C.bank.mo,sub:`${TERM[C.bank.term]||C.bank.term} term, ${C.bank.apr.toFixed(2)}% APR before merits`,lim:'$2b per player ($3b with an Oil Rig job)',acc:`Locked until the ${TERM[C.bank.term]||''} term ends`});
   if(C&&C.cayman)rows.push({n:'Cayman Islands bank',mo:C.cayman.mo,sub:`Up to ${(C.cayman.max*100).toFixed(3)}% with job and faction perks`,lim:'No limit',acc:'Money must stay the whole month'});
-  if(C&&C.pi)rows.push({n:'Renting out a Private Island',mo:C.pi.mo,sub:`Rent ${big(C.pi.rent)}/day on a ${big(C.pi.price)} maxed island`,lim:'One island per purchase',acc:'Sell the island to get your money back'});
+  if(C&&C.pi)rows.push({n:'Renting out a Private Island',mo:C.pi.mo,sub:`Rent ${big(C.pi.rent)}/day on a ${big(C.pi.price)} maxed island`,lim:'One island per purchase',acc:'Sell the island to get your money back',y:C.pi.mo*12});
   el.innerHTML=`<thead><tr><th class="l">Where your money goes</th><th>A month</th><th>A year</th><th class="l hide-s">How much you can put in</th><th class="l hide-s">Getting it out</th></tr></thead><tbody>`+
     rows.map(r=>`<tr${r.me?' class="sel"':''}><td class="l"><b class="${r.me?'cy':''}">${esc(r.n)}</b><span class="sub">${esc(r.sub)}</span></td><td class="${cls(r.mo)}"><b>${esc(pct(r.mo))}</b></td><td>${esc(pct(r.y!=null?r.y:yr(r.mo),1))}</td><td class="l hide-s">${esc(r.lim)}</td><td class="l hide-s">${esc(r.acc)}</td></tr>`).join('')+'</tbody>';
-  $('#cmpNote').textContent=C?`Bank and island figures update automatically from Torn${C.at?', last checked '+new Date(C.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}. The fund's year is its actual last 12 months; for the others, a year assumes each month's return is reinvested. Past fund returns don't guarantee future returns.`:'Loading the latest bank and island rates…';
+  $('#cmpNote').textContent=C?`Bank and island figures update automatically from Torn${C.at?', last checked '+new Date(C.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}. A year is 12 months of the monthly figure, reinvested each month for the fund and the banks; island rent can't be reinvested in the same island, so it isn't compounded.${IM&&IM.yr!=null?` The fund's actual last 12 months: ${pct(IM.yr,1)}.`:''} Past fund returns don't guarantee future returns.`:'Loading the latest bank and island rates…';
 }
 
 const invRoi=()=>LIVE&&LIVE.cur===DATA.cur&&LIVE.roi!=null?LIVE.roi:null;

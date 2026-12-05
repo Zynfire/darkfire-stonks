@@ -995,7 +995,7 @@ const SHELLS=[['X','#4da3ff','Killers X'],['OG','#2dffb0','Killers'],['H','#ff4f
 const shellName=c=>(SHELLS.find(x=>x[0]===c)||[])[2]||c;
 function shellRows(){
   const by={};for(const[n]of SHELLS)by[n]=[];
-  for(const[n,list]of Object.entries(DATA.shells||{}))(by[n]=by[n]||[]).push(...list.map(([d,a])=>({d,a,seed:true})));
+  for(const[n,list]of Object.entries(DATA.shells||{}))(by[n]=by[n]||[]).push(...list.filter(([d,a])=>!(n==='R'&&d==='2026-12-01'&&a===1350000000)).map(([d,a])=>({d,a,seed:true})));
   for(const t of DATA.tx||[])if(t.shell){const d=new Date(t.ts*1e3).toISOString().slice(0,10),a=t.type==='dep'?t.amt:-(t.amt+(t.fee||0)),L=(by[t.shell]=by[t.shell]||[]);
     const k=L.findIndex(x=>x.seed&&x.d.slice(0,7)===d.slice(0,7)&&Math.abs(x.a-a)<1e6);if(k>=0)L.splice(k,1);L.push({d,a})}
   const now=new Date(),cm=now.getUTCFullYear()*12+now.getUTCMonth();
@@ -1322,13 +1322,13 @@ function drawInvFund(){
 function renderCompare(){
   const el=$('#cmpT');if(!el||!IM)return;const C=typeof LIVE!=='undefined'&&LIVE&&LIVE.compare;
   const yr=mo=>Math.pow(1+mo,12)-1,TERM={'1w':'1-week','2w':'2-week','1m':'1-month','2m':'2-month','3m':'3-month'};
-  const rows=[{n:'39th Street Stock Fund',mo:IM.med,y:IM.yr,sub:'Median month since '+ymL(IM.closed[0]?IM.closed[0][0]:IM.cur)+'',lim:'No limit',acc:'Deposits and withdrawals on the 1st',me:true}];
+  const rows=[{n:'39th Street Stock Fund',mo:IM.med,y:IM.yr,sub:'Median month since '+ymL(IM.closed[0]?IM.closed[0][0]:IM.cur)+'',lim:'No limit',acc:'Any time (withdrawals pay the 0.1% sell fee)',me:true,y:Math.pow(1+IM.med,12)-1,act:IM.yr}];
   if(C&&C.bank)rows.push({n:'Torn City Bank',mo:C.bank.mo,sub:`${TERM[C.bank.term]||C.bank.term} term, ${C.bank.apr.toFixed(2)}% APR before merits`,lim:'$2b per player ($3b with an Oil Rig job)',acc:`Locked until the ${TERM[C.bank.term]||''} term ends`});
   if(C&&C.cayman)rows.push({n:'Cayman Islands bank',mo:C.cayman.mo,sub:`Up to ${(C.cayman.max*100).toFixed(3)}% with job and faction perks`,lim:'No limit',acc:'Money must stay the whole month'});
-  if(C&&C.pi)rows.push({n:'Renting out a Private Island',mo:C.pi.mo,sub:`Rent ${big(C.pi.rent)}/day on a ${big(C.pi.price)} maxed island`,lim:'One island per purchase',acc:'Sell the island to get your money back'});
+  if(C&&C.pi)rows.push({n:'Renting out a Private Island',mo:C.pi.mo,sub:`Rent ${big(C.pi.rent)}/day on a ${big(C.pi.price)} maxed island`,lim:'One island per purchase',acc:'Sell the island to get your money back',y:C.pi.mo*12});
   el.innerHTML=`<thead><tr><th class="l">Where your money goes</th><th>A month</th><th>A year</th><th class="l hide-s">How much you can put in</th><th class="l hide-s">Getting it out</th></tr></thead><tbody>`+
     rows.map(r=>`<tr${r.me?' class="sel"':''}><td class="l"><b class="${r.me?'cy':''}">${esc(r.n)}</b><span class="sub">${esc(r.sub)}</span></td><td class="${cls(r.mo)}"><b>${esc(pct(r.mo))}</b></td><td>${esc(pct(r.y!=null?r.y:yr(r.mo),1))}</td><td class="l hide-s">${esc(r.lim)}</td><td class="l hide-s">${esc(r.acc)}</td></tr>`).join('')+'</tbody>';
-  $('#cmpNote').textContent=C?`Bank and island figures update automatically from Torn${C.at?', last checked '+new Date(C.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}. The fund's year is its actual last 12 months; for the others, a year assumes each month's return is reinvested. Past fund returns don't guarantee future returns.`:'Loading the latest bank and island rates…';
+  $('#cmpNote').textContent=C?`Bank and island figures update automatically from Torn${C.at?', last checked '+new Date(C.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}. A year is 12 months of the monthly figure, reinvested each month for the fund and the banks; island rent can't be reinvested in the same island, so it isn't compounded.${IM&&IM.yr!=null?` The fund's actual last 12 months: ${pct(IM.yr,1)}.`:''} Past fund returns don't guarantee future returns.`:'Loading the latest bank and island rates…';
 }
 
 /* ---------- records: deposits and withdrawals from Torn log lines ---------- */
@@ -1458,6 +1458,14 @@ function shrink(img,max,q){const k=Math.min(1,max/Math.max(img.width,img.height)
 let tessP=null;
 function tess(){return tessP||(tessP=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=()=>ok(window.Tesseract);sc.onerror=()=>{tessP=null;no(new Error('could not load the text reader'))};document.head.appendChild(sc)}))}
 const SHELL_WORDS=[['X',/killers?\s*x\b/i],['R',/reapers?/i],['H',/healers?/i],['W',/warriors?/i],['OG',/\bkillers?\b(?!\s*x)/i]];
+function amtWord(x){const m=String(x).replace(/,/g,'').match(/\$?\s?(\d+(?:\.\d+)?)\s*(b|bn|bil|m|mil|k)?\b/i);if(!m)return 0;return +m[1]*({b:1e9,bn:1e9,bil:1e9,m:1e6,mil:1e6,k:1e3}[(m[2]||'').toLowerCase()]||1)}
+function shellIn(t){for(const[c,re]of SHELL_WORDS)if(re.test(t))return c;const m=t.match(/\b(?:by|from|for)\s+(OG|X|H|W|R)\b/)||t.match(/(?:^|\s)(OG|X|H|W|R)(?:\s|$)/);return m?m[1]:null}
+function splitNote(msg,total,fallback){ // "Reapers 1b Nov + 350m from EDVD racket sent by W" -> [{shell:'R',amt:1e9},{shell:'W',amt:3.5e8}]
+  const parts=msg.split(/\s\+\s|\s&\s|,\s*(?=\$?\d)|\band\b(?=\s+\$?\d)/i).map(p=>p.trim()).filter(Boolean);if(parts.length<2)return null;
+  const out=parts.map(p=>{const a=p.match(/\$?\d[\d,.]*\s*(?:b|bn|bil|m|mil|k)?\b/i);return{amt:a?amtWord(a[0]):0,shell:shellIn(p),text:p}});
+  if(out.some(o=>!o.amt))return null;let last=fallback;for(const o of out){if(!o.shell)o.shell=last;last=o.shell}
+  const sum=out.reduce((a,o)=>a+o.amt,0);if(!out.every(o=>o.shell)||Math.abs(sum-total)>Math.max(1e6,total*.002))return null;
+  return new Set(out.map(o=>o.shell)).size>1?out:null}
 function readShotText(txt){ // amount, sender, shell and Torn time from a trade screenshot's text
   const t=txt.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0'),low=t.toLowerCase(),names=invNames();let m;
   // amount: "<player> added $X to the trade", else "Total value: $X", else the largest amount shown
@@ -1471,7 +1479,7 @@ function readShotText(txt){ // amount, sender, shell and Torn time from a trade 
   // message the sender typed in the trade chat
   const msgM=player?t.match(new RegExp(player.replace(/[-]/g,'\\-')+'\\s+says:?\\s*(.+)','i')):t.match(/says:?\s*(.+)/i),msg=msgM?msgM[1].trim().slice(0,120):'';
   // shell: named in the message, else remembered for this player
-  let shell=null;for(const[c,re]of SHELL_WORDS)if(re.test(msg)){shell=c;break}
+  let shell=shellIn(msg.split(/\s\+\s/)[0]||msg)||shellIn(msg);
   const known=(DATA.shellPlayers||{})[player&&player.toLowerCase()];if(!shell&&known)shell=known;
   let who=null;if(shell)who=names.find(n=>n==='39th')||null;
   if(!who)who=names.filter(n=>n.length>2).sort((a,b)=>b.length-a.length).find(n=>low.includes(n.toLowerCase())&&!/^darkfire$/i.test(n))||null;
@@ -1479,7 +1487,8 @@ function readShotText(txt){ // amount, sender, shell and Torn time from a trade 
   const now=Math.floor(Date.now()/1e3),times=[];const tre=/(\d{1,2}):(\d{2}):(\d{2})\s*[-–]\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})(.{0,60})/g;
   while(m=tre.exec(t)){const y=+m[6]<100?2000+ +m[6]:+m[6],v=Date.UTC(y,+m[5]-1,+m[4],+m[1],+m[2],+m[3])/1e3;if(v>0&&v<=now+86400)times.push({v,acc:/accepted/i.test(m[7])})}
   const acc=times.find(x=>x.acc),ts=acc?acc.v:times.length?Math.max(...times.map(x=>x.v)):now;
-  return{amt,who,ts,player,shell,msg}}
+  const split=shell&&amt?splitNote(msg,amt,shell):null;
+  return{amt,who,ts,player,shell,msg,split}}
 async function takeShot(file){
   if(!file||!/^image\//.test(file.type))return;const msg=$('#recShotMsg');
   const url=URL.createObjectURL(file);let img;try{img=await loadImg(url)}catch(e){msg.textContent='That file could not be opened as an image.';return}
@@ -1492,7 +1501,8 @@ async function takeShot(file){
     if(!row||!row.shot)return;
     if(f.amt){row.amt=f.amt;row.on=true}if(f.who){row.name=f.who;$('#recInv').value=f.who;shellFix()}if(f.shell&&row.name==='39th')$('#recShell').value=f.shell;
     row.player=f.player;row.desc=`Trade from ${f.player||f.who||'?'}${f.msg?': '+f.msg:''}`;row.ts=f.ts;
-    msg.textContent=f.amt?`Read ${big(f.amt)}${f.player?' from '+f.player:''}${f.who?' for '+f.who:''}${f.shell&&row.name==='39th'?' ('+shellName(f.shell)+')':''}. Check the amount, investor and shell, then add to the ledger.`:'Couldn’t find an amount in the screenshot. Type it in the row below, tick it, then add to the ledger.';
+    if(f.split&&row.name==='39th'){recRows=f.split.map(p=>({...row,amt:p.amt,on:true,shell:p.shell,desc:`Part of a ${big(f.amt)} trade from ${f.player||'?'}: ${f.msg}`}));$('#recShell').value=f.shell}
+    msg.textContent=f.split&&recRows.length>1?`Read ${big(f.amt)} from ${f.player||'?'} for 39th, split by the trade note: ${f.split.map(p=>shellName(p.shell)+' '+big(p.amt)).join(' and ')}. Check the rows, then add to the ledger.`:f.amt?`Read ${big(f.amt)}${f.player?' from '+f.player:''}${f.who?' for '+f.who:''}${f.shell&&row.name==='39th'?' ('+shellName(f.shell)+')':''}. Check the amount, investor and shell, then add to the ledger.`:'Couldn’t find an amount in the screenshot. Type it in the row below, tick it, then add to the ledger.';
   }catch(e){msg.textContent='Couldn’t read the screenshot ('+e.message+'). Type the amount in the row below, tick it, then add to the ledger.'}
   finally{URL.revokeObjectURL(url)}renderRecords()}
 $('#recShotBtn').onclick=()=>$('#recShotFile').click();
@@ -1522,9 +1532,9 @@ $('#recParse').onclick=()=>{
 $('#recApply').onclick=()=>{
   let n=0,moved=0;for(const r of recRows){if(!r.on||!(r.amt>0)||!r.name)continue;let ym=ymOfTs(r.ts);if(ym<DATA.cur){ym=DATA.cur;moved++}
     if(r.shot&&r.player&&r.name==='39th'&&$('#recShell').value){(DATA.shellPlayers=DATA.shellPlayers||{})[r.player.toLowerCase()]=$('#recShell').value}
-    let rc=null;if(r.shot&&shotData){rc=Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);pendRcpt[rc]={img:shotData};LS.set('tst_rcpt',pendRcpt)}
-    (DATA.tx=DATA.tx||[]).push({...(rc?{rcpt:rc}:{}),id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.kind?{kind:r.kind}:{}),...(r.name==='39th'&&$('#recShell').value?{shell:$('#recShell').value}:{})});n++}
-  recRows=[];shotData=null;$('#recShotImg').hidden=true;$('#recShotMsg').textContent='For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.';$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();
+    let rc=null;if(r.shot&&shotData){if(!window.__rcNow){window.__rcNow=Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);pendRcpt[window.__rcNow]={img:shotData};LS.set('tst_rcpt',pendRcpt)}rc=window.__rcNow}
+    (DATA.tx=DATA.tx||[]).push({...(rc?{rcpt:rc}:{}),id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.kind?{kind:r.kind}:{}),...(r.name==='39th'&&(r.shell||$('#recShell').value)?{shell:r.shell||$('#recShell').value}:{})});n++}
+  window.__rcNow=null;recRows=[];shotData=null;$('#recShotImg').hidden=true;$('#recShotMsg').textContent='For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.';$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();
 };
 $('#pubNow').onclick=()=>publishNow('manual update');
 $('#ghSave').onclick=()=>{const v=$('#ghTok').value.trim();if(v&&!v.startsWith('•')){gh=v;LS.set('tst_gh',gh);pubMsg='';markDirty();publishNow('first update')}renderPub()};
