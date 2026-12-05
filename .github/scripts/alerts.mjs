@@ -34,7 +34,7 @@ for(const s of Object.values(mine)){const m=market[s.stock_id];if(!m)continue;co
 // price history plus today's live price
 const series={},acs=[...Object.keys(byAcr),'TCSE'],today=Math.floor(Date.now()/864e5)*86400;let q=0;
 await Promise.all(Array.from({length:4},async()=>{while(q<acs.length){const a=acs[q++];const rows=await tornsy(a);const m=byAcr[a],px=m?+m.current_price:NaN;
-  if(rows.length&&isFinite(px)&&px>0){const last=rows.at(-1);if(last[0]>=today)last[1]=px;else rows.push([today,px,last[2]])}series[a]=rows;await sleep(300)}}));
+  series[a]=rows.filter(r=>r[0]<today);await sleep(300)}}));  // completed days only, same as the dashboard
 const P=ENGINE.panel(series);P.F=ENGINE.features(P);P.X=ENGINE.design(P,P.F);
 const E=ENGINE.run(P,{H:HZ,policy:POLICY(3),F:P.F,X:P.X});E.sp=ENGINE.smooth(E.pred,5);
 const tl=P.n-1,sc0=E.sp[tl]||[],L=[];
@@ -52,12 +52,13 @@ tr.sort((a,b)=>(a.act==='SELL'?0:1)-(b.act==='SELL'?0:1)||b.v-a.v);
 // buys can't spend more than the sales bring in
 {const avail=tr.filter(t=>t.act==='SELL').reduce((a,t)=>a+t.v*.999,0),want=tr.filter(t=>t.act==='BUY').reduce((a,t)=>a+t.v,0);
  if(want>avail&&want>0)for(const t of tr)if(t.act==='BUY'){const px=t.v/Math.max(1,t.sh);t.sh=Math.floor(t.sh*avail/want);t.v=t.sh*px}}
-// only speak up when the set of trades changes (share counts drift a little every hour)
-const sig=tr.map(t=>t.act+':'+t.acr).sort().join(',');
-let prev={sig:''};try{prev=JSON.parse(fs.readFileSync(STATE,'utf8'))}catch(e){}
-console.log(`Trades: ${sig||'none'} (last alert: ${prev.sig||'none'})`);
+// once a day: send the day's moves (if any), never twice on the same day
+const day=new Date(today*1e3).toISOString().slice(0,10);
+let prev={};try{prev=JSON.parse(fs.readFileSync(STATE,'utf8'))}catch(e){}
 fs.mkdirSync('alert-state',{recursive:true});
-if(sig===prev.sig){fs.writeFileSync(STATE,JSON.stringify(prev));process.exit(0)}
+console.log(`Moves for ${day}: ${tr.map(t=>t.act+' '+t.acr).join(', ')||'none'} (last alert: ${prev.day||'none'})`);
+if(prev.day===day){process.exit(0)}
+if(!tr.length){fs.writeFileSync(STATE,JSON.stringify({day,sent:false}));process.exit(0)}
 const big=v=>{const a=Math.abs(v);return'$'+(a>=1e9?(a/1e9).toFixed(2)+'b':a>=1e6?(a/1e6).toFixed(1)+'m':Math.round(a).toLocaleString('en-US'))};
 const pc=v=>(v>=0?'+':'')+(v*100).toFixed(2)+'%';
 let msg;
@@ -66,9 +67,9 @@ else{
   const lines=tr.map(t=>`${t.act==='SELL'?'🔴 **SELL**':'🟢 **BUY**'} ${t.sh.toLocaleString('en-US')} ${t.acr} (about ${big(t.v)})${t.act==='BUY'?` · forecast ${pc(t.exp)} over ${HZ} days`:''}`);
   const fee=tr.filter(t=>t.act==='SELL').reduce((a,t)=>a+t.v*.001,0);
   const tg=L.filter(x=>tw[x.i]>0).map(x=>`${x.acr} ${Math.round(tw[x.i]*100)}%`).join(', ');
-  msg=`**39th Street Stock Fund · time to rebalance**\n${lines.join('\n')}\nTargets: ${tg} of your ${big(pool)} trading pool. Sell first, then buy. Sell fees about ${big(fee)}.${DASH?`\n<${DASH}#picks>`:''}`;
+  msg=`**39th Street Stock Fund · moves for ${new Date(today*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})}**\n${lines.join('\n')}\nTargets: ${tg} of your ${big(pool)} trading pool. Sell first, then buy. Sell fees about ${big(fee)}.${DASH?`\n<${DASH}#picks>`:''}`;
 }
 const r=await fetch(HOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'39th Street Stock Fund',content:msg.slice(0,1990)})});
 if(!r.ok)throw new Error('Discord said '+r.status);
-fs.writeFileSync(STATE,JSON.stringify({sig,at:Date.now()}));
+fs.writeFileSync(STATE,JSON.stringify({day,sent:true,at:Date.now()}));
 console.log('Alert sent.');

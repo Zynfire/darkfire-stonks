@@ -20,6 +20,7 @@ jobs:
     timeout-minutes: 355
     env:
       TORN_KEY: ${{ secrets.TORN_KEY }}
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
       LOOP: ${{ github.event_name != 'workflow_dispatch' || inputs.loop }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -31,6 +32,8 @@ jobs:
         run: |
           git config user.name "fund-bot"
           git config user.email "fund-bot@users.noreply.github.com"
+          mkdir -p alert-state
+          curl -fsS "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/live/alert.json?t=$(date +%s)" -o alert-state/last.json || true
           end=$((SECONDS+20400))
           last="";pushed=-9999
           while :; do
@@ -41,10 +44,16 @@ jobs:
               git add -A investors && git commit -qm "Close month" && { git push -q origin HEAD:main || { git pull -q --rebase origin main && git push -q origin HEAD:main; } || echo "push failed, will retry"; }
             fi
             if [ -n "$(git log origin/main..HEAD --oneline 2>/dev/null)" ]; then git push -q origin HEAD:main || true; fi
+            # the day's moves go out once, shortly after Torn's midnight
+            if [ -n "$DISCORD_WEBHOOK" ] && [ $(( $(date -u +%s) % 86400 )) -ge 600 ]; then
+              last=$(node -e "try{console.log(require('./alert-state/last.json').day||'')}catch(e){console.log('')}")
+              if [ "$(date -u +%F)" != "$last" ]; then node .github/scripts/alerts.mjs || echo "alert failed, will retry"; fi
+            fi
+            if [ -f out/live.json ] && [ -f alert-state/last.json ]; then node -e "const j=require('./alert-state/last.json');require('fs').writeFileSync('out/alert.json',JSON.stringify({day:j.day}))"; fi
             if [ -f out/live.json ]; then
               now=$(node -e "const j=require('./out/live.json');console.log(j.cur+':'+j.gain)")
               if [ "$now" != "$last" ] || [ $((SECONDS-pushed)) -ge 600 ]; then
-                (cd out && git init -q -b live && git add live.json && git -c user.name=fund-bot -c user.email=fund-bot@users.noreply.github.com commit -qm "Live figures" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live) && last="$now" && pushed=$SECONDS
+                (cd out && git init -q -b live && git add live.json $( [ -f alert.json ] && echo alert.json ) && git -c user.name=fund-bot -c user.email=fund-bot@users.noreply.github.com commit -qm "Live figures" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live) && last="$now" && pushed=$SECONDS
               fi
             fi
             if [ "$LOOP" != "true" ] || [ $SECONDS -ge $end ]; then break; fi

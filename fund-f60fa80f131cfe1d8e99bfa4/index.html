@@ -226,7 +226,7 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
   <div class="panel" data-pid="p-trades" data-title="What to do today">
     <div class="tools"><h2 style="margin:0">What to do today</h2><span class="sp"></span>
       <label class="note" style="margin:0" for="cash" title="Money set aside for this strategy that isn't in stocks yet, for example new deposits sitting in your vault">Cash to invest (not in stocks yet)</label><input id="cash" inputmode="numeric" style="width:180px;text-align:right" placeholder="0"></div>
-    <ol class="steps"><li><b>Sell</b> the red rows in the list below (only shares above your dividend chunks are ever sold).</li><li><b>Buy</b> the green rows with the money that frees up, plus any cash you entered.</li><li><b>Check once a day.</b> The forecast refreshes every hour with live prices, but trading once a day is enough; most days the list is short or empty.</li></ol>
+    <ol class="steps"><li><b>Sell</b> the red rows in the list below (only shares above your dividend chunks are ever sold).</li><li><b>Buy</b> the green rows with the money that frees up, plus any cash you entered.</li><li><b>Check once a day.</b> A new set of moves comes out shortly after Torn's midnight (TCT), based on the day's closing prices, and stays the same all day.</li></ol>
     <p class="note" style="margin:-4px 0 12px">"Cash to invest" is money set aside for this strategy that isn't in stocks yet, like new deposits sitting in your vault. Leave it at 0 if everything is already invested.</p>
     <div class="kpis" id="poolK" style="margin-bottom:12px"></div>
     <div class="cards" id="targets"></div>
@@ -487,13 +487,14 @@ async function refresh(){
 }
 async function loadHistory(){
   const acs=[...Object.values(market).map(s=>s.acronym),'TCSE'];
-  if(Date.now()-d1.t>KEEP_D1||acs.some(a=>!d1.d[a])){
+  const dayNow=Math.floor(Date.now()/864e5),afterMid=Date.now()%864e5>600e3;
+  if(Date.now()-d1.t>KEEP_D1||acs.some(a=>!d1.d[a])||(afterMid&&Math.floor(d1.t/864e5)<dayNow)){
     setStatus('Loading 5 years of price history…');
     const out={};let i=0;
     await Promise.all(Array.from({length:4},async()=>{while(i<acs.length){const a=acs[i++];try{out[a]=await tornsy(a,'d1',2000)}catch(e){out[a]=d1.d[a]||[]}}}));
     d1={t:Date.now(),d:out};if(!demo)LS.set('tst_d1v5',d1);engP=null;
   }
-  if(!engP||Date.now()-engAt>3600e3){setStatus('Updating forecast…');await sleep(30);buildEngine()}  // hourly, with live prices
+  if(!engP||engDay!==dayNow){setStatus('Updating forecast…');await sleep(30);buildEngine()}  // once a day, after Torn's midnight
   await loadIntra();
 }
 const WINS={'1D':['m5',288],'1W':['h1',168],'1M':['h4',180],'1Y':['d1',365],'All':['w1',400]};
@@ -666,11 +667,11 @@ function run(P,opt={}){
 return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand};
 })();
 let engAt=0;
-function buildEngine(){engAt=Date.now();
+let engDay=0;
+function buildEngine(){engAt=Date.now();engDay=Math.floor(Date.now()/864e5);
   const series={},today=Math.floor(Date.now()/864e5)*86400;
   for(const a in d1.d){const rows=d1.d[a].map(r=>r.slice());const m=byAcr(a),px=m?price(m.stock_id):NaN;
-    if(rows.length&&isFinite(px)&&px>0){const last=rows.at(-1);if(last[0]>=today)last[1]=px;else rows.push([today,px,last[2]])}  // use the live Torn price for today
-    series[a]=rows}
+    series[a]=rows.filter(r=>r[0]<today)}  // completed days only: the day's moves are set from yesterday's closing prices
   try{engP=ENGINE.panel(series);if(engP.N<10){engP=null;return}engP.F=ENGINE.features(engP);engP.X=ENGINE.design(engP,engP.F)}catch(e){engP=null}
   eng=null;
 }
@@ -903,7 +904,7 @@ function renderPicks(){
    if(want>avail&&want>0)for(const t of tr)if(t.act==='BUY'){const px=t.v/Math.max(1,t.sh);t.sh=Math.floor(t.sh*avail/want);t.v=t.sh*px}}  // buys can't spend more than the sales bring in
   {const sig=tr.map(t=>t.act+':'+t.x.acr).sort().join(','),show=!!sig&&sig!==LS.get('tst_moveAck','');moveSig=sig;
    $('#moveBand').hidden=!show;document.querySelector('nav a[data-v="picks"]')?.classList.toggle('alert',show);
-   if(show)$('#moveTxt').textContent=tr.map(t=>`${t.act==='SELL'?'Sell':'Buy'} ${t.x.acr} (${big(Math.abs(t.v))})`).join(', ')+'. Sell first, then buy.';}
+   if(show)$('#moveTxt').textContent=new Date(Math.floor(Date.now()/864e5)*864e5+600e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+': '+tr.map(t=>`${t.act==='SELL'?'Sell':'Buy'} ${t.x.acr} (${big(Math.abs(t.v))})`).join(', ')+'. Sell first, then buy.';}
   $('#trades').innerHTML=!B.pool?'<tbody><tr><td class="l note">Connect your key, or enter cash above, to turn the targets into share counts.</td></tr></tbody>':
     tr.length?`<thead><tr><th class="l">Do</th><th class="l">Stock</th><th>Shares</th><th>Amount</th><th class="hide-s">Now</th><th class="hide-s">Target</th><th>Forecast ${HZ}d</th></tr></thead><tbody>`+
     tr.map(t=>`<tr><td class="l"><span class="pill ${t.act==='BUY'?'g':'r'}">${t.act}</span></td><td class="l"><span class="ac">${esc(t.x.acr)}</span></td><td>${esc(t.sh.toLocaleString())}</td><td>${esc(big(Math.abs(t.v)))}</td><td class="hide-s">${esc(big(t.cur))}</td><td class="hide-s">${esc(big(t.amt))}</td><td class="${cls(t.x.exp)}">${esc(pct(t.x.exp))}</td></tr>`).join('')+'</tbody>'
@@ -912,7 +913,7 @@ function renderPicks(){
   // ranking table
   $('#picks').innerHTML=`<thead><tr><th>#</th><th class="l">Stock</th><th class="l">Score</th><th>Expected ${HZ}d</th><th>vs. 30-day avg</th><th class="hide-s">10 days</th><th class="hide-s">60 days</th><th class="l"></th></tr></thead><tbody>`+
     L.map((x,j)=>{const m=byAcr(x.acr),p=B.pos[x.acr];return`<tr class="click" data-id="${esc(m?.stock_id??'')}"><td>${j+1}</td><td class="l"><span class="ac">${esc(x.acr)}</span>${p&&p.sh>0?' <span class="pill g">owned</span>':''}<span class="sub">${esc(m?.name||'')}</span></td><td class="l"><span class="bar"><i style="width:${(x.pct*100).toFixed(0)}%"></i></span></td><td class="${cls(x.exp)}"><b>${esc(pct(x.exp))}</b></td><td class="${cls(x.sma30)}">${esc(pct(x.sma30,1))}</td><td class="hide-s ${cls(x.ret10)}">${esc(pct(x.ret10,1))}</td><td class="hide-s ${cls(x.ret60)}">${esc(pct(x.ret60,1))}</td><td class="l">${tw[x.i]>0?`<span class="pill c">TARGET ${Math.round(tw[x.i]*100)}%</span>`:''}</td></tr>`}).join('')+'</tbody>';
-  $('#rankNote').textContent=`Forecast refreshed ${new Date(engAt||Date.now()).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} with live prices · refreshes every hour`;
+  $('#rankNote').textContent=pubLine();
   const yrs=Object.entries(S.byYear).map(([y,v])=>`${y} ${pct(v)}/mo`).join(' · ');
   $('#btNote').textContent=`This replays the strategy day by day on Torn's real price history since Jan 2023, as if you'd followed it: each day it only uses prices known by then, holds the best ${opt.N} stock${opt.N>1?'s weighted by forecast':''}, and pays the 0.1% fee on every sale. The shaded part (2025 on) is the unseen-price test: the strategy's settings were picked using 2023 and 2024 only, so this stretch shows how it does on prices it had never seen. By year: ${yrs}.`;
   $('#modelCard').innerHTML=`<p style="margin:0 0 8px"><b class="cy">The pattern.</b> In Torn prices since 2022, a stock that has run up relative to the others tends to give some of it back over the next one to four weeks, and one that has lagged tends to catch up. It holds in every year and for every stock. Training starts in November 2021: prices behaved abnormally from April to July 2021, and the model's 90-day averages need three normal months to warm up.</p>
@@ -998,6 +999,9 @@ function renderShells(){
   $('#shellBar').innerHTML=R.filter(r=>r.tot>0).map(r=>`<i style="width:${(r.tot/all*100).toFixed(2)}%;background:${r.c}" title="${esc(r.n)} ${esc((r.tot/all*100).toFixed(1))}%"></i>`).join('');
   $('#shellNote').textContent=`${big(all)} from the shells in total. Averages run from each shell's first contribution through this month. When you record a 39th deposit or withdrawal, pick the shell so it's counted here.`;
 }
+function pubLine(){ // when today's moves were set, and when the next set comes
+  const d0=Math.floor(Date.now()/864e5)*864e5,nx=d0+864e5+600e3,left=nx-Date.now(),h=Math.floor(left/36e5),m=Math.floor(left%36e5/6e4);
+  return `Today's moves set ${new Date(d0+600e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} from yesterday's closing prices · next set in ${h}h ${m}m`}
 function monthsAhead(c){ // calendar months where the strategy beat holding every stock
   const last={};for(const p of c){const d=new Date(p.t*1e3),k=d.getUTCFullYear()*12+d.getUTCMonth();last[k]=p}
   const ks=Object.keys(last).map(Number).sort((a,b)=>a-b);let n=0,ahead=0;

@@ -1,8 +1,6 @@
 name: Trade alerts
 on:
-  schedule:
-    - cron: '17 * * * *'
-  workflow_dispatch:
+  workflow_dispatch:   # the live job sends the daily alert; this is only for a manual test
 permissions:
   contents: read
 concurrency:
