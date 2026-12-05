@@ -255,15 +255,17 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <span class="note" style="margin:0" id="optNote"></span>
 </div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-picks">
+  <div class="panel" data-pid="p-moves" data-title="Moves">
+    <h2>Moves</h2><div class="scroll"><table id="trades"></table></div>
+    <p class="note" id="tradeNote"></p>
+  </div>
   <div class="panel" data-pid="p-trades" data-title="What to do today">
     <div class="tools"><h2 style="margin:0">What to do today</h2><span class="sp"></span>
       <label class="note" style="margin:0" for="cash" title="Money set aside for this strategy that isn't in stocks yet, for example new deposits sitting in your vault">Cash to invest (not in stocks yet)</label><input id="cash" inputmode="numeric" style="width:180px;text-align:right" placeholder="0"></div>
-    <ol class="steps"><li><b>Sell</b> the red rows in the list below (only shares above your dividend chunks are ever sold).</li><li><b>Buy</b> the green rows with the money that frees up, plus any cash you entered.</li><li><b>Check once a day.</b> A new set of moves comes out shortly after Torn's midnight (TCT), based on the day's closing prices, and stays the same all day.</li></ol>
+    <ol class="steps"><li><b>Sell</b> the red rows in Moves above (only shares above your dividend chunks are ever sold).</li><li><b>Buy</b> the green rows with the money that frees up, plus any cash you entered.</li><li><b>Check once a day.</b> A new set of moves comes out shortly after Torn's midnight (TCT), based on the day's closing prices, and stays the same all day.</li></ol>
     <p class="note" style="margin:-4px 0 12px">"Cash to invest" is money set aside for this strategy that isn't in stocks yet, like new deposits sitting in your vault. Leave it at 0 if everything is already invested.</p>
     <div class="kpis" id="poolK" style="margin-bottom:12px"></div>
     <div class="cards" id="targets"></div>
-    <h2 style="margin:16px 0 6px;font-size:16px">Moves</h2><div class="scroll"><table id="trades"></table></div>
-    <p class="note" id="tradeNote"></p>
   </div>
   <div class="panel" data-pid="m-hold" data-title="Your trading holdings" id="holdP" hidden><h2>Your trading holdings</h2><div class="scroll"><table id="hold"></table></div></div>
   <div class="panel" data-pid="p-stats" data-title="Strategy track record">
@@ -284,8 +286,8 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <div class="scroll" style="margin-top:10px"><table id="vsT"></table></div>
     <p class="note" id="vsNote"></p>
   </div>
-  <div class="panel" data-pid="p-rank" data-title="Full ranking">
-    <div class="tools"><h2 style="margin:0">Full ranking</h2><span class="sp"></span><span class="note" style="margin:0" id="rankNote"></span></div>
+  <div class="panel" data-pid="p-rank" data-title="Forecast">
+    <div class="tools"><h2 style="margin:0">Forecast</h2><span class="sp"></span><span class="note" style="margin:0" id="rankNote"></span></div>
     <div class="scroll"><table id="picks"></table></div>
   </div>
   <div class="panel" data-pid="p-model" data-title="How the forecast works">
@@ -433,6 +435,7 @@ if(!LAY.v3){ // Dec 2026 reorganization: Terminal first; fresh default order in 
   LAY.order={'sg-picks':['p-trades','m-hold','m-board','p-rank','p-res','p-bt','p-vs','p-model'],'sg-fund2':['m-chart','f-recap','f-roi','f-shells','f-ledger'],'sg-inv':['inv-rec','inv-table','inv-detail','inv-proj','inv-roi','inv-cmp','inv-pub']};
   for(const p of['p-bt','p-vs','p-model'])if(!LAY.collapsed.includes(p))LAY.collapsed.push(p);LAY.v3=true;saveLay()}
 if(!LAY.v4){LAY.order['sg-picks']=['p-trades','m-hold','p-rank','p-stats','p-bt','p-vs','p-model','p-res'];if(!LAY.collapsed.includes('p-res'))LAY.collapsed.push('p-res');LAY.v4=true;saveLay()}
+if(!LAY.v5){LAY.order['sg-picks']=['p-moves','p-trades','m-hold','p-rank','p-stats','p-bt','p-vs','p-model','p-res'];LAY.v5=true;saveLay()}
 function initLayout(){
   document.querySelectorAll('.stack-g[id]').forEach(g=>{
     (LAY.order[g.id]||[]).forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);if(p)g.appendChild(p)});
@@ -1446,6 +1449,12 @@ async function publishNow(reason){
     LS.setLocal('tst_recDirty',false);LS.setLocal('tst_baseSig',recSig(DATA));for(const id of sentR)delete pendRcpt[id];LS.set('tst_rcpt',pendRcpt);remoteSeen=DATA.updated;LS.set('tst_remoteSeen',remoteSeen);pubAt=Date.now();LS.set('tst_pubAt',pubAt);pubDirty=false;LS.set('tst_pubDirty',false);pubMsg='';renderPub();return true;
   }catch(e){pubMsg='!Couldn\'t update the investor page: '+e.message;renderPub();return false}
 }
+function renameDF(){ // the manager's account was called DF; it's Darkfire now
+  if(DATA.empty||!DATA.hist||!DATA.hist.DF||DATA.hist.Darkfire)return false;
+  DATA.hist.Darkfire=DATA.hist.DF;delete DATA.hist.DF;if(DATA.residual==='DF')DATA.residual='Darkfire';
+  if(DATA.tokens&&DATA.tokens.DF){DATA.tokens.Darkfire=DATA.tokens.DF;delete DATA.tokens.DF}
+  for(const t of DATA.tx||[])if(t.name==='DF')t.name='Darkfire';for(const l of DATA.loans||[]){if(l.who==='DF')l.who='Darkfire';if(l.from==='DF')l.from='Darkfire'}
+  if(invSel==='DF'){invSel='Darkfire';LS.setLocal('tst_invSel',invSel)}return true}
 function autoPublish(){if(gh&&pubDirty)publishNow('records changed')}
 function changed(){saveData();markDirty();LS.setLocal('tst_recDirty',true);render();autoPublish()}
 
@@ -1476,16 +1485,18 @@ function tick(){const b=$('#status').dataset.base||'';let t=b;if(b==='Live'){t=p
 function schedule(){clearTimeout(timer);if(paused)return;nextAt=Date.now()+ivl*1e3;timer=setTimeout(async()=>{await refresh()},ivl*1e3)}
 function showMsg(t,bad){const m=$('#msg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(bad?' bad':'')}
 if('scrollRestoration' in history)history.scrollRestoration='manual';
+let termChart=false;  // a stock chart is open on the Terminal only after you click one there
 function placeChart(){ // the one chart panel lives in Fund, and moves into the Terminal above the full ranking while a stock is open there
   const c=document.querySelector('[data-pid="m-chart"]'),pk=document.getElementById('sg-picks'),fd=document.getElementById('sg-fund2');if(!c||!pk||!fd)return;
-  if(view==='picks'&&sel!=='fund'){const b=pk.querySelector(':scope>[data-pid="p-rank"]');if(c.parentElement!==pk||c.nextElementSibling!==b)pk.insertBefore(c,b||null);c.hidden=false}
+  if(view==='picks'&&sel!=='fund'&&termChart){const b=pk.querySelector(':scope>[data-pid="p-rank"]');if(c.parentElement!==pk||c.nextElementSibling!==b)pk.insertBefore(c,b||null);c.hidden=false}
+  else if(view==='picks'){if(c.parentElement!==fd)fd.prepend(c)}
   else if(c.parentElement!==fd){fd.prepend(c);c.hidden=false}
   const t=$('#toFund');if(t)t.textContent=view==='picks'?'Close chart':'Back to whole fund'}
-function route(){
+function route(){const was=typeof view==='undefined'?null:view;
   const h=location.hash.slice(1);view=h==='terminal'?'picks':['fund','picks','investors'].includes(h)?h:'picks';  // Terminal (#terminal; old #picks links still work) is the first tab and the default
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
-  placeChart();window.scrollTo({top:0,left:0,behavior:'instant'});
+  if(was==='picks'&&view!=='picks')termChart=false;placeChart();window.scrollTo({top:0,left:0,behavior:'instant'});
   requestAnimationFrame(()=>{redrawAll();window.scrollTo({top:0,left:0,behavior:'instant'})});
   if(key||demo)updateMtd();
 }
@@ -1506,10 +1517,10 @@ $('#demoBtn').onclick=()=>{demo=true;d1={t:0,d:{}};engP=null;psCache={};psNow=nu
 
 let moveSig='';
 $('#moveAck').onclick=()=>{LS.set('tst_moveAck',moveSig);$('#moveBand').hidden=true;document.querySelector('nav a[data-v="picks"]')?.classList.remove('alert')};
-$('#moveGo').onclick=e=>{e.preventDefault();$('#trades').scrollIntoView({behavior:'smooth',block:'center'})};
+$('#moveGo').onclick=e=>{e.preventDefault();$('[data-pid="p-moves"]').scrollIntoView({behavior:'smooth',block:'center'})};
 $('#recapM').onchange=e=>{recapSel=e.target.value;recapPicked=true;renderRecap()};
 $('#recapImg').onclick=recapImage;
-$('#toFund').onclick=async()=>{sel='fund';LS.set('tst_sel2',sel);placeChart();await loadIntra();renderMarket();redrawAll()};
+$('#toFund').onclick=async()=>{termChart=false;sel='fund';LS.set('tst_sel2',sel);placeChart();await loadIntra();renderMarket();redrawAll()};
 $('#win').onclick=async e=>{const b=e.target.closest('button');if(!b)return;win=b.dataset.w;LS.set('tst_win',win);await loadIntra();renderMarket()};
 $('#optN').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.N=+b.dataset.n;LS.set('tst_N',opt.N);renderPicks()};
 document.addEventListener('click',e=>{const r=e.target.closest('tr[data-pickn]');if(r){opt.N=+r.dataset.pickn;LS.set('tst_N',opt.N);renderPicks()}});
@@ -1629,8 +1640,8 @@ document.addEventListener('click',async e=>{
   const xd=e.target.closest('[data-txdel]');if(xd){DATA.tx=(DATA.tx||[]).filter(t=>t.id!==xd.dataset.txdel);changed();return}
   const st=e.target.closest('[data-star]');if(st){const id=st.dataset.star;watch.has(id)?watch.delete(id):watch.add(id);LS.set('tst_watch',[...watch]);renderBoard(holdings());return}
   const th=e.target.closest('#board th[data-k]');if(th){const k=th.dataset.k;if(k==='star'||k==='tr')return;if(sortK===k)sortD=-sortD;else{sortK=k;sortD=k==='ac'?1:-1}LS.set('tst_sort',sortK);LS.set('tst_sortd',sortD);renderBoard(holdings());return}
-  const cd=e.target.closest('.card[data-acr]');if(cd){const m=byAcr(cd.dataset.acr);if(m){sel=m.stock_id+'';LS.set('tst_sel2',sel);if(view!=='picks')location.hash='fund';placeChart();await loadIntra();renderMarket();redrawAll();$('[data-pid="m-chart"]').scrollIntoView({behavior:'smooth',block:'start'})}return}
-  const tr=e.target.closest('tbody tr.click[data-id]');if(tr&&!e.target.closest('input,button')){sel=tr.dataset.id;LS.set('tst_sel2',sel);if(view!=='fund'&&view!=='picks')location.hash='fund';placeChart();await loadIntra();renderMarket();redrawAll();$('#chart').scrollIntoView({behavior:'smooth',block:'center'})}
+  const cd=e.target.closest('.card[data-acr]');if(cd){const m=byAcr(cd.dataset.acr);if(m){sel=m.stock_id+'';LS.set('tst_sel2',sel);if(view!=='picks')location.hash='fund';else termChart=true;placeChart();await loadIntra();renderMarket();redrawAll();$('[data-pid="m-chart"]').scrollIntoView({behavior:'smooth',block:'start'})}return}
+  const tr=e.target.closest('tbody tr.click[data-id]');if(tr&&!e.target.closest('input,button')){sel=tr.dataset.id;LS.set('tst_sel2',sel);if(view!=='fund'&&view!=='picks')location.hash='fund';if(view==='picks'){termChart=true;const cp=document.querySelector('[data-pid="m-chart"]');if(cp&&cp.classList.contains('collapsed')){cp.classList.remove('collapsed');LAY.collapsed=LAY.collapsed.filter(x=>x!=='m-chart');LS.setLocal('tst_layout',LAY)}}placeChart();await loadIntra();renderMarket();redrawAll();$('#chart').scrollIntoView({behavior:'smooth',block:'center'})}
 });
 const ro=new ResizeObserver(()=>redrawAll());['#chart','#roiChart','#btChart','#calChart','#invChart','#projChart','#invRoi'].forEach(x=>ro.observe($(x)));
 setInterval(tick,1000);
@@ -1638,7 +1649,7 @@ window.addEventListener('hashchange',route);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&Date.now()>nextAt)refresh()});
 
 initLayout();route();render();const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
-if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(renameDF()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true)}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
