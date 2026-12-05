@@ -206,7 +206,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <span class="sp"></span>
   <div class="ctl">
     <select id="int" aria-label="Refresh interval"><option value="30">Every 30s</option><option value="60">Every 1 min</option><option value="120">Every 2 min</option><option value="300">Every 5 min</option></select>
-    <button id="pause">Pause</button><button id="now">Refresh</button><button id="keyBtn">API key</button><button id="custBtn" aria-label="Customize layout">Customize</button>
+    <button id="keyBtn">API key</button><button id="custBtn" aria-label="Customize layout">Customize</button>
   </div>
 </header>
 <p class="msg" id="msg" hidden></p>
@@ -1506,8 +1506,8 @@ function route(){const was=typeof view==='undefined'?null:view;
 /* ---------- events ---------- */
 $('#int').value=String(ivl);
 $('#int').onchange=e=>{ivl=+e.target.value;LS.set('tst_int',ivl);schedule();tick()};
-$('#pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause';if(paused)clearTimeout(timer);else refresh();tick()};
-$('#now').onclick=()=>refresh();
+
+
 $('#custBtn').onclick=openCustom;$('#custClose').onclick=()=>$('#custDlg').close();$('#custReset').onclick=resetLayout;
 $('#shareCopy').onclick=()=>showMsg(copyText($('#shareUrl').textContent)?'Investor page link copied.':'Copy was blocked by the browser.',false);
 const dlg=$('#dlg');
