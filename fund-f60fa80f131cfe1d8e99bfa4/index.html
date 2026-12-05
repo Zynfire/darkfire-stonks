@@ -253,7 +253,6 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <span class="note" style="margin:0">Hold the best</span><div class="seg" id="optN" role="group" aria-label="Number of stocks to hold"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button></div><span class="note" style="margin:0">stocks</span>
   <span class="note" style="margin:0" id="optNote"></span>
 </div></section>
-<section class="band" style="padding-top:0"><div class="kpis" id="pk"></div><div class="scroll" style="margin-top:12px"><table id="nCmp"></table></div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-picks">
   <div class="panel" data-pid="p-trades" data-title="What to do today">
     <div class="tools"><h2 style="margin:0">What to do today</h2><span class="sp"></span>
@@ -266,10 +265,9 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <p class="note" id="tradeNote"></p>
   </div>
   <div class="panel" data-pid="m-hold" data-title="Your trading holdings" id="holdP" hidden><h2>Your trading holdings</h2><div class="scroll"><table id="hold"></table></div></div>
-  <div class="panel" data-pid="m-board" data-title="Market board">
-    <div class="tools"><h2 style="margin:0">Market board</h2><span class="sp"></span><input id="q" type="search" placeholder="Filter by name or acronym" aria-label="Filter stocks"></div>
-    <div class="scroll"><table id="board"></table></div>
-    <p class="note">Price history from tornsy.com; live prices from the Torn API. Star a stock to pin it to the top.</p>
+  <div class="panel" data-pid="p-stats" data-title="Strategy track record">
+    <h2>Strategy track record</h2>
+    <div class="kpis" id="pk"></div><div class="scroll" style="margin-top:12px"><table id="nCmp"></table></div>
   </div>
   <div class="panel" data-pid="p-bt" data-title="How it would have done">
     <div class="chead"><h2 style="margin:0">How this strategy would have done</h2><span class="sp"></span>
@@ -295,11 +293,10 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <div class="fig s" style="margin-top:12px"><svg id="calChart" role="img" aria-label="Average return by score decile"></svg></div>
   </div>
   <div class="panel" data-pid="p-res" data-title="Shares kept for dividends">
-    <details id="resBox"><summary>Shares kept for dividends (left out of the trading pool)</summary>
-      <p class="note">These shares are never counted as tradable or suggested for sale. Anything you hold above them is part of the trading pool. Saved on this device.</p>
+    <h2>Shares kept for dividends</h2>
+      <p class="note" style="margin-top:0">Left out of the trading pool. These shares are never counted as tradable or suggested for sale. Anything you hold above them is part of the trading pool. Saved on this device.</p>
       <div class="scroll"><table id="reserve"></table></div>
       <div class="row" style="margin-top:10px"><button class="btn" id="resAdd">Add a stock</button><button class="btn" id="resReset">Reset to the list you sent</button></div>
-    </details>
   </div>
 </div></section>
 </main>
@@ -435,6 +432,7 @@ const saveLay=()=>LS.set('tst_layout',LAY);
 if(!LAY.v3){ // Dec 2026 reorganization: Terminal first; fresh default order in every tab, reference panels start collapsed
   LAY.order={'sg-picks':['p-trades','m-hold','m-board','p-rank','p-res','p-bt','p-vs','p-model'],'sg-fund2':['m-chart','f-recap','f-roi','f-shells','f-ledger'],'sg-inv':['inv-rec','inv-table','inv-detail','inv-proj','inv-roi','inv-cmp','inv-pub']};
   for(const p of['p-bt','p-vs','p-model'])if(!LAY.collapsed.includes(p))LAY.collapsed.push(p);LAY.v3=true;saveLay()}
+if(!LAY.v4){LAY.order['sg-picks']=['p-trades','m-hold','p-rank','p-stats','p-bt','p-vs','p-model','p-res'];if(!LAY.collapsed.includes('p-res'))LAY.collapsed.push('p-res');LAY.v4=true;saveLay()}
 function initLayout(){
   document.querySelectorAll('.stack-g[id]').forEach(g=>{
     (LAY.order[g.id]||[]).forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);if(p)g.appendChild(p)});
@@ -857,7 +855,7 @@ function renderHold(h){
   h.map(x=>`<tr data-id="${esc(x.id)}" class="click ${x.id==sel?'sel':''}"><td class="l"><span class="ac">${esc(x.ac)}</span><span class="sub">${esc(x.name)}</span></td><td>${esc(x.sh.toLocaleString())}</td><td>${esc(money(x.avg))}</td><td>${esc(money(x.px))}</td><td>${esc(big(x.value))}</td><td class="hide-s">${esc(big(x.fee))}</td><td class="${cls(x.net)}">${esc((x.net>=0?'+':'')+big(x.net))}</td><td class="${cls(x.roi)}"><b>${esc(pct(x.roi))}</b></td></tr>`).join('')+'</tbody>';
 }
 const COLS=[['star',''],['ac','Stock'],['px','Price'],['ch','Today'],['tr','30 days'],['m30','30-day change'],['cap','Market cap'],['inv','Investors']];
-function renderBoard(h){
+function renderBoard(h){if(!$('#board'))return;
   const own=new Set(h.map(x=>x.id+''));
   let rows=Object.values(market).map(m=>{const c=closes(m.acronym),b=c[c.length-31];return{id:m.stock_id+'',ac:m.acronym,name:m.name,px:price(m.stock_id),ch:dayChange(m.acronym,m.stock_id),m30:b?price(m.stock_id)/b-1:null,cap:+m.market_cap,inv:+m.investors}});
   if(q)rows=rows.filter(r=>(r.ac+' '+r.name).toLowerCase().includes(q));
@@ -953,8 +951,8 @@ function renderPicks(){
     :'<tbody><tr><td class="l">Nothing to trade today. Your trading pool already matches the targets.</td></tr></tbody>';
   $('#tradeNote').textContent=`Sells first, then buys. Selling fees today: ${big(fee)}. Check once a day; the targets change slowly because scores are averaged over 5 days and small reweights under 12% are skipped.`;
   // ranking table
-  $('#picks').innerHTML=`<thead><tr><th>#</th><th class="l">Stock</th><th class="l">Score</th><th>Expected ${HZ}d</th><th>vs. 30-day avg</th><th class="hide-s">10 days</th><th class="hide-s">60 days</th><th class="l"></th></tr></thead><tbody>`+
-    L.map((x,j)=>{const m=byAcr(x.acr),p=B.pos[x.acr];return`<tr class="click" data-id="${esc(m?.stock_id??'')}"><td>${j+1}</td><td class="l"><span class="ac">${esc(x.acr)}</span>${p&&p.sh>0?' <span class="pill g">owned</span>':''}<span class="sub">${esc(m?.name||'')}</span></td><td class="l"><span class="bar"><i style="width:${(x.pct*100).toFixed(0)}%"></i></span></td><td class="${cls(x.exp)}"><b>${esc(pct(x.exp))}</b></td><td class="${cls(x.sma30)}">${esc(pct(x.sma30,1))}</td><td class="hide-s ${cls(x.ret10)}">${esc(pct(x.ret10,1))}</td><td class="hide-s ${cls(x.ret60)}">${esc(pct(x.ret60,1))}</td><td class="l">${tw[x.i]>0?`<span class="pill c">TARGET ${Math.round(tw[x.i]*100)}%</span>`:''}</td></tr>`}).join('')+'</tbody>';
+  $('#picks').innerHTML=`<thead><tr><th>#</th><th class="l">Stock</th><th>Price</th><th class="hide-s">Today</th><th class="l">Score</th><th>Expected ${HZ}d</th><th>vs. 30-day avg</th><th class="hide-s">10 days</th><th class="hide-s">60 days</th><th class="l"></th></tr></thead><tbody>`+
+    L.map((x,j)=>{const m=byAcr(x.acr),p=B.pos[x.acr];return`<tr class="click" data-id="${esc(m?.stock_id??'')}"><td>${j+1}</td><td class="l"><span class="ac">${esc(x.acr)}</span>${p&&p.sh>0?' <span class="pill g">owned</span>':''}<span class="sub">${esc(m?.name||'')}</span></td><td>${m?esc(money(price(m.stock_id))):''}</td><td class="hide-s ${m?cls(dayChange(x.acr,m.stock_id)):''}">${m?esc(pct(dayChange(x.acr,m.stock_id))):''}</td><td class="l"><span class="bar"><i style="width:${(x.pct*100).toFixed(0)}%"></i></span></td><td class="${cls(x.exp)}"><b>${esc(pct(x.exp))}</b></td><td class="${cls(x.sma30)}">${esc(pct(x.sma30,1))}</td><td class="hide-s ${cls(x.ret10)}">${esc(pct(x.ret10,1))}</td><td class="hide-s ${cls(x.ret60)}">${esc(pct(x.ret60,1))}</td><td class="l">${tw[x.i]>0?`<span class="pill c">TARGET ${Math.round(tw[x.i]*100)}%</span>`:''}</td></tr>`}).join('')+'</tbody>';
   $('#rankNote').textContent=pubLine();
   const yrs=Object.entries(S.byYear).map(([y,v])=>`${y} ${pct(v)}/mo`).join(' · ');
   $('#btNote').textContent=`This replays the strategy day by day on Torn's real price history since Jan 2023, as if you'd followed it: each day it only uses prices known by then, holds the best ${opt.N} stock${opt.N>1?'s weighted by forecast':''}, and pays the 0.1% fee on every sale. The shaded part (2025 on) is the unseen-price test: the strategy's settings were picked using 2023 and 2024 only, so this stretch shows how it does on prices it had never seen. By year: ${yrs}.`;
@@ -1442,9 +1440,9 @@ function tick(){const b=$('#status').dataset.base||'';let t=b;if(b==='Live'){t=p
 function schedule(){clearTimeout(timer);if(paused)return;nextAt=Date.now()+ivl*1e3;timer=setTimeout(async()=>{await refresh()},ivl*1e3)}
 function showMsg(t,bad){const m=$('#msg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(bad?' bad':'')}
 if('scrollRestoration' in history)history.scrollRestoration='manual';
-function placeChart(){ // the one chart panel lives in Fund, and moves into the Terminal above the market board while a stock is open there
+function placeChart(){ // the one chart panel lives in Fund, and moves into the Terminal above the full ranking while a stock is open there
   const c=document.querySelector('[data-pid="m-chart"]'),pk=document.getElementById('sg-picks'),fd=document.getElementById('sg-fund2');if(!c||!pk||!fd)return;
-  if(view==='picks'&&sel!=='fund'){const b=pk.querySelector(':scope>[data-pid="m-board"]');if(c.parentElement!==pk||c.nextElementSibling!==b)pk.insertBefore(c,b||null);c.hidden=false}
+  if(view==='picks'&&sel!=='fund'){const b=pk.querySelector(':scope>[data-pid="p-rank"]');if(c.parentElement!==pk||c.nextElementSibling!==b)pk.insertBefore(c,b||null);c.hidden=false}
   else if(c.parentElement!==fd){fd.prepend(c);c.hidden=false}
   const t=$('#toFund');if(t)t.textContent=view==='picks'?'Close chart':'Back to whole fund'}
 function route(){
@@ -1469,7 +1467,7 @@ $('#close').onclick=()=>dlg.close();
 $('#save').onclick=()=>{key=$('#keyIn').value.trim();LS.set('tst_key',key);demo=false;d1=LS.get('tst_d1v5',{t:0,d:{}});engP=null;psCache=LS.get('tst_ps',{});dlg.close();refresh().then(route)};
 $('#clear').onclick=()=>{key='';LS.set('tst_key','');$('#keyIn').value='';demo=false;market={};mine=null;render();setStatus('Add your API key to start','off');dlg.close()};
 $('#demoBtn').onclick=()=>{demo=true;d1={t:0,d:{}};engP=null;psCache={};psNow=null;sel='fund';dlg.close();refresh().then(route)};
-$('#q').oninput=e=>{q=e.target.value.trim().toLowerCase();renderBoard(holdings())};
+
 let moveSig='';
 $('#moveAck').onclick=()=>{LS.set('tst_moveAck',moveSig);$('#moveBand').hidden=true;document.querySelector('nav a[data-v="picks"]')?.classList.remove('alert')};
 $('#moveGo').onclick=e=>{e.preventDefault();$('#trades').scrollIntoView({behavior:'smooth',block:'center'})};
