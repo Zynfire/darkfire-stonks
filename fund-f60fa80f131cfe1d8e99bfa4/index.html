@@ -200,7 +200,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
 </script>
 <header>
   <h1>39th Street <b>Stock</b> Fund</h1>
-  <nav><a href="#fund" data-v="fund">Fund</a><a href="#picks" data-v="picks">Picks</a><a href="#investors" data-v="investors">Investors</a></nav>
+  <nav><a href="#terminal" data-v="picks">Terminal</a><a href="#fund" data-v="fund">Fund</a><a href="#investors" data-v="investors">Investors</a></nav>
   <div class="live"><span class="dot off" id="dot"></span><span id="status">Not connected</span></div>
   <span class="sp"></span>
   <div class="ctl">
@@ -364,7 +364,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   </div>
   <div class="panel" data-pid="inv-pub" data-title="Investor page">
     <h2>Investor page</h2>
-    <p style="margin:0 0 10px">Investors get a page with only this tab: no Fund or Picks, no API key, nothing about your holdings or trades. This month's return on it updates on its own every few minutes.</p>
+    <p style="margin:0 0 10px">Investors get a page with only this tab: no Terminal or Fund tab, no API key, nothing about your holdings or trades. This month's return on it updates on its own every few minutes.</p>
     <div class="sharebox"><code id="shareUrl">https://zynfire.github.io/darkfire-stonks/investors/</code><button class="btn" id="shareCopy">Copy link</button><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://zynfire.github.io/darkfire-stonks/investors/" target="_blank" rel="noopener">Open it</a><button class="btn pri" id="pubNow">Update it now</button></div>
     <p class="note" id="pubStatus"></p>
     <details style="margin-top:6px"><summary>Set up automatic updates (one time)</summary>
@@ -1440,7 +1440,7 @@ function schedule(){clearTimeout(timer);if(paused)return;nextAt=Date.now()+ivl*1
 function showMsg(t,bad){const m=$('#msg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(bad?' bad':'')}
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 function route(){
-  view=['fund','picks','investors'].includes(location.hash.slice(1))?location.hash.slice(1):'fund';
+  const h=location.hash.slice(1);view=h==='terminal'?'picks':['fund','picks','investors'].includes(h)?h:'picks';  // Terminal (#terminal; old #picks links still work) is the first tab and the default
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
   window.scrollTo({top:0,left:0,behavior:'instant'});

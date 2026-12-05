@@ -1,4 +1,4 @@
-// Hourly: runs the same forecast as the dashboard's Picks tab and sends a Discord message
+// Hourly: runs the same forecast as the dashboard's Terminal tab and sends a Discord message
 // when the suggested trades change. Uses the dashboard's own forecast code so the two always agree.
 import fs from 'fs';
 const KEY=process.env.TORN_KEY,HOOK=process.env.DISCORD_WEBHOOK,TORN=process.env.TORN_BASE||'https://api.torn.com/',TSY=process.env.TORNSY_BASE||'https://tornsy.com/api/';
