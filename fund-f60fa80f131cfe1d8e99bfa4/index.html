@@ -1166,9 +1166,11 @@ const saveData=()=>{if(DATA.empty)return;DATA.updated=Date.now();LS.set('tst_dat
 /* ---------- synced settings: stored (locked) inside the records, newest change wins per setting ---------- */
 const SYNC_KEYS=['tst_N','tst_cash','tst_cashAt','tst_res','tst_int','tst_win','tst_layout','tst_moveAck','tst_proj','tst_invSel','tst_invSort'];
 let syncT=LS.get('tst_syncT',{}),setTimer=null;
+let userAt=0;['pointerdown','keydown','change','input','dragend','drop'].forEach(ev=>document.addEventListener(ev,()=>{userAt=Date.now()},true));
 const sameV=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 {const raw=LS.set.bind(LS);LS.setLocal=raw;LS.set=(k,v)=>{raw(k,v);if(SYNC_KEYS.includes(k))noteSetting(k,v)}}
 function noteSetting(k,v){try{
+  if(Date.now()-userAt>2000)return;  // only changes you make sync; the page re-saving its own state doesn't
   if(typeof DATA==='undefined'||!DATA||DATA.empty)return;DATA.settings=DATA.settings||{};if(DATA.settings[k]&&sameV(DATA.settings[k].v,v))return;
   const t=Date.now();DATA.settings[k]={v,t};syncT[k]=t;LS.setLocal('tst_syncT',syncT);saveData();pubDirty=true;LS.setLocal('tst_pubDirty',true);
   clearTimeout(setTimer);setTimer=setTimeout(()=>{if(gh)publishNow('settings')},2000)}catch(e){}}
