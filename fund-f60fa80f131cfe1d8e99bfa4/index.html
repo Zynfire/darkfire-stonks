@@ -102,6 +102,11 @@ nav a.alert::after{content:"";width:8px;height:8px;border-radius:50%;background:
 .shell strong{display:block;margin:6px 0 4px;font:700 30px/1.1 Rajdhani,sans-serif;color:var(--ink)}
 .shell small{display:block;color:var(--mut);font-size:14px}
 .sbar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 4px;background:rgba(255,255,255,.06)}.sbar i{display:block;height:100%}
+.shot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border:1px dashed var(--line2);border-radius:4px}
+.shot.drag{border-color:var(--cy);background:rgba(56,232,255,.06)}
+.shot img{max-height:70px;max-width:160px;border:1px solid var(--line);border-radius:3px}
+.rcpt-v{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.8);padding:20px;cursor:zoom-out}
+.rcpt-v img{max-width:100%;max-height:100%;border:1px solid var(--line2);border-radius:4px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font:600 14px Rajdhani,sans-serif;color:var(--mut)}.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .card{position:relative;border:1px solid var(--line2);border-radius:4px;padding:14px;background:linear-gradient(180deg,rgba(56,232,255,.07),rgba(56,232,255,.01))}
@@ -290,9 +295,10 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
   </div>
   <div class="panel" data-pid="inv-rec" data-title="Record deposits and withdrawals">
     <h2>Record deposits and withdrawals</h2>
-    <p class="note" style="margin-top:0">Paste lines from your Torn log any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal. Deposits start earning right away.</p>
-    <div class="inputs"><label>Investor<select id="recInv"></select></label><label id="recShellW" hidden>39th shell<select id="recShell"><option value="">None</option><option>X</option><option>OG</option><option>H</option><option>W</option><option>R</option></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
+    <p class="note" style="margin-top:0">Paste lines from your Torn log, or add a screenshot of a trade, any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal. Deposits start earning right away.</p>
+    <div class="inputs"><label>Investor<select id="recInv"></select></label><label id="recShellW" hidden>39th shell<select id="recShell"><option value="">None</option><option value="X">Killers X</option><option value="OG">Killers</option><option value="H">Healers</option><option value="W">Warriors</option><option value="R">Reapers</option></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
     <textarea id="recText" rows="5" placeholder="Paste Torn log lines here, one per line"></textarea>
+    <div class="shot" id="recShot"><button class="btn" id="recShotBtn">Add a screenshot</button><input type="file" id="recShotFile" accept="image/*" hidden><span class="note" style="margin:0" id="recShotMsg">For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.</span><img id="recShotImg" hidden alt="Screenshot"></div>
     <div class="row" style="margin-top:8px"><button class="btn" id="recParse">Read lines</button><button class="btn pri" id="recApply" hidden>Add to ledger</button><span class="note" id="recMsg" style="margin:0;align-self:center"></span></div>
     <div class="scroll" style="margin-top:10px"><table id="recPrev"></table></div>
     <h2 style="margin:16px 0 6px;font-size:16px">Recorded this month</h2><div class="scroll"><table id="recList"></table></div>
@@ -982,21 +988,23 @@ function drawVs(R){
 }
 
 /* ---------- 39th shells ---------- */
-const SHELLS=[['X','#4da3ff'],['OG','#2dffb0'],['H','#ff4f86'],['W','#a78bff'],['R','#f4f7ff']];
+const SHELLS=[['X','#4da3ff','Killers X'],['OG','#2dffb0','Killers'],['H','#ff4f86','Healers'],['W','#a78bff','Warriors'],['R','#f4f7ff','Reapers']];
+const shellName=c=>(SHELLS.find(x=>x[0]===c)||[])[2]||c;
 function shellRows(){
   const by={};for(const[n]of SHELLS)by[n]=[];
-  for(const[n,list]of Object.entries(DATA.shells||{}))(by[n]=by[n]||[]).push(...list.map(([d,a])=>({d,a})));
-  for(const t of DATA.tx||[])if(t.shell){const d=new Date(t.ts*1e3).toISOString().slice(0,10);(by[t.shell]=by[t.shell]||[]).push({d,a:t.type==='dep'?t.amt:-(t.amt+(t.fee||0))})}
+  for(const[n,list]of Object.entries(DATA.shells||{}))(by[n]=by[n]||[]).push(...list.map(([d,a])=>({d,a,seed:true})));
+  for(const t of DATA.tx||[])if(t.shell){const d=new Date(t.ts*1e3).toISOString().slice(0,10),a=t.type==='dep'?t.amt:-(t.amt+(t.fee||0)),L=(by[t.shell]=by[t.shell]||[]);
+    const k=L.findIndex(x=>x.seed&&x.d.slice(0,7)===d.slice(0,7)&&Math.abs(x.a-a)<1e6);if(k>=0)L.splice(k,1);L.push({d,a})}
   const now=new Date(),cm=now.getUTCFullYear()*12+now.getUTCMonth();
-  return SHELLS.map(([n,c])=>{const L=(by[n]||[]).sort((x,y)=>x.d<y.d?-1:1),tot=L.reduce((a,x)=>a+x.a,0),dep=L.filter(x=>x.a>0).reduce((a,x)=>a+x.a,0);
+  return SHELLS.map(([n,c,full])=>{const L=(by[n]||[]).sort((x,y)=>x.d<y.d?-1:1),tot=L.reduce((a,x)=>a+x.a,0),dep=L.filter(x=>x.a>0).reduce((a,x)=>a+x.a,0);
     const f=L[0]&&L[0].d,fm=f?(+f.slice(0,4))*12+(+f.slice(5,7)-1):null,months=fm!=null?cm-fm+1:0;
-    return{n,c,tot,dep,wd:dep-tot,first:f,months,avg:months?tot/months:0,last:L.filter(x=>x.a>0).at(-1)}});
+    return{n,full,c,tot,dep,wd:dep-tot,first:f,months,avg:months?tot/months:0,last:L.filter(x=>x.a>0).at(-1)}});
 }
 function renderShells(){
   const el=$('#shells');if(!el)return;const R=shellRows(),all=R.reduce((a,r)=>a+Math.max(0,r.tot),0);
-  el.innerHTML=R.map(r=>`<div class="shell" style="--sc:${r.c}"><span>${esc(r.n)}</span><strong>${esc(big(r.tot))}</strong>`+
+  el.innerHTML=R.map(r=>`<div class="shell" style="--sc:${r.c}"><span>${esc(r.full)}</span><strong>${esc(big(r.tot))}</strong>`+
     (r.months?`<small>Average ${esc(big(r.avg))} a month</small><small>Since ${esc(new Date(r.first+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}))}</small>`+(r.wd>1e6?`<small>Withdrawn ${esc(big(r.wd))}</small>`:'')+(r.last?`<small>Last ${esc(big(r.last.a))} on ${esc(new Date(r.last.d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</small>`:''):'<small>No contributions recorded yet</small>')+`</div>`).join('');
-  $('#shellBar').innerHTML=R.filter(r=>r.tot>0).map(r=>`<i style="width:${(r.tot/all*100).toFixed(2)}%;background:${r.c}" title="${esc(r.n)} ${esc((r.tot/all*100).toFixed(1))}%"></i>`).join('');
+  $('#shellBar').innerHTML=R.filter(r=>r.tot>0).map(r=>`<i style="width:${(r.tot/all*100).toFixed(2)}%;background:${r.c}" title="${esc(r.full)} ${esc((r.tot/all*100).toFixed(1))}%"></i>`).join('');
   $('#shellNote').textContent=`${big(all)} from the shells in total. Averages run from each shell's first contribution through this month. When you record a 39th deposit or withdrawal, pick the shell so it's counted here.`;
 }
 function pubLine(){ // when today's moves were set, and when the next set comes
@@ -1333,7 +1341,7 @@ function renderRecords(){
   $('#recApply').hidden=!recRows.some(r=>r.on);
   const tx=(DATA.tx||[]).filter(t=>t.ym>=DATA.cur).sort((a,b)=>b.ts-a.ts);
   $('#recList').innerHTML=tx.length?`<thead><tr><th class="l">Date (Torn)</th><th class="l">Investor</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th><th></th></tr></thead><tbody>`+
-    tx.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}))}</td><td class="l"><span class="ac">${esc(t.name)}</span></td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.ym>DATA.cur?' · counts from '+esc(ymL(t.ym)):''}</td><td><button class="star" data-txdel="${esc(t.id)}" aria-label="Delete this entry">×</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="note">Nothing recorded yet this month.</td></tr></tbody>';
+    tx.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}))}</td><td class="l"><span class="ac">${esc(t.name)}</span></td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.shell?' · '+esc(shellName(t.shell)):''}${t.rcpt?` · <a href="#" data-rcpt="${esc(t.rcpt)}">Screenshot</a>`:''}${t.ym>DATA.cur?' · counts from '+esc(ymL(t.ym)):''}</td><td><button class="star" data-txdel="${esc(t.id)}" aria-label="Delete this entry">×</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="note">Nothing recorded yet this month.</td></tr></tbody>';
   renderPub();
 }
 function renderPub(){
@@ -1353,6 +1361,7 @@ async function publishNow(reason){
       if(rem&&(rem.updated||0)>remoteSeen&&(rem.updated||0)!==(DATA.updated||0)){DATA=rem;LS.set('tst_data',DATA);remoteSeen=rem.updated;LS.set('tst_remoteSeen',remoteSeen);pubDirty=false;LS.set('tst_pubDirty',false);render();
         pubMsg='!Newer records were saved elsewhere (another device or the automatic month close), so this browser loaded them instead of overwriting. Please redo your last change.';renderPub();return false}}}
     const files=await FUNDCORE.publishFiles(DATA,key);saveData();files['investors/records.json']=await FUNDCORE.lock(DATA,key);
+    const sentR=Object.keys(pendRcpt);for(const id of sentR)files['investors/r/'+id+'.json']=await FUNDCORE.lock(pendRcpt[id],key);
     const api='https://api.github.com/repos/Zynfire/darkfire-stonks',hd={Authorization:'Bearer '+gh,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
     const gj=async(u,o)=>{const r=await fetch(api+u,{...o,headers:{...hd,...(o&&o.body?{'Content-Type':'application/json'}:{})},cache:'no-store'});
       if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}if(r.status===401||r.status===403)throw new Error('GitHub refused the token ('+r.status+(m?': '+m:'')+')');throw new Error(m||('HTTP '+r.status))}return r.json()};
@@ -1364,7 +1373,7 @@ async function publishNow(reason){
       const nc=await gj('/git/commits',{method:'POST',body:JSON.stringify({message:'Update investor records ('+reason+')',tree:nt.sha,parents:[base]})});
       try{await gj('/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:nc.sha})});break}catch(e){if(a===3)throw e}
     }
-    remoteSeen=DATA.updated;LS.set('tst_remoteSeen',remoteSeen);pubAt=Date.now();LS.set('tst_pubAt',pubAt);pubDirty=false;LS.set('tst_pubDirty',false);pubMsg='';renderPub();return true;
+    for(const id of sentR)delete pendRcpt[id];LS.set('tst_rcpt',pendRcpt);remoteSeen=DATA.updated;LS.set('tst_remoteSeen',remoteSeen);pubAt=Date.now();LS.set('tst_pubAt',pubAt);pubDirty=false;LS.set('tst_pubDirty',false);pubMsg='';renderPub();return true;
   }catch(e){pubMsg='!Couldn\'t update the investor page: '+e.message;renderPub();return false}
 }
 function autoPublish(){if(gh&&pubDirty)publishNow('records changed')}
@@ -1437,7 +1446,45 @@ $('#closeMonth').onclick=async()=>{
 if($('#recMode'))$('#recMode').onchange=()=>{const t=$('#recMode').value==='trade';$('#recModeNote').hidden=!t;if(t){const df=invNames().find(n=>/^(df|darkfire)$/i.test(n));if(df)$('#recInv').value=df}};
 $('#recInv').addEventListener('change',()=>{$('#recShellW').hidden=$('#recInv').value!=='39th'});
 const shellFix=()=>{$('#recShellW').hidden=$('#recInv').value!=='39th'};setTimeout(shellFix,0);
+/* ---------- trade screenshots ---------- */
+let shotData=null,pendRcpt=LS.get('tst_rcpt',{});
+function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src})}
+function shrink(img,max,q){const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+let tessP=null;
+function tess(){return tessP||(tessP=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=()=>ok(window.Tesseract);sc.onerror=()=>{tessP=null;no(new Error('could not load the text reader'))};document.head.appendChild(sc)}))}
+function readShotText(txt){ // amount, sender and Torn time from the screenshot's text
+  const t=txt.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0'),nums=[];let m;const re=/(?:\$|S|\b)\s?(\d{1,3}(?:[,.]\d{3}){1,4})(?!\d)/g;
+  while(m=re.exec(t)){const v=+m[1].replace(/[,.]/g,'');if(v>=1e5)nums.push(v)}
+  const amt=nums.length?Math.max(...nums):0,names=invNames(),low=t.toLowerCase();
+  const who=names.filter(n=>n.length>2).sort((a,b)=>b.length-a.length).find(n=>low.includes(n.toLowerCase()))||null;
+  let ts=Math.floor(Date.now()/1e3);if(m=t.match(/(\d{1,2}):(\d{2}):(\d{2})\s*[-–]\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})/)){const y=+m[6]<100?2000+ +m[6]:+m[6],v=Date.UTC(y,+m[5]-1,+m[4],+m[1],+m[2],+m[3])/1e3;if(v>0&&v<=ts+86400)ts=v}
+  return{amt,who,ts}}
+async function takeShot(file){
+  if(!file||!/^image\//.test(file.type))return;const msg=$('#recShotMsg');
+  const url=URL.createObjectURL(file);let img;try{img=await loadImg(url)}catch(e){msg.textContent='That file could not be opened as an image.';return}
+  shotData=shrink(img,1400,.72);$('#recShotImg').src=shotData;$('#recShotImg').hidden=false;
+  const nm=$('#recNew').value.trim()||$('#recInv').value;
+  recRows=[{ts:Math.floor(Date.now()/1e3),type:'dep',amt:0,fee:0,name:nm,on:false,desc:'Trade (screenshot)',shot:true}];renderRecords();
+  msg.textContent='Reading the screenshot…';
+  try{const T=await tess(),c=document.createElement('canvas'),k=Math.max(1,Math.min(2.5,1800/img.width));c.width=img.width*k;c.height=img.height*k;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(img,0,0,c.width,c.height);
+    const r=await T.recognize(c,'eng'),f=readShotText(r.data.text||''),row=recRows[0];
+    if(!row||!row.shot)return;
+    if(f.amt){row.amt=f.amt;row.on=true}if(f.who){row.name=f.who;row.desc=`Trade from ${f.who} (screenshot)`;$('#recInv').value=f.who;shellFix()}row.ts=f.ts;
+    msg.textContent=f.amt?`Read ${big(f.amt)}${f.who?' from '+f.who:''}. Check the amount and investor below, then add to the ledger.`:'Couldn’t find an amount in the screenshot. Type it in the row below, tick it, then add to the ledger.';
+  }catch(e){msg.textContent='Couldn’t read the screenshot ('+e.message+'). Type the amount in the row below, tick it, then add to the ledger.'}
+  finally{URL.revokeObjectURL(url)}renderRecords()}
+$('#recShotBtn').onclick=()=>$('#recShotFile').click();
+$('#recShotFile').onchange=e=>{takeShot(e.target.files[0]);e.target.value=''};
+{const z=$('#recShot');z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('drag')});z.addEventListener('dragleave',()=>z.classList.remove('drag'));
+ z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('drag');takeShot(e.dataTransfer.files[0])})}
+document.addEventListener('paste',e=>{const p=document.querySelector('[data-pid="inv-rec"]');if(!p||!p.offsetParent)return;const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>/^image\//.test(i.type));if(!it)return;e.preventDefault();takeShot(it.getAsFile())});
+async function showRcpt(id){
+  let src=pendRcpt[id]&&pendRcpt[id].img;
+  if(!src){try{const r=await fetch(RAW+'r/'+id+'.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('not found');src=(await FUNDCORE.unlock(await r.json(),key)).img}catch(e){alertBox('That screenshot couldn’t be opened ('+e.message+').');return}}
+  const v=document.createElement('div');v.className='rcpt-v';v.innerHTML=`<img alt="Trade screenshot" src="${src}">`;v.onclick=()=>v.remove();document.body.appendChild(v)}
+function alertBox(t){const m=$('#recMsg');if(m)m.textContent=t}
 $('#recParse').onclick=()=>{
+  shotData=null;$('#recShotImg').hidden=true;
   const nm=$('#recNew').value.trim()||$('#recInv').value,names=invNames();
   if($('#recMode')&&$('#recMode').value==='trade'){
     const L=parseLogs($('#recText').value),buy=L.filter(r=>r.type==='dep'&&/^Bought/.test(r.desc)),sell=L.filter(r=>r.type==='wd'&&/^Sold/.test(r.desc));
@@ -1452,8 +1499,9 @@ $('#recParse').onclick=()=>{
 };
 $('#recApply').onclick=()=>{
   let n=0,moved=0;for(const r of recRows){if(!r.on||!(r.amt>0)||!r.name)continue;let ym=ymOfTs(r.ts);if(ym<DATA.cur){ym=DATA.cur;moved++}
-    (DATA.tx=DATA.tx||[]).push({id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.kind?{kind:r.kind}:{}),...(r.name==='39th'&&$('#recShell').value?{shell:$('#recShell').value}:{})});n++}
-  recRows=[];$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();
+    let rc=null;if(r.shot&&shotData){rc=Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);pendRcpt[rc]={img:shotData};LS.set('tst_rcpt',pendRcpt)}
+    (DATA.tx=DATA.tx||[]).push({...(rc?{rcpt:rc}:{}),id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.kind?{kind:r.kind}:{}),...(r.name==='39th'&&$('#recShell').value?{shell:$('#recShell').value}:{})});n++}
+  recRows=[];shotData=null;$('#recShotImg').hidden=true;$('#recShotMsg').textContent='For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.';$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();
 };
 $('#pubNow').onclick=()=>publishNow('manual update');
 $('#ghSave').onclick=()=>{const v=$('#ghTok').value.trim();if(v&&!v.startsWith('•')){gh=v;LS.set('tst_gh',gh);pubMsg='';markDirty();publishNow('first update')}renderPub()};
@@ -1471,6 +1519,7 @@ document.addEventListener('click',async e=>{
   const ld=e.target.closest('[data-ldel]');if(ld){const n=ld.dataset.ldel,h=DATA.hist[n];if(h){const i=h.findIndex(x=>x[0]===DATA.cur);if(i>=0)h.splice(i,1)}DATA.tx=(DATA.tx||[]).filter(t=>!(t.name===n&&t.ym===DATA.cur));changed();return}
   const rp=e.target.closest('[data-repaid]');if(rp){const l=DATA.loans[+rp.dataset.repaid];if(!l||!confirm(`Record that ${l.who} repaid ${big(l.amt)}? It goes back into ${l.from}'s balance.`))return;
     (DATA.tx=DATA.tx||[]).push({id:Math.random().toString(36).slice(2,10),ts:Math.floor(Date.now()/1e3),ym:DATA.cur,name:l.from,type:'dep',amt:l.amt,fee:0,desc:`${l.who} repaid a loan`});DATA.loans.splice(+rp.dataset.repaid,1);changed();return}
+  const rv=e.target.closest('[data-rcpt]');if(rv){e.preventDefault();showRcpt(rv.dataset.rcpt);return}
   const xd=e.target.closest('[data-txdel]');if(xd){DATA.tx=(DATA.tx||[]).filter(t=>t.id!==xd.dataset.txdel);changed();return}
   const st=e.target.closest('[data-star]');if(st){const id=st.dataset.star;watch.has(id)?watch.delete(id):watch.add(id);LS.set('tst_watch',[...watch]);renderBoard(holdings());return}
   const th=e.target.closest('#board th[data-k]');if(th){const k=th.dataset.k;if(k==='star'||k==='tr')return;if(sortK===k)sortD=-sortD;else{sortK=k;sortD=k==='ac'?1:-1}LS.set('tst_sort',sortK);LS.set('tst_sortd',sortD);renderBoard(holdings());return}
