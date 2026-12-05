@@ -1122,7 +1122,9 @@ async function pullData(){ // take the published records if they're newer than t
   try{
     const r=await fetch(RAW+'records.json?t='+Date.now(),{cache:'no-store'});
     if(r.ok){const box=await r.json();let j;try{j=await FUNDCORE.unlock(box,k)}catch(e){dataMsg='!The fund records are locked with a different Torn API key than the one saved in this browser.';return false}
-      dataMsg='';remoteSeen=Math.max(remoteSeen,j.updated||0);if(j&&j.v&&(j.updated||0)>(DATA.updated||0)){DATA=j;LS.set('tst_data',DATA);return true}return false}
+      // take the published records when they're newer than this browser's copy, or when they changed elsewhere and this browser has nothing unsaved
+      dataMsg='';const ru=j.updated||0,dirty=LS.get('tst_pubDirty',false),take=j&&j.v&&ru!==(DATA.updated||0)&&(ru>(DATA.updated||0)||(ru>remoteSeen&&!dirty));
+      remoteSeen=Math.max(remoteSeen,ru);LS.set('tst_remoteSeen',remoteSeen);if(take){DATA=j;LS.set('tst_data',DATA);return true}return false}
     if(r.status===404&&!DATA.empty){markDirty();return false}
     if(DATA.empty){const o=await fetch(RAW+'data.json?t='+Date.now(),{cache:'no-store'});if(o.ok){const j=await o.json();if(j&&j.v){DATA=j;LS.set('tst_data',DATA);markDirty();return true}}}
   }catch(e){}
@@ -1476,7 +1478,7 @@ setInterval(tick,1000);
 window.addEventListener('hashchange',route);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&Date.now()>nextAt)refresh()});
 
-initLayout();route();render();pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+initLayout();route();render();const syncRecords=()=>pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}});setInterval(syncRecords,120e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
