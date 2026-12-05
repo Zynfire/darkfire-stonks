@@ -95,6 +95,13 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--hi)}tr.sel{b
 .movebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px 18px;border:1px solid rgba(255,79,134,.7);border-left:4px solid var(--dn);border-radius:4px;background:linear-gradient(90deg,rgba(255,79,134,.22),rgba(255,79,134,.06));color:var(--ink);font:600 17px Rajdhani,sans-serif;letter-spacing:.03em}
 .movebar b{color:#ff8fb0;letter-spacing:.08em}.movebar .sp{flex:1}.movebar .btn{min-height:34px}
 nav a.alert::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--dn);margin-left:7px;box-shadow:0 0 8px var(--dn)}
+.shells{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.shell{position:relative;padding:14px 16px 14px 18px;border:1px solid var(--line);border-radius:4px;background:rgba(0,0,0,.25);overflow:hidden}
+.shell::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--sc)}
+.shell span{display:block;font:700 15px Orbitron,sans-serif;letter-spacing:.1em;color:var(--sc)}
+.shell strong{display:block;margin:6px 0 4px;font:700 30px/1.1 Rajdhani,sans-serif;color:var(--ink)}
+.shell small{display:block;color:var(--mut);font-size:14px}
+.sbar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 4px;background:rgba(255,255,255,.06)}.sbar i{display:block;height:100%}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font:600 14px Rajdhani,sans-serif;color:var(--mut)}.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .card{position:relative;border:1px solid var(--line2);border-radius:4px;padding:14px;background:linear-gradient(180deg,rgba(56,232,255,.07),rgba(56,232,255,.01))}
@@ -192,6 +199,12 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
     <div class="chead"><h2 style="margin:0">Monthly fund return</h2><span class="sp"></span><span class="note" style="margin:0">Net gain divided by the money in the fund that month. From December 2026, gains count at today’s value, sold or not; earlier months count only sold shares.</span></div>
     <div class="fig s"><svg id="roiChart" role="img" aria-label="Monthly return chart"></svg></div>
   </div>
+  <div class="panel" data-pid="f-shells" data-title="Shell contributions">
+    <div class="chead"><h2 style="margin:0">Lifetime contributions by shell</h2><span class="sp"></span><span class="note" style="margin:0">Money each 39th shell has put into the fund, minus withdrawals</span></div>
+    <div class="shells" id="shells"></div>
+    <div class="sbar" id="shellBar"></div>
+    <p class="note" id="shellNote"></p>
+  </div>
   <div class="panel" data-pid="m-hold" data-title="Your trading holdings" id="holdP" hidden><h2>Your trading holdings</h2><div class="scroll"><table id="hold"></table></div></div>
   <div class="panel" data-pid="m-board" data-title="Market board">
     <div class="tools"><h2 style="margin:0">Market board</h2><span class="sp"></span><input id="q" type="search" placeholder="Filter by name or acronym" aria-label="Filter stocks"></div>
@@ -278,7 +291,7 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
   <div class="panel" data-pid="inv-rec" data-title="Record deposits and withdrawals">
     <h2>Record deposits and withdrawals</h2>
     <p class="note" style="margin-top:0">Paste lines from your Torn log any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal. Deposits start earning right away.</p>
-    <div class="inputs"><label>Investor<select id="recInv"></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
+    <div class="inputs"><label>Investor<select id="recInv"></select></label><label id="recShellW" hidden>39th shell<select id="recShell"><option value="">None</option><option>X</option><option>OG</option><option>H</option><option>W</option><option>R</option></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
     <textarea id="recText" rows="5" placeholder="Paste Torn log lines here, one per line"></textarea>
     <div class="row" style="margin-top:8px"><button class="btn" id="recParse">Read lines</button><button class="btn pri" id="recApply" hidden>Add to ledger</button><span class="note" id="recMsg" style="margin:0;align-self:center"></span></div>
     <div class="scroll" style="margin-top:10px"><table id="recPrev"></table></div>
@@ -837,7 +850,7 @@ function renderFund(){
   $('#ledgerNote').textContent=(mtd?`Return ${pct(mtd.roi)} applied evenly to the money earning this month. `:'Connect your API key to work out this month\'s return. ')+'Record deposits and withdrawals on the Investors tab; edit a start-of-month balance only to correct it. '+(DATA.residual?DATA.residual+'’s balance now is what the trading shares are worth today minus everyone else’s balance.':'')+'';
   $('#closeMonth').hidden=!(mtd&&mtd.ended);
   $('#loans').innerHTML=(DATA.loans||[]).length?'<b>Loans out</b> (already taken out of the lender’s balance; click Repaid when it comes back):<br>'+DATA.loans.map((l,i)=>`${esc(l.who)} owes ${esc(big(l.amt))} to ${esc(l.from)} (since ${esc(new Date(l.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}) <button class="btn" data-repaid="${i}" style="min-height:28px;padding:2px 10px">Repaid</button>`).join('<br>'):'';
-  drawRoi();renderRecap();
+  drawRoi();renderRecap();renderShells();
 }
 function drawRoi(){
   const s=$('#roiChart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
@@ -965,6 +978,25 @@ function drawVs(R){
     if(r.ym.endsWith('-01')||i===0)o+=`<text x="${x+bw/2}" y="${Ht-6}" text-anchor="middle">${esc(r.ym.endsWith('-01')?r.ym.slice(0,4):ymL(r.ym))}</text>`});
   s.innerHTML=o;
   hover(s,R.map((_,i)=>P.l+i*bw+bw/2),i=>{const r=R[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(ymL(r.ym))}${r.live?' (so far)':''}</div>`+tipRow('Your fund',pct(r.you),'var(--cy)')+tipRow('The model',pct(r.model),'var(--vi)')+tipRow('Difference',(r.you-r.model>=0?'+':'')+((r.you-r.model)*100).toFixed(2)+'%')}});
+}
+
+/* ---------- 39th shells ---------- */
+const SHELLS=[['X','#4da3ff'],['OG','#2dffb0'],['H','#ff4f86'],['W','#a78bff'],['R','#f4f7ff']];
+function shellRows(){
+  const by={};for(const[n]of SHELLS)by[n]=[];
+  for(const[n,list]of Object.entries(DATA.shells||{}))(by[n]=by[n]||[]).push(...list.map(([d,a])=>({d,a})));
+  for(const t of DATA.tx||[])if(t.shell){const d=new Date(t.ts*1e3).toISOString().slice(0,10);(by[t.shell]=by[t.shell]||[]).push({d,a:t.type==='dep'?t.amt:-(t.amt+(t.fee||0))})}
+  const now=new Date(),cm=now.getUTCFullYear()*12+now.getUTCMonth();
+  return SHELLS.map(([n,c])=>{const L=(by[n]||[]).sort((x,y)=>x.d<y.d?-1:1),tot=L.reduce((a,x)=>a+x.a,0),dep=L.filter(x=>x.a>0).reduce((a,x)=>a+x.a,0);
+    const f=L[0]&&L[0].d,fm=f?(+f.slice(0,4))*12+(+f.slice(5,7)-1):null,months=fm!=null?cm-fm+1:0;
+    return{n,c,tot,dep,wd:dep-tot,first:f,months,avg:months?tot/months:0,last:L.filter(x=>x.a>0).at(-1)}});
+}
+function renderShells(){
+  const el=$('#shells');if(!el)return;const R=shellRows(),all=R.reduce((a,r)=>a+Math.max(0,r.tot),0);
+  el.innerHTML=R.map(r=>`<div class="shell" style="--sc:${r.c}"><span>${esc(r.n)}</span><strong>${esc(big(r.tot))}</strong>`+
+    (r.months?`<small>Average ${esc(big(r.avg))} a month</small><small>Since ${esc(new Date(r.first+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}))}</small>`+(r.wd>1e6?`<small>Withdrawn ${esc(big(r.wd))}</small>`:'')+(r.last?`<small>Last ${esc(big(r.last.a))} on ${esc(new Date(r.last.d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</small>`:''):'<small>No contributions recorded yet</small>')+`</div>`).join('');
+  $('#shellBar').innerHTML=R.filter(r=>r.tot>0).map(r=>`<i style="width:${(r.tot/all*100).toFixed(2)}%;background:${r.c}" title="${esc(r.n)} ${esc((r.tot/all*100).toFixed(1))}%"></i>`).join('');
+  $('#shellNote').textContent=`${big(all)} from the shells in total. Averages run from each shell's first contribution through this month. When you record a 39th deposit or withdrawal, pick the shell so it's counted here.`;
 }
 function monthsAhead(c){ // calendar months where the strategy beat holding every stock
   const last={};for(const p of c){const d=new Date(p.t*1e3),k=d.getUTCFullYear()*12+d.getUTCMonth();last[k]=p}
@@ -1397,6 +1429,8 @@ $('#closeMonth').onclick=async()=>{
   showMsg(`Closed ${ymL(prev)} at ${pct(DATA.months.at(-1)[3]/100)} and started ${ymL(DATA.cur)}.`,false);
 };
 if($('#recMode'))$('#recMode').onchange=()=>{const t=$('#recMode').value==='trade';$('#recModeNote').hidden=!t;if(t){const df=invNames().find(n=>/^(df|darkfire)$/i.test(n));if(df)$('#recInv').value=df}};
+$('#recInv').addEventListener('change',()=>{$('#recShellW').hidden=$('#recInv').value!=='39th'});
+const shellFix=()=>{$('#recShellW').hidden=$('#recInv').value!=='39th'};setTimeout(shellFix,0);
 $('#recParse').onclick=()=>{
   const nm=$('#recNew').value.trim()||$('#recInv').value,names=invNames();
   if($('#recMode')&&$('#recMode').value==='trade'){
@@ -1412,7 +1446,7 @@ $('#recParse').onclick=()=>{
 };
 $('#recApply').onclick=()=>{
   let n=0,moved=0;for(const r of recRows){if(!r.on||!(r.amt>0)||!r.name)continue;let ym=ymOfTs(r.ts);if(ym<DATA.cur){ym=DATA.cur;moved++}
-    (DATA.tx=DATA.tx||[]).push({id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.kind?{kind:r.kind}:{})});n++}
+    (DATA.tx=DATA.tx||[]).push({id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.kind?{kind:r.kind}:{}),...(r.name==='39th'&&$('#recShell').value?{shell:$('#recShell').value}:{})});n++}
   recRows=[];$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();
 };
 $('#pubNow').onclick=()=>publishNow('manual update');
