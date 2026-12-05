@@ -16,8 +16,7 @@
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
 body{margin:0;color:var(--ink);font:15px/1.5 "Exo 2",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;min-height:100vh;
-background:radial-gradient(1100px 520px at 85% -8%,rgba(56,232,255,.14),transparent 62%),radial-gradient(900px 600px at -12% 108%,rgba(155,140,255,.13),transparent 60%),
-linear-gradient(rgba(90,200,255,.045) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(90,200,255,.045) 1px,transparent 1px) 0 0/44px 44px,var(--bg)}
+background:transparent}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);z-index:50}
 .band{padding:16px max(4vw,14px)}
 header{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px max(4vw,14px);background:rgba(4,8,18,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
@@ -110,6 +109,9 @@ nav a.alert::after{content:"";width:8px;height:8px;border-radius:50%;background:
 .panel h2,.intro-h h2{font:700 24px Rajdhani,sans-serif;letter-spacing:.08em;color:var(--cy);text-shadow:0 0 14px color-mix(in srgb,var(--cy) 55%,transparent),0 0 2px color-mix(in srgb,var(--cy) 40%,transparent)}
 .panel h2[style*="font-size:16px"]{font-size:17px!important;color:var(--ink);text-shadow:none;letter-spacing:.06em}
 @media(max-width:600px){.panel h2,.intro-h h2{font-size:21px}}
+#simbg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;opacity:.9}
+html{background:radial-gradient(1100px 520px at 85% -8%,rgba(56,232,255,.14),transparent 62%),radial-gradient(900px 600px at -12% 108%,rgba(155,140,255,.13),transparent 60%),
+linear-gradient(rgba(90,200,255,.045) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(90,200,255,.045) 1px,transparent 1px) 0 0/44px 44px,var(--bg)}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font:600 14px Rajdhani,sans-serif;color:var(--mut)}.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .card{position:relative;border:1px solid var(--line2);border-radius:4px;padding:14px;background:linear-gradient(180deg,rgba(56,232,255,.07),rgba(56,232,255,.01))}
@@ -168,6 +170,34 @@ table.hist th,table.hist td{padding:12px 16px}table.hist td{font-size:18px}table
 
 @media(max-width:600px){header h1{font-size:18px}.hide-s{display:none}th,td{padding:7px 6px}td input{width:130px}}
 </style></head><body>
+<canvas id="simbg" aria-hidden="true"></canvas>
+<script>
+/* background: slow data streams down the grid, an occasional scan line, and grid cells that blink on. Kept faint so it only shows through the glass panels. */
+(()=>{const cv=document.getElementById('simbg');if(!cv||!cv.getContext)return;const g=cv.getContext('2d');
+const still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,CELL=44,GL='0123456789ABCDEF$%+-.:';
+let W=0,H=0,dpr=1,streams=[],cells=[],rgb='56,232,255',last=0,scanT=0,acc=0;
+const pick=()=>GL[Math.floor(Math.random()*GL.length)];
+function color(){const v=getComputedStyle(document.documentElement).getPropertyValue('--cy').trim();const m=v.match(/^#?([0-9a-f]{6})$/i);if(m){const n=parseInt(m[1],16);rgb=`${n>>16&255},${n>>8&255},${n&255}`}}
+function stream(y){const len=5+Math.floor(Math.random()*10);return{x:(Math.floor(Math.random()*Math.ceil(W/CELL))+.5)*CELL,y:y??-Math.random()*H,v:14+Math.random()*30,len,ch:Array.from({length:len},pick),a:.10+Math.random()*.14,t:0}}
+function size(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+  const n=Math.round(W/CELL*.22);streams=Array.from({length:n},()=>stream(Math.random()*H*1.2-H*.2));color()}
+function frame(now){const dt=Math.min(.1,(now-last)/1e3||0);last=now;acc+=dt;
+  if(document.hidden){requestAnimationFrame(frame);return}
+  if(acc<1/30&&!still){requestAnimationFrame(frame);return}const step=acc;acc=0;
+  g.clearRect(0,0,W,H);g.font='11px "Share Tech Mono",ui-monospace,monospace';g.textAlign='center';
+  // blinking grid cells
+  if(Math.random()<step*.9)cells.push({x:Math.floor(Math.random()*W/CELL)*CELL,y:Math.floor(Math.random()*H/CELL)*CELL,t:0,d:1.6+Math.random()*1.8});
+  cells=cells.filter(c=>(c.t+=step)<c.d);for(const c of cells){const k=Math.sin(Math.PI*c.t/c.d);g.fillStyle=`rgba(${rgb},${.045*k})`;g.fillRect(c.x+1,c.y+1,CELL-1,CELL-1);g.strokeStyle=`rgba(${rgb},${.12*k})`;g.strokeRect(c.x+.5,c.y+.5,CELL,CELL)}
+  // data streams
+  for(const s of streams){s.y+=s.v*step;s.t+=step;if(s.t>.35){s.t=0;s.ch[Math.floor(Math.random()*s.len)]=pick()}
+    for(let i=0;i<s.len;i++){const y=s.y-i*15;if(y<-15||y>H+15)continue;const f=1-i/s.len;g.fillStyle=`rgba(${rgb},${(s.a*f*(i?1:1.6)).toFixed(3)})`;g.fillText(s.ch[i],s.x,y)}
+    if(s.y-s.len*15>H)Object.assign(s,stream())}
+  // slow scan line, once every ~16 seconds
+  scanT=(scanT+step)%16;const sy=scanT/16*(H+240)-120,gr=g.createLinearGradient(0,sy-120,0,sy+12);gr.addColorStop(0,`rgba(${rgb},0)`);gr.addColorStop(.92,`rgba(${rgb},.035)`);gr.addColorStop(1,`rgba(${rgb},.09)`);g.fillStyle=gr;g.fillRect(0,sy-120,W,132);
+  if(!still)requestAnimationFrame(frame)}
+addEventListener('resize',()=>{clearTimeout(size.t);size.t=setTimeout(size,150)});setInterval(color,2000);
+size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
+</script>
 <header>
   <h1>39th Street <b>Stock</b> Fund</h1>
   <nav><a href="#fund" data-v="fund">Fund</a><a href="#picks" data-v="picks">Picks</a><a href="#investors" data-v="investors">Investors</a></nav>
