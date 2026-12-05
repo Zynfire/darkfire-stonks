@@ -1200,10 +1200,12 @@ function applySettings(){ // bring this browser in line with the synced settings
   return true}
 
 let dataMsg='',remoteSeen=LS.get('tst_remoteSeen',0);
+// the records, always current: GitHub's API (with the token) instead of raw.githubusercontent.com, whose cache can serve a copy minutes old
+function fetchRecords(){return gh?fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/investors/records.json?ref=main',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'}).then(r=>r.ok?r:fetch(RAW+'records.json?t='+Date.now(),{cache:'no-store'})):fetch(RAW+'records.json?t='+Date.now(),{cache:'no-store'})}
 async function pullData(){ // take the published records if they're newer than this browser's
   const k=typeof key!=='undefined'?key:'';if(!k)return false;
   try{
-    const r=await fetch(RAW+'records.json?t='+Date.now(),{cache:'no-store'});
+    const r=await fetchRecords();
     if(r.ok){const box=await r.json();let j;try{j=await FUNDCORE.unlock(box,k)}catch(e){dataMsg='!The fund records are locked with a different Torn API key than the one saved in this browser.';return false}
       // take the published records when they're newer than this browser's copy, or when they changed elsewhere and this browser has nothing unsaved
       dataMsg='';const ru=j.updated||0,dirty=LS.get('tst_pubDirty',false),take=j&&j.v&&ru!==(DATA.updated||0)&&(ru>(DATA.updated||0)||(ru>remoteSeen&&!dirty));
@@ -1347,7 +1349,7 @@ function drawInvRoi(){
   let o='';for(const g of[0,.01,.02,.03])if(g<=hi)o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--line)"/><text x="${P.l-4}" y="${Y(g)+4}" text-anchor="end">${g*100}%</text>`;
   rows.forEach((r,i)=>{const x=P.l+i*bw;o+=`<rect x="${x+bw*.15}" y="${Math.min(Y(r.v),Y(0))}" width="${bw*.7}" height="${Math.abs(Y(r.v)-Y(0))||1}" rx="2" fill="${r.live?'var(--cy)':r.v>=0?'var(--up)':'var(--dn)'}" opacity="${r.live?.55:.8}"/>`;if(r.ym.endsWith('-01')||i===0)o+=`<text x="${x+bw/2}" y="${Ht-6}" text-anchor="middle">${esc(r.ym.endsWith('-01')?r.ym.slice(0,4):ymL(r.ym))}</text>`});
   s.innerHTML=o;
-  hover(s,rows.map((_,i)=>P.l+i*bw+bw/2),i=>{const r=rows[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(ymL(r.ym))}${r.live?' (so far)':''}</div>`+tipRow('Fund return',pct(r.v))+(r.g!=null?tipRow('Fund gain',big(r.g)):'')+(r.st?tipRow('Fund size',big(r.st)):'')}});
+  hover(s,rows.map((_,i)=>P.l+i*bw+bw/2),i=>{const r=rows[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(ymL(r.ym))}${r.live?' (so far)':''}</div>`+tipRow('Fund return',pct(r.v))+(r.g!=null?tipRow('Fund gain',big(r.g)):'')}});
 }
 function redrawInv(){if(!IM)return;drawInvFund();drawInvChart(IM.people.find(x=>x.n===invSel));drawProj($('#projChart')._pts);drawInvRoi()}
 document.addEventListener('click',e=>{
@@ -1428,7 +1430,7 @@ async function publishNow(reason){
   if(!key){pubMsg='!Add your Torn API key first; it locks the fund records.';renderPub();return false}
   try{
     // someone else (the month close, or another device) may have saved newer records since this browser last loaded them
-    {const r=await fetch(RAW+'records.json?t='+Date.now(),{cache:'no-store'});if(r.ok){let rem=null;try{rem=await FUNDCORE.unlock(await r.json(),key)}catch(e){}
+    {const r=await fetchRecords();if(r.ok){let rem=null;try{rem=await FUNDCORE.unlock(await r.json(),key)}catch(e){}
       if(rem&&(rem.updated||0)>remoteSeen&&(rem.updated||0)!==(DATA.updated||0)&&LS.get('tst_recDirty',false)&&recSig(rem)===LS.get('tst_baseSig','')){mergeSettings(DATA,rem);DATA.updated=Date.now();LS.setLocal('tst_data',DATA);remoteSeen=rem.updated;applySettings();render()}
       else if(rem&&(rem.updated||0)>remoteSeen&&(rem.updated||0)!==(DATA.updated||0)&&!LS.get('tst_recDirty',false)){mergeSettings(rem,DATA);DATA=rem;DATA.updated=Date.now();LS.setLocal('tst_data',DATA);remoteSeen=rem.updated;applySettings();render()}
       else if(rem&&(rem.updated||0)>remoteSeen&&(rem.updated||0)!==(DATA.updated||0)){DATA=rem;LS.set('tst_data',DATA);remoteSeen=rem.updated;LS.set('tst_remoteSeen',remoteSeen);pubDirty=false;LS.set('tst_pubDirty',false);render();

@@ -504,7 +504,7 @@ function drawInvRoi(){
   let o='';for(const g of[0,.01,.02,.03])if(g<=hi)o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--line)"/><text x="${P.l-4}" y="${Y(g)+4}" text-anchor="end">${g*100}%</text>`;
   rows.forEach((r,i)=>{const x=P.l+i*bw;o+=`<rect x="${x+bw*.15}" y="${Math.min(Y(r.v),Y(0))}" width="${bw*.7}" height="${Math.abs(Y(r.v)-Y(0))||1}" rx="2" fill="${r.live?'var(--cy)':r.v>=0?'var(--up)':'var(--dn)'}" opacity="${r.live?.55:.8}"/>`;if(r.ym.endsWith('-01')||i===0)o+=`<text x="${x+bw/2}" y="${Ht-6}" text-anchor="middle">${esc(r.ym.endsWith('-01')?r.ym.slice(0,4):ymL(r.ym))}</text>`});
   s.innerHTML=o;
-  hover(s,rows.map((_,i)=>P.l+i*bw+bw/2),i=>{const r=rows[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(ymL(r.ym))}${r.live?' (so far)':''}</div>`+tipRow('Fund return',pct(r.v))+(r.g!=null?tipRow('Fund gain',big(r.g)):'')+(r.st?tipRow('Fund size',big(r.st)):'')}});
+  hover(s,rows.map((_,i)=>P.l+i*bw+bw/2),i=>{const r=rows[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(ymL(r.ym))}${r.live?' (so far)':''}</div>`+tipRow('Fund return',pct(r.v))+(r.g!=null?tipRow('Fund gain',big(r.g)):'')}});
 }
 function redrawInv(){if(!IM)return;drawInvFund();drawInvChart(IM.people.find(x=>x.n===invSel));drawProj($('#projChart')._pts);drawInvRoi()}
 document.addEventListener('click',e=>{
