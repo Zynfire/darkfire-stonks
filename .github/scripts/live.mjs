@@ -47,7 +47,7 @@ if(D&&now>=monthTs(ymAdd(D.cur,1))+3600){
     const s=monthTs(D.cur),e=monthTs(ymAdd(D.cur,1));
     let V=await savedValue(D.cur,e-1800);
     if(V==null)V=await tradingCost();if(V==null)throw new Error('Could not value the fund to close the month');
-    const b=FUNDCORE.monthState(D,null).base,g=V-b+xw(D.cur,e);
+    const b=FUNDCORE.monthState(D,null).work,g=V-b+xw(D.cur,e);
     console.log(`Closing ${D.cur}`);FUNDCORE.closeMonth(D,b?g/b:0,g,V);
   }
   const files=await FUNDCORE.publishFiles(D,KEY);files['investors/records.json']=await FUNDCORE.lock(D,KEY);
@@ -64,7 +64,7 @@ let V=null;
 if(ended)V=await savedValue(F.cur,mEnd-1800);
 if(V==null){V=await tradingCost();if(V!=null&&!ended)fs.writeFileSync('nav-state.json',JSON.stringify({ym:F.cur,v:V,at:now}))}
 if(V==null){console.log('Could not value the fund this round');process.exit(0)}
-const gain=V-F.base+xw(F.cur,tS),base=F.base;
+const gain=V-F.base-(F.dep||0)+xw(F.cur,tS),base=F.base+(F.dep||0);  // F.dep = deposits waiting for next month (still invested)
 // other places to keep money in Torn, for the investor page's comparison card
 async function compare(){
   const out={cayman:{mo:.005,max:.00675},at:Date.now()};
