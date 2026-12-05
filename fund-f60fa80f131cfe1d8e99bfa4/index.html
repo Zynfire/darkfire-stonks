@@ -107,6 +107,9 @@ nav a.alert::after{content:"";width:8px;height:8px;border-radius:50%;background:
 .shot img{max-height:70px;max-width:160px;border:1px solid var(--line);border-radius:3px}
 .rcpt-v{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.8);padding:20px;cursor:zoom-out}
 .rcpt-v img{max-width:100%;max-height:100%;border:1px solid var(--line2);border-radius:4px}
+.panel h2,.intro-h h2{font:700 24px Rajdhani,sans-serif;letter-spacing:.08em;color:var(--cy);text-shadow:0 0 14px color-mix(in srgb,var(--cy) 55%,transparent),0 0 2px color-mix(in srgb,var(--cy) 40%,transparent)}
+.panel h2[style*="font-size:16px"]{font-size:17px!important;color:var(--ink);text-shadow:none;letter-spacing:.06em}
+@media(max-width:600px){.panel h2,.intro-h h2{font-size:21px}}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font:600 14px Rajdhani,sans-serif;color:var(--mut)}.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .card{position:relative;border:1px solid var(--line2);border-radius:4px;padding:14px;background:linear-gradient(180deg,rgba(56,232,255,.07),rgba(56,232,255,.01))}
@@ -148,7 +151,7 @@ body.compact .band{padding:10px max(3vw,10px)}body.compact .panel{padding:36px 1
 .intro::before,.intro::after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--cy);opacity:.7;pointer-events:none}
 .intro::before{top:-1px;left:-1px;border-right:0;border-bottom:0}.intro::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
 .intro-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.intro-h h2{margin:0;font-size:22px}.intro-h p{margin:0;color:var(--mut);font-size:15px}
+.intro-h h2{margin:0}.intro-h p{margin:0;color:var(--mut);font-size:15px}
 .intro-g{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .intro-g li{display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:rgba(0,0,0,.22);border:1px solid var(--line);border-top:2px solid var(--cy);border-radius:4px}
 .intro-g .ix{font:700 13px Orbitron,sans-serif;color:var(--cy);letter-spacing:.12em;opacity:.85}
@@ -1405,11 +1408,13 @@ function setStatus(t,state){$('#dot').className='dot '+(state??'');$('#status').
 function tick(){const b=$('#status').dataset.base||'';let t=b;if(b==='Live'){t=paused?'Paused':`Live${demo?' (sample data)':''} · updated ${ago(Date.now()-lastAt)} ago`;if(paused)$('#dot').className='dot off'}$('#status').textContent=t}
 function schedule(){clearTimeout(timer);if(paused)return;nextAt=Date.now()+ivl*1e3;timer=setTimeout(async()=>{await refresh()},ivl*1e3)}
 function showMsg(t,bad){const m=$('#msg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(bad?' bad':'')}
+if('scrollRestoration' in history)history.scrollRestoration='manual';
 function route(){
   view=['fund','picks','investors'].includes(location.hash.slice(1))?location.hash.slice(1):'fund';
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
-  requestAnimationFrame(redrawAll);
+  window.scrollTo({top:0,left:0,behavior:'instant'});
+  requestAnimationFrame(()=>{redrawAll();window.scrollTo({top:0,left:0,behavior:'instant'})});
   if(key||demo)updateMtd();
 }
 
@@ -1452,13 +1457,29 @@ function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=
 function shrink(img,max,q){const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 let tessP=null;
 function tess(){return tessP||(tessP=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=()=>ok(window.Tesseract);sc.onerror=()=>{tessP=null;no(new Error('could not load the text reader'))};document.head.appendChild(sc)}))}
-function readShotText(txt){ // amount, sender and Torn time from the screenshot's text
-  const t=txt.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0'),nums=[];let m;const re=/(?:\$|S|\b)\s?(\d{1,3}(?:[,.]\d{3}){1,4})(?!\d)/g;
-  while(m=re.exec(t)){const v=+m[1].replace(/[,.]/g,'');if(v>=1e5)nums.push(v)}
-  const amt=nums.length?Math.max(...nums):0,names=invNames(),low=t.toLowerCase();
-  const who=names.filter(n=>n.length>2).sort((a,b)=>b.length-a.length).find(n=>low.includes(n.toLowerCase()))||null;
-  let ts=Math.floor(Date.now()/1e3);if(m=t.match(/(\d{1,2}):(\d{2}):(\d{2})\s*[-–]\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})/)){const y=+m[6]<100?2000+ +m[6]:+m[6],v=Date.UTC(y,+m[5]-1,+m[4],+m[1],+m[2],+m[3])/1e3;if(v>0&&v<=ts+86400)ts=v}
-  return{amt,who,ts}}
+const SHELL_WORDS=[['X',/killers?\s*x\b/i],['R',/reapers?/i],['H',/healers?/i],['W',/warriors?/i],['OG',/\bkillers?\b(?!\s*x)/i]];
+function readShotText(txt){ // amount, sender, shell and Torn time from a trade screenshot's text
+  const t=txt.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0'),low=t.toLowerCase(),names=invNames();let m;
+  // amount: "<player> added $X to the trade", else "Total value: $X", else the largest amount shown
+  let amt=0,player=null;
+  const ad=[...t.matchAll(/([A-Za-z0-9_\-]{2,20})\s+added\s+[$S]?\s?(\d{1,3}(?:[,.]\d{3}){1,4})(?!\d)/g)];
+  if(ad.length){amt=ad.reduce((a,x)=>a+ +x[2].replace(/[,.]/g,''),0);player=ad[0][1]}
+  if(!amt&&(m=t.match(/total value:?\s*[$S]?\s?(\d{1,3}(?:[,.]\d{3}){1,4})/i)))amt=+m[1].replace(/[,.]/g,'');
+  if(!amt){const nums=[];const re=/(?:\$|S|\b)\s?(\d{1,3}(?:[,.]\d{3}){1,4})(?!\d)/g;while(m=re.exec(t)){const v=+m[1].replace(/[,.]/g,'');if(v>=1e5)nums.push(v)}amt=nums.length?Math.max(...nums):0}
+  if(!player&&(m=t.match(/^\s*([A-Za-z0-9_\-]{2,20})['’]s items traded/im)))player=m[1];
+  if(player&&/^darkfire$/i.test(player))player=null;
+  // message the sender typed in the trade chat
+  const msgM=player?t.match(new RegExp(player.replace(/[-]/g,'\\-')+'\\s+says:?\\s*(.+)','i')):t.match(/says:?\s*(.+)/i),msg=msgM?msgM[1].trim().slice(0,120):'';
+  // shell: named in the message, else remembered for this player
+  let shell=null;for(const[c,re]of SHELL_WORDS)if(re.test(msg)){shell=c;break}
+  const known=(DATA.shellPlayers||{})[player&&player.toLowerCase()];if(!shell&&known)shell=known;
+  let who=null;if(shell)who=names.find(n=>n==='39th')||null;
+  if(!who)who=names.filter(n=>n.length>2).sort((a,b)=>b.length-a.length).find(n=>low.includes(n.toLowerCase())&&!/^darkfire$/i.test(n))||null;
+  // time: when the trade was accepted, else the latest time in the log
+  const now=Math.floor(Date.now()/1e3),times=[];const tre=/(\d{1,2}):(\d{2}):(\d{2})\s*[-–]\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})(.{0,60})/g;
+  while(m=tre.exec(t)){const y=+m[6]<100?2000+ +m[6]:+m[6],v=Date.UTC(y,+m[5]-1,+m[4],+m[1],+m[2],+m[3])/1e3;if(v>0&&v<=now+86400)times.push({v,acc:/accepted/i.test(m[7])})}
+  const acc=times.find(x=>x.acc),ts=acc?acc.v:times.length?Math.max(...times.map(x=>x.v)):now;
+  return{amt,who,ts,player,shell,msg}}
 async function takeShot(file){
   if(!file||!/^image\//.test(file.type))return;const msg=$('#recShotMsg');
   const url=URL.createObjectURL(file);let img;try{img=await loadImg(url)}catch(e){msg.textContent='That file could not be opened as an image.';return}
@@ -1469,8 +1490,9 @@ async function takeShot(file){
   try{const T=await tess(),c=document.createElement('canvas'),k=Math.max(1,Math.min(2.5,1800/img.width));c.width=img.width*k;c.height=img.height*k;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(img,0,0,c.width,c.height);
     const r=await T.recognize(c,'eng'),f=readShotText(r.data.text||''),row=recRows[0];
     if(!row||!row.shot)return;
-    if(f.amt){row.amt=f.amt;row.on=true}if(f.who){row.name=f.who;row.desc=`Trade from ${f.who} (screenshot)`;$('#recInv').value=f.who;shellFix()}row.ts=f.ts;
-    msg.textContent=f.amt?`Read ${big(f.amt)}${f.who?' from '+f.who:''}. Check the amount and investor below, then add to the ledger.`:'Couldn’t find an amount in the screenshot. Type it in the row below, tick it, then add to the ledger.';
+    if(f.amt){row.amt=f.amt;row.on=true}if(f.who){row.name=f.who;$('#recInv').value=f.who;shellFix()}if(f.shell&&row.name==='39th')$('#recShell').value=f.shell;
+    row.player=f.player;row.desc=`Trade from ${f.player||f.who||'?'}${f.msg?': '+f.msg:''}`;row.ts=f.ts;
+    msg.textContent=f.amt?`Read ${big(f.amt)}${f.player?' from '+f.player:''}${f.who?' for '+f.who:''}${f.shell&&row.name==='39th'?' ('+shellName(f.shell)+')':''}. Check the amount, investor and shell, then add to the ledger.`:'Couldn’t find an amount in the screenshot. Type it in the row below, tick it, then add to the ledger.';
   }catch(e){msg.textContent='Couldn’t read the screenshot ('+e.message+'). Type the amount in the row below, tick it, then add to the ledger.'}
   finally{URL.revokeObjectURL(url)}renderRecords()}
 $('#recShotBtn').onclick=()=>$('#recShotFile').click();
@@ -1499,6 +1521,7 @@ $('#recParse').onclick=()=>{
 };
 $('#recApply').onclick=()=>{
   let n=0,moved=0;for(const r of recRows){if(!r.on||!(r.amt>0)||!r.name)continue;let ym=ymOfTs(r.ts);if(ym<DATA.cur){ym=DATA.cur;moved++}
+    if(r.shot&&r.player&&r.name==='39th'&&$('#recShell').value){(DATA.shellPlayers=DATA.shellPlayers||{})[r.player.toLowerCase()]=$('#recShell').value}
     let rc=null;if(r.shot&&shotData){rc=Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);pendRcpt[rc]={img:shotData};LS.set('tst_rcpt',pendRcpt)}
     (DATA.tx=DATA.tx||[]).push({...(rc?{rcpt:rc}:{}),id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.kind?{kind:r.kind}:{}),...(r.name==='39th'&&$('#recShell').value?{shell:$('#recShell').value}:{})});n++}
   recRows=[];shotData=null;$('#recShotImg').hidden=true;$('#recShotMsg').textContent='For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.';$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();
