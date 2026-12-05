@@ -1564,7 +1564,7 @@ setInterval(tick,1000);
 window.addEventListener('hashchange',route);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&Date.now()>nextAt)refresh()});
 
-initLayout();route();render();const syncRecords=()=>pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}});setInterval(syncRecords,120e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+initLayout();route();render();const syncRecords=()=>pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}});setInterval(syncRecords,120e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
