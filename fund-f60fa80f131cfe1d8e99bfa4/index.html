@@ -335,18 +335,16 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   </div>
   <div class="panel" data-pid="inv-proj" data-title="Growth calculator">
     <h2>Growth calculator</h2>
-    <p class="note" style="margin-top:0">See what a balance could grow to if you leave it in the fund. Enter a starting amount, anything you plan to add each month, how long, and which monthly return to assume: the fund’s median month, its last 12 months, or your own rate.</p>
+    <p class="note" style="margin-top:0">See what a balance could grow to if you leave it in the fund. Enter a starting amount, anything you plan to add each month, and how long. It assumes the fund’s median monthly return.</p>
     <div class="inputs">
       <label>Starting balance<input id="pjStart" inputmode="numeric"></label>
       <label>Added each month<input id="pjDep" inputmode="numeric" placeholder="0"></label>
       <label>Time<select id="pjYears"><option value="1">1 year</option><option value="2">2 years</option><option value="3">3 years</option><option value="5">5 years</option><option value="10">10 years</option></select></label>
-      <label>Monthly return<select id="pjBasis"></select></label>
-      <label id="pjCustomW" hidden>Custom % a month<input id="pjCustom" inputmode="decimal"></label>
     </div>
     <div class="kpis" id="projK" style="margin-bottom:12px"></div>
     <div class="legend"><span><i style="background:var(--up)"></i>Projected balance</span><span><i style="background:var(--vi)"></i>Money put in</span></div>
     <div class="fig s"><svg id="projChart" role="img" aria-label="Projected growth"></svg></div>
-    <p class="note">Projects the balance with returns added monthly and deposits at each month end, at the rate chosen above. Past returns don't guarantee future returns; months can be lower or negative.</p>
+    <p class="note">Projects the balance with returns added monthly and deposits at each month end, at the fund’s median monthly return. Past returns don't guarantee future returns; months can be lower or negative.</p>
   </div>
   <div class="panel" data-pid="inv-roi" data-title="Monthly returns">
     <h2>Fund return each month</h2>
@@ -1314,15 +1312,14 @@ function drawInvChart(p){
   s.innerHTML=`<defs>${GLOW}<linearGradient id="gi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cy)" stop-opacity=".25"/><stop offset="1" stop-color="var(--cy)" stop-opacity="0"/></linearGradient></defs>${g}<path d="${line}L${X(pts.length-1)} ${Ht-P.b}L${X(0)} ${Ht-P.b}Z" fill="url(#gi)"/><path d="${lc}" fill="none" stroke="var(--vi)" stroke-width="1.8" stroke-dasharray="5 4"/><path d="${line}" fill="none" stroke="var(--cy)" stroke-width="2.2" filter="url(#glow)"/><text x="${P.l}" y="${Ht-6}">${esc(ymL(pts[0].ym))}</text><text x="${W-P.r}" y="${Ht-6}" text-anchor="end">${esc(ymL(pts.at(-1).ym))}</text>`;
   hover(s,pts.map((_,i)=>X(i)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.v),c:'var(--cy)'},{y:Y(Math.max(0,x.c)),c:'var(--vi)'}],html:`<div class="th">${esc(ymL(x.ym))}${i===pts.length-1&&p.active?' (now)':''}</div>`+tipRow('Balance',big(x.v),'var(--cy)')+tipRow('Money put in so far',big(x.c),'var(--vi)')+tipRow('Earned so far',big(x.v-x.c))+(x.g!=null?tipRow('Earned',(x.g>=0?'+':'')+big(x.g)):'')+(Math.abs(x.a)>1e6?tipRow(x.a>0?'Added':'Withdrawn',big(Math.abs(x.a))):'')}});
 }
-function projRate(){const M=IM;return proj.basis==='all'?M.med:proj.basis==='12'?M.avg12:(+proj.custom||0)/100}
+function projRate(){return IM.med}  // always the fund's median month
 function renderProj(){
   if(!IM)return;const p=IM.people.find(x=>x.n===invSel);
   if(proj.who!==invSel){proj.edited=false;proj.who=invSel}
   if(!proj.edited||proj.start==null)proj.start=p?Math.round(p.bal):1e9;  // follow the live balance until the user types their own
   const sIn=$('#pjStart');if(document.activeElement!==sIn)sIn.value=Math.round(proj.start).toLocaleString('en-US');
   const dIn=$('#pjDep');if(document.activeElement!==dIn)dIn.value=Math.round(proj.dep||0).toLocaleString('en-US');
-  $('#pjYears').value=String(proj.years);$('#pjBasis').innerHTML=`<option value="all">Median since ${esc(ymL(IM.closed[0]?IM.closed[0][0]:IM.cur))}: ${esc(pct(IM.med))}/mo</option><option value="12">Last 12 months: ${esc(pct(IM.avg12))}/mo</option><option value="custom">Custom rate</option>`;$('#pjBasis').value=proj.basis;
-  $('#pjCustomW').hidden=proj.basis!=='custom';$('#pjCustom').value=proj.custom;
+  $('#pjYears').value=String(proj.years);
   const r=projRate(),n=proj.years*12,pts=[{k:0,b:proj.start,c:proj.start}];let b=proj.start,c=proj.start;
   for(let k=1;k<=n;k++){b=b*(1+r)+(+proj.dep||0);c+=+proj.dep||0;pts.push({k,b,c})}
   kpis('#projK',[[`Balance in ${proj.years} year${proj.years>1?'s':''}`,big(b),`At ${pct(r)} a month`,'cy'],['Money put in',big(c),`${big(proj.start)} now + ${big(proj.dep||0)} a month`,''],['Projected earnings','+'+big(b-c),c?`${pct((b-c)/c,0)} on money put in`:'','up']]);
