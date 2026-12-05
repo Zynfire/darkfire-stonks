@@ -39,6 +39,9 @@ header button,header select,.btn{background:rgba(56,232,255,.04);color:var(--ink
 header select option{background:#0a1222}
 header button:hover,.btn:hover,header select:hover{background:rgba(56,232,255,.12);box-shadow:var(--glow)}
 .btn.pri{background:linear-gradient(90deg,rgba(56,232,255,.25),rgba(155,140,255,.25));border-color:var(--cy)}
+/* every button uses the primary look */
+header button,.btn{background:linear-gradient(90deg,rgba(56,232,255,.25),rgba(155,140,255,.25));border-color:var(--cy)}
+header button:hover,.btn:hover{background:linear-gradient(90deg,rgba(56,232,255,.38),rgba(155,140,255,.38));box-shadow:var(--glow)}
 :focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 .msg{margin:0;padding:10px max(4vw,14px);font-size:14px;background:rgba(56,232,255,.07);border-bottom:1px solid var(--line)}
 .msg.bad{background:rgba(255,79,134,.12);color:#ffd3e0}
@@ -313,7 +316,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <p class="note" id="cmpNote"></p>
   </div>
   <div class="panel" data-pid="inv-table" data-title="Investors">
-    <div class="tools"><h2 style="margin:0">Investors</h2><span class="sp"></span><span class="note" style="margin:0" id="invAsOf"></span><button class="btn" id="pubLink" title="Copies the link to the public investor page (fund totals only, no names)">Copy public link</button></div>
+    <div class="tools"><h2 style="margin:0">Investors</h2><span class="sp"></span><span class="note" style="margin:0" id="invAsOf"></span></div>
     <div class="scroll"><table id="invT"></table></div>
     <p class="note">Click an investor to see their history and plug them into the growth calculator. Click a column title to sort.</p>
     <details style="margin-top:8px"><summary>Former investors</summary><div class="scroll"><table id="invF"></table></div></details>
@@ -1369,7 +1372,6 @@ document.addEventListener('change',e=>{
 });
 
 document.addEventListener('click',async e=>{
-  const pl=e.target.closest('#pubLink');if(pl){const url='https://zynfire.github.io/darkfire-stonks/investors/',ok=()=>{pl.textContent='Link copied';setTimeout(()=>pl.textContent='Copy public link',1800)};if(navigator.clipboard)navigator.clipboard.writeText(url).then(ok,()=>{copyText(url);ok()});else{copyText(url);ok()}return}
   const b=e.target.closest('#invLink,#invNewLink');if(!b||!invSel||typeof key==='undefined')return;
   if(b.id==='invNewLink'){if(!confirm(`Make a new secret link for ${invSel}? Their old link stops working once the investor page updates.`))return;
     DATA.tokens=DATA.tokens||{};DATA.tokens[invSel]=FUNDCORE.newToken();changed();return}
