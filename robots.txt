@@ -1,3 +1,4 @@
 User-agent: *
-Disallow: /
-Allow: /investors/
+Disallow: /dashboard/
+Disallow: /fund-f60fa80f131cfe1d8e99bfa4/
+Allow: /

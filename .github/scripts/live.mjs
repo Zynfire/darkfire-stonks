@@ -30,7 +30,7 @@ let D=null,keyok=null;
 if(exists('investors/records.json')){try{D=await FUNDCORE.unlock(JSON.parse(fs.readFileSync('investors/records.json','utf8')),KEY);keyok=true}catch(e){keyok=false;console.log('TORN_KEY cannot open the locked records')}}
 // the fund's trading money: today's value of the trading shares (dividend shares are Evan's own); sets the manager's residual account at each close
 async function tradingCost(){
-  try{const dir=fs.readdirSync('.').find(d=>d.startsWith('fund-')&&fs.existsSync(d+'/index.html'));
+  try{const dir=['dashboard',...fs.readdirSync('.').filter(d=>d.startsWith('fund-'))].find(d=>fs.existsSync(d+'/index.html'));
     const RES=(D&&D.settings&&D.settings.tst_res&&D.settings.tst_res.v)||JSON.parse(fs.readFileSync(dir+'/index.html','utf8').match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));  // the dividend list Evan keeps on the dashboard (synced), else the built-in one
     const mk=(await api('torn/?selections=stocks')).stocks,mine=(await api('user/?selections=stocks')).stocks||{};let c=0;
     for(const s of Object.values(mine)){const m=mk[s.stock_id];if(!m)continue;const tot=+s.total_shares||0,trd=Math.max(0,tot-(RES[m.acronym]||0));
@@ -82,3 +82,5 @@ if(!cmp){cmp=await compare();fs.writeFileSync('out-prev-compare.json',JSON.strin
 const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),at:Date.now(),keyok,compare:cmp};
 fs.writeFileSync('out/live.json',JSON.stringify(live));
 console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);
+// once a day after Torn's midnight: log the day's moves (and post them to Discord if set up)
+if(Date.now()/1e3%86400>=600){try{(await import('child_process')).execFileSync('node',['.github/scripts/moves.mjs'],{stdio:'inherit',timeout:240000})}catch(e){console.log('moves log failed: '+e.message)}}
