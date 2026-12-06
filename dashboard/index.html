@@ -196,14 +196,14 @@ header h1 b{color:var(--cy);text-shadow:0 0 12px rgba(var(--cyrgb),.65),0 0 3px 
 .tt-bar b{position:absolute;top:0;bottom:0;width:1px;background:rgba(var(--lrgb),.35)}
 .tt-ticks{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--mut)}
 
-#menuBtn,#statusS{display:none}
+#menuBtn,#statusS,.menuOnly{display:none}
 @media(max-width:760px){
   header{gap:4px 10px;padding:8px 12px}header h1{font-size:15px;order:1;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
   header .live{order:2}header #menuBtn{order:3;display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:38px;padding:0 10px;font-size:18px}
   header nav{order:4;width:100%}header nav a{padding:8px 12px 10px;font-size:15px}
   header .sp{display:none}
   .live #status{display:none}.live #statusS{display:inline;min-width:2.6em;color:var(--mut)}
-  #ctlMenu{display:none;order:5;width:100%;gap:8px;padding:6px 0 4px}#ctlMenu.open{display:flex}#ctlMenu button{flex:1}
+  #ctlMenu{display:none;order:5;width:100%;gap:8px;padding:6px 0 4px}#ctlMenu.open{display:flex}#ctlMenu .menuOnly{display:inline-flex;align-items:center;justify-content:center}#ctlMenu button{flex:1}
 }</style></head><body>
 <canvas id="simbg" aria-hidden="true"></canvas>
 <script>
@@ -261,7 +261,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <div class="ctl" id="ctlMenu">
     
     <button id="keyBtn">API key</button><button id="custBtn" aria-label="Customize layout">Customize</button>
-  </div>
+  <button id="reloadBtn" class="menuOnly" aria-label="Reload the page">Refresh</button></div>
 </header>
 <p class="msg" id="msg" hidden></p>
 
@@ -1882,5 +1882,7 @@ if(key)refresh().then(route);else{setStatus('Add your API key to start','off');s
 }
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});  // lets it install as an app; pages always load fresh
+
+document.getElementById('reloadBtn')?.addEventListener('click',()=>location.reload());
 </script>
 </body></html>
