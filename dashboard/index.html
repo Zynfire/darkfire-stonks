@@ -414,7 +414,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <div class="kpis" id="invDK" style="margin-bottom:12px"></div>
     <div class="legend"><span><i style="background:var(--cy)"></i>Balance</span><span><i style="background:var(--vi)"></i>Money put in so far</span></div>
     <div class="fig s"><svg id="invChart" role="img" aria-label="Balance history"></svg></div>
-    <div id="invTx"></div>
+    <div id="invTx"></div><div id="invShells"></div>
     <div class="scroll" style="margin-top:12px"><table id="invFlows"></table></div>
     <div class="tools" style="margin-top:20px"><h2 style="margin:0;font-size:17px">Monthly statement</h2><span class="sp"></span><select id="stmtM" class="btn" aria-label="Month"></select><button class="btn" id="stmtImg">Save statement</button></div>
     <div class="recap" id="stmt" style="margin-top:10px"></div>
@@ -1254,6 +1254,13 @@ function shellRows(){
     const f=L[0]&&L[0].d,fm=f?(+f.slice(0,4))*12+(+f.slice(5,7)-1):null,months=fm!=null?cm-fm+1:0;
     return{n,full,c,tot,dep,wd:dep-tot,first:f,months,avg:months?tot/months:0,last:L.filter(x=>x.a>0).at(-1),L,rk:L.filter(x=>x.racket).reduce((a,x)=>a+x.a,0)}});
 }
+function renderInvShells(p){const el=$('#invShells');if(!el)return;if(!p||p.n!=='39th'||!DATA.shells){el.innerHTML='';return}
+  const R=shellRows(),all=R.reduce((a,r)=>a+Math.max(0,r.tot),0),day=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+  el.innerHTML=`<h2 style="margin:18px 0 8px;font-size:16px">Shell contributions</h2><div class="shells">`+R.map(r=>`<div class="shell" style="--sc:${r.c}"><span>${esc(r.full)}</span><strong>${esc(big(r.tot))}</strong>`+
+    (r.months?`<small>Average ${esc(big(r.avg))} a month</small><small>Since ${esc(new Date(r.first+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}))}</small>`+(r.rk>1e6?`<small>Includes ${esc(big(r.rk))} from rackets</small>`:'')+(r.wd>1e6?`<small>Withdrawn ${esc(big(r.wd))}</small>`:'')+(r.last?`<small>Last ${esc(big(r.last.a))} on ${esc(new Date(r.last.d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</small>`:''):'<small>No contributions recorded yet</small>')+`</div>`).join('')+
+    `</div><div class="sbar">`+R.filter(r=>r.tot>0).map(r=>`<i style="width:${(r.tot/all*100).toFixed(2)}%;background:${r.c}" title="${esc(r.full)} ${esc((r.tot/all*100).toFixed(1))}%"></i>`).join('')+`</div>`+
+    `<p class="note">${esc(big(all))} from the shells in total. Averages run from each shell's first contribution through this month.</p>`;
+}
 function renderShells(){
   const el=$('#shells');if(!el)return;const R=shellRows(),all=R.reduce((a,r)=>a+Math.max(0,r.tot),0);
   el.innerHTML=R.map(r=>`<div class="shell" style="--sc:${r.c}"><span>${esc(r.full)}</span><strong>${esc(big(r.tot))}</strong>`+
@@ -1346,7 +1353,7 @@ function fundAgg(D){
   return{v:1,fam,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
 }
 // one investor's own records, for their secret link
-function personal(D,name){return{v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0}}
+function personal(D,name){const o={v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0};if(name==='39th'&&D.shells)o.shells=D.shells;return o}
 const C=globalThis.crypto,enc=new TextEncoder(),dec=new TextDecoder();
 const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -1522,6 +1529,7 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
   $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
     txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`).join('')+'</tbody></table></div>':'';
+  renderInvShells(p);
   {let run=0;const rows=p.months.map(r=>{const roi=r.live?(r.gain==null?null:IM.roi):(r.s>0&&r.e>0?r.gain/r.s:null);run+=r.gain||0;return{...r,roi,run}});
   $('#invFlows').className='hist';
   $('#invFlows').innerHTML=`<thead><tr><th class="l">Month</th><th>Start</th><th>Added or withdrawn</th><th>Earned</th><th>Net ROI</th><th>End</th><th class="hide-s">Total earned</th></tr></thead><tbody>`+
@@ -1676,6 +1684,7 @@ function addVerboShells(){ // once: shell money noted in Verbo's column of the 3
     OG:[['2026-02-01',2e9],['2026-02-01',2.905e8,'racket'],['2026-03-01',1e9],['2026-03-01',1e9,'racket']]};
   for(const[c,L]of Object.entries(add)){DATA.shells[c]=(DATA.shells[c]||[]).concat(L).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)}
   DATA.shellsV2=true;return true}
+function shellsToLink(){if(DATA.empty||!DATA.shells||DATA.shellsP)return false;DATA.shellsP=true;return true} // once: republish so 39th's secret link gets the shell cards
 function renameDF(){ // the manager's account was called DF; it's Darkfire now
   if(DATA.empty||!DATA.hist||!DATA.hist.DF||DATA.hist.Darkfire)return false;
   DATA.hist.Darkfire=DATA.hist.DF;delete DATA.hist.DF;if(DATA.residual==='DF')DATA.residual='Darkfire';
@@ -1876,7 +1885,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
-if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(renameDF()|addVerboShells()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true)}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true)}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }

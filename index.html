@@ -188,7 +188,14 @@ header h1 b{color:var(--cy);text-shadow:0 0 12px rgba(var(--cyrgb),.65),0 0 3px 
   header .sp{display:none}
   
   #ctlMenu{display:none;order:5;width:100%;gap:8px;padding:6px 0 4px}#ctlMenu.open{display:flex}#ctlMenu .menuOnly{display:inline-flex;align-items:center;justify-content:center}#ctlMenu button{flex:1}
-}</style></head><body>
+}.shells{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.shell{position:relative;padding:14px 16px 14px 18px;border:1px solid var(--line);border-radius:4px;background:rgba(0,0,0,.25);overflow:hidden}
+.shell::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--sc)}
+.shell span{display:block;font:700 15px Orbitron,sans-serif;letter-spacing:.1em;color:var(--sc)}
+.shell strong{display:block;margin:6px 0 4px;font:700 30px/1.1 Rajdhani,sans-serif;color:var(--ink)}
+.shell small{display:block;color:var(--mut);font-size:14px}
+.sbar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 4px;background:rgba(255,255,255,.06)}.sbar i{display:block;height:100%}
+</style></head><body>
 <canvas id="simbg" aria-hidden="true"></canvas>
 <script>
 /* background animation, one per theme, always faint so it only shows through the glass panels */
@@ -273,7 +280,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <div class="kpis" id="invDK" style="margin-bottom:12px"></div>
     <div class="legend"><span><i style="background:var(--cy)"></i>Balance</span><span><i style="background:var(--vi)"></i>Money put in so far</span></div>
     <div class="fig s"><svg id="invChart" role="img" aria-label="Balance history"></svg></div>
-    <div id="invTx"></div>
+    <div id="invTx"></div><div id="invShells"></div>
     <div class="scroll" style="margin-top:12px"><table id="invFlows"></table></div>
     <div class="tools" style="margin-top:20px"><h2 style="margin:0;font-size:17px">Monthly statement</h2><span class="sp"></span><select id="stmtM" class="btn" aria-label="Month"></select><button class="btn" id="stmtImg">Save statement</button></div>
     <div class="recap" id="stmt" style="margin-top:10px"></div>
@@ -442,7 +449,7 @@ function fundAgg(D){
   return{v:1,fam,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
 }
 // one investor's own records, for their secret link
-function personal(D,name){return{v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0}}
+function personal(D,name){const o={v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0};if(name==='39th'&&D.shells)o.shells=D.shells;return o}
 const C=globalThis.crypto,enc=new TextEncoder(),dec=new TextDecoder();
 const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -610,6 +617,25 @@ function renderInvestors(roi){setTimeout(()=>{for(const f of[renderTrillion,rend
   renderInvDetail();renderProj();drawInvRoi();drawInvFund();renderCompare();
   if(typeof renderRecords==='function')renderRecords();
 }
+const SHELLS=[['X','#4da3ff','Killers X'],['OG','#2dffb0','Killers'],['H','#ff4f86','Healers'],['W','#a78bff','Warriors'],['R','#f4f7ff','Reapers']];
+const shellName=c=>(SHELLS.find(x=>x[0]===c)||[])[2]||c;
+function shellRows(){
+  const by={};for(const[n]of SHELLS)by[n]=[];
+  for(const[n,list]of Object.entries(DATA.shells||{}))(by[n]=by[n]||[]).push(...list.filter(([d,a])=>!(n==='R'&&d==='2026-12-01'&&a===1350000000)).map(([d,a,k])=>({d,a,seed:true,racket:k==='racket'})));
+  for(const t of DATA.tx||[])if(t.shell){const d=new Date(t.ts*1e3).toISOString().slice(0,10),a=t.type==='dep'?t.amt:-(t.amt+(t.fee||0)),L=(by[t.shell]=by[t.shell]||[]);
+    const k=L.findIndex(x=>x.seed&&x.d.slice(0,7)===d.slice(0,7)&&Math.abs(x.a-a)<1e6);if(k>=0)L.splice(k,1);L.push({d,a})}
+  const now=new Date(),cm=now.getUTCFullYear()*12+now.getUTCMonth();
+  return SHELLS.map(([n,c,full])=>{const L=(by[n]||[]).sort((x,y)=>x.d<y.d?-1:1),tot=L.reduce((a,x)=>a+x.a,0),dep=L.filter(x=>x.a>0).reduce((a,x)=>a+x.a,0);
+    const f=L[0]&&L[0].d,fm=f?(+f.slice(0,4))*12+(+f.slice(5,7)-1):null,months=fm!=null?cm-fm+1:0;
+    return{n,full,c,tot,dep,wd:dep-tot,first:f,months,avg:months?tot/months:0,last:L.filter(x=>x.a>0).at(-1),L,rk:L.filter(x=>x.racket).reduce((a,x)=>a+x.a,0)}});
+}
+function renderInvShells(p){const el=$('#invShells');if(!el)return;if(!p||p.n!=='39th'||!DATA.shells){el.innerHTML='';return}
+  const R=shellRows(),all=R.reduce((a,r)=>a+Math.max(0,r.tot),0),day=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+  el.innerHTML=`<h2 style="margin:18px 0 8px;font-size:16px">Shell contributions</h2><div class="shells">`+R.map(r=>`<div class="shell" style="--sc:${r.c}"><span>${esc(r.full)}</span><strong>${esc(big(r.tot))}</strong>`+
+    (r.months?`<small>Average ${esc(big(r.avg))} a month</small><small>Since ${esc(new Date(r.first+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}))}</small>`+(r.rk>1e6?`<small>Includes ${esc(big(r.rk))} from rackets</small>`:'')+(r.wd>1e6?`<small>Withdrawn ${esc(big(r.wd))}</small>`:'')+(r.last?`<small>Last ${esc(big(r.last.a))} on ${esc(new Date(r.last.d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</small>`:''):'<small>No contributions recorded yet</small>')+`</div>`).join('')+
+    `</div><div class="sbar">`+R.filter(r=>r.tot>0).map(r=>`<i style="width:${(r.tot/all*100).toFixed(2)}%;background:${r.c}" title="${esc(r.full)} ${esc((r.tot/all*100).toFixed(1))}%"></i>`).join('')+`</div>`+
+    `<p class="note">${esc(big(all))} from the shells in total. Averages run from each shell's first contribution through this month.</p>`;
+}
 function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   const p=IM&&IM.people.find(x=>x.n===invSel),P=$('#invDetailP');if(P&&!$('#invT'))P.hidden=!p;if(!p)return;
   $('#invName').textContent=p.n;
@@ -619,6 +645,7 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
   $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
     txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`).join('')+'</tbody></table></div>':'';
+  renderInvShells(p);
   {let run=0;const rows=p.months.map(r=>{const roi=r.live?(r.gain==null?null:IM.roi):(r.s>0&&r.e>0?r.gain/r.s:null);run+=r.gain||0;return{...r,roi,run}});
   $('#invFlows').className='hist';
   $('#invFlows').innerHTML=`<thead><tr><th class="l">Month</th><th>Start</th><th>Added or withdrawn</th><th>Earned</th><th>Net ROI</th><th>End</th><th class="hide-s">Total earned</th></tr></thead><tbody>`+
