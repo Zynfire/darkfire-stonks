@@ -27,7 +27,7 @@ nav{display:flex;gap:2px}
 nav a{color:var(--mut);text-decoration:none;padding:8px 14px;min-height:40px;display:flex;align-items:center;font:600 16px Rajdhani,sans-serif;letter-spacing:.08em;border-bottom:2px solid transparent}
 nav a:hover{color:var(--ink)}
 nav a.on{color:var(--cy);border-bottom-color:var(--cy);text-shadow:var(--glow)}
-.live{display:flex;align-items:center;gap:8px;font:500 14px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.04em}
+.live{display:flex;align-items:center;gap:8px;font:500 14px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.04em;white-space:nowrap;font-variant-numeric:tabular-nums}.live #status{display:inline-block;min-width:13.5em}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy);animation:pulse 2s infinite}
 .dot.off{background:#56637a;box-shadow:none;animation:none}.dot.err{background:var(--dn);box-shadow:0 0 10px var(--dn);animation:none}
 @keyframes pulse{50%{opacity:.35}}
@@ -84,10 +84,13 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--hi)}tr.sel{b
 .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;width:90px;display:inline-block;vertical-align:middle}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--vi),var(--cy));box-shadow:0 0 8px var(--cy)}
 .pill{display:inline-block;font:700 12px Rajdhani,sans-serif;letter-spacing:.08em;padding:1px 8px;border-radius:3px;border:1px solid var(--line2);color:var(--mut)}
 .pill.g{border-color:var(--up);color:var(--up);box-shadow:0 0 8px rgba(45,255,176,.25)}.pill.r{border-color:var(--dn);color:var(--dn);box-shadow:0 0 8px rgba(255,79,134,.25)}.pill.c{border-color:var(--cy);color:var(--cy)}.pill.a{border-color:var(--amb);color:var(--amb)}
-.recap{position:relative;padding:22px 24px;border:1px solid var(--line2);border-radius:6px;background:radial-gradient(120% 140% at 0% 0%,rgba(var(--cyrgb),.13),transparent 55%),radial-gradient(120% 140% at 100% 100%,rgba(var(--virgb),.12),transparent 55%),#070d1a}
+.recap{position:relative;padding:22px 24px;border:1px solid var(--line2);border-radius:6px;background:radial-gradient(120% 140% at 0% 0%,rgba(var(--cyrgb),.13),transparent 55%),radial-gradient(120% 140% at 100% 100%,rgba(var(--virgb),.12),transparent 55%),var(--card)}
 .rc-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--line)}
 .rc-brand{font:800 18px/1 Orbitron,sans-serif;letter-spacing:.06em;color:var(--ink)}.rc-brand b{color:var(--cy);font-weight:800}
 .rc-m{font:600 16px Rajdhani,sans-serif;letter-spacing:.08em;color:var(--mut);text-transform:uppercase}
+.rc-who{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}.rc-who b{font:700 24px/1.1 Rajdhani,sans-serif;color:var(--ink);letter-spacing:.03em}.rc-who span{font:600 14px Rajdhani,sans-serif;letter-spacing:.1em;color:var(--mut);text-transform:uppercase}
+.rc-g strong,.rc-g span,.rc-g small,.rc-f,.rc-m,.rc-brand{font-family:inherit}
+.recap{font-family:'Exo 2',sans-serif}.recap .rc-g strong{font-family:Rajdhani,sans-serif}.recap .rc-g span,.recap .rc-m,.recap .rc-who span{font-family:Rajdhani,sans-serif}.recap .rc-brand{font-family:Orbitron,sans-serif}
 .rc-g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .rc-g div{padding:14px 16px;border:1px solid var(--line);border-radius:4px;background:rgba(0,0,0,.25)}
 .rc-g span{display:block;font:600 13px Rajdhani,sans-serif;letter-spacing:.08em;color:var(--mut);text-transform:uppercase}
@@ -131,7 +134,7 @@ dialog::backdrop{background:rgba(0,4,12,.75);backdrop-filter:blur(3px)}
 dialog input{width:100%;border:1px solid var(--line2);background:rgba(0,0,0,.4);color:var(--ink);padding:10px 12px;min-height:44px;font-size:16px;margin:6px 0 12px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 textarea.copy{position:fixed;left:-9999px}
-.tip{position:fixed;z-index:200;pointer-events:none;background:rgba(5,10,22,.96);border:1px solid var(--cy);border-radius:5px;padding:8px 11px;min-width:150px;box-shadow:var(--glow);font:500 14px Rajdhani,sans-serif;color:var(--ink)}
+.tip{position:fixed;z-index:200;pointer-events:none;background:var(--panel2);border:1px solid var(--cy);border-radius:5px;padding:8px 11px;min-width:150px;box-shadow:var(--glow);font:500 14px Rajdhani,sans-serif;color:var(--ink)}
 .tip .th{font-weight:700;color:var(--cy);margin-bottom:4px;letter-spacing:.04em}
 .tip .tr{display:flex;justify-content:space-between;gap:14px}.tip .tr span{color:var(--mut)}.tip .tr i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:middle}
 svg{touch-action:pan-y}
@@ -186,46 +189,76 @@ body.light .tools input,body.light td input,body.light .rc-g div,body.light .she
 header h1 b{color:var(--cy);text-shadow:0 0 12px rgba(var(--cyrgb),.65),0 0 3px rgba(var(--cyrgb),.55)}
 .rc-brand b{text-shadow:0 0 10px rgba(var(--cyrgb),.55)}
 .tt-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px;margin-bottom:10px}
-.tt-top strong{font:700 clamp(28px,3.4vw,40px)/1 Rajdhani,sans-serif;color:var(--cy);text-shadow:0 0 14px rgba(var(--cyrgb),.5)}.tt-top span{font:600 17px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.05em}
+.tt-fam{font:700 15px Orbitron,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:0 0 12px}
+.tt-top strong{font:700 clamp(30px,3.6vw,44px)/1 Rajdhani,sans-serif;color:var(--amb);text-shadow:0 0 16px color-mix(in srgb,var(--amb) 55%,transparent),0 0 3px color-mix(in srgb,var(--amb) 50%,transparent)}.tt-top span{font:600 17px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.05em}
 .tt-bar{position:relative;height:20px;border-radius:10px;background:rgba(var(--lrgb),.10);border:1px solid var(--line);overflow:hidden}
-.tt-bar i{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,var(--cy),var(--vi));box-shadow:0 0 18px rgba(var(--cyrgb),.55);transition:width .8s}
+.tt-bar i{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,var(--vi),var(--cy));box-shadow:0 0 18px rgba(var(--cyrgb),.55);transition:width .8s}
 .tt-bar b{position:absolute;top:0;bottom:0;width:1px;background:rgba(var(--lrgb),.35)}
 .tt-ticks{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--mut)}
-</style></head><body>
+
+#menuBtn,#statusS{display:none}
+@media(max-width:760px){
+  header{gap:4px 10px;padding:8px 12px}header h1{font-size:15px;order:1;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+  header .live{order:2}header #menuBtn{order:3;display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:38px;padding:0 10px;font-size:18px}
+  header nav{order:4;width:100%}header nav a{padding:8px 12px 10px;font-size:15px}
+  header .sp{display:none}
+  .live #status{display:none}.live #statusS{display:inline;min-width:2.6em;color:var(--mut)}
+  #ctlMenu{display:none;order:5;width:100%;gap:8px;padding:6px 0 4px}#ctlMenu.open{display:flex}#ctlMenu button{flex:1}
+}</style></head><body>
 <canvas id="simbg" aria-hidden="true"></canvas>
 <script>
-/* background: slow data streams down the grid, an occasional scan line, and grid cells that blink on. Kept faint so it only shows through the glass panels. */
+/* background animation, one per theme, always faint so it only shows through the glass panels */
 (()=>{const cv=document.getElementById('simbg');if(!cv||!cv.getContext)return;const g=cv.getContext('2d');
-const still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,CELL=44,GL='0123456789ABCDEF$%+-.:';
-let W=0,H=0,dpr=1,streams=[],cells=[],rgb='56,232,255',last=0,scanT=0,acc=0;
-const pick=()=>GL[Math.floor(Math.random()*GL.length)];
-function color(){const v=getComputedStyle(document.documentElement).getPropertyValue('--cy').trim();const m=v.match(/^#?([0-9a-f]{6})$/i);if(m){const n=parseInt(m[1],16);rgb=`${n>>16&255},${n>>8&255},${n&255}`}}
-function stream(y){const len=5+Math.floor(Math.random()*10);return{x:(Math.floor(Math.random()*Math.ceil(W/CELL))+.5)*CELL,y:y??-Math.random()*H,v:14+Math.random()*30,len,ch:Array.from({length:len},pick),a:.10+Math.random()*.14,t:0}}
-function size(){dpr=Math.min(1.5,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
-  const n=Math.round(W/CELL*.22);streams=Array.from({length:n},()=>stream(Math.random()*H*1.2-H*.2));color()}
+const still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,CELL=44;
+let W=0,H=0,dpr=1,P=[],cells=[],rgb='56,232,255',rgb2='155,140,255',mode='',last=0,acc=0,T=0;
+const R=(a,b)=>a+Math.random()*(b-a),hex=v=>{const m=(v||'').trim().match(/^#?([0-9a-f]{6})$/i);if(!m)return null;const n=parseInt(m[1],16);return`${n>>16&255},${n>>8&255},${n&255}`};
+function color(){const cs=getComputedStyle(document.documentElement);rgb=hex(cs.getPropertyValue('--cy'))||rgb;rgb2=hex(cs.getPropertyValue('--vi'))||rgb2;const m=document.documentElement.dataset.bgmode||'neon';if(m!==mode){mode=m;seed()}}
+const GL='0123456789ABCDEF$%+-.:',KANA='ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789';
+const pick=s=>s[Math.floor(Math.random()*s.length)];
+function stream(y,set,cell,len){const n=len||5+Math.floor(Math.random()*10);return{x:(Math.floor(Math.random()*Math.ceil(W/cell))+.5)*cell,y:y??-Math.random()*H,v:mode==='matrix'?R(40,110):R(14,44),len:n,ch:Array.from({length:n},()=>pick(set)),a:R(.10,.24),t:0}}
+function seed(){P=[];cells=[];
+  if(mode==='neon')P=Array.from({length:Math.round(W/CELL*.22)},()=>stream(R(-H*.2,H),GL,CELL));
+  else if(mode==='matrix')P=Array.from({length:Math.round(W/22*.5)},()=>stream(R(-H,H),KANA,22,8+Math.floor(Math.random()*16)));
+  else if(mode==='gold')P=Array.from({length:Math.round(W*H/26000)},()=>({x:R(0,W),y:R(0,H),r:R(.6,2.2),v:R(6,18),ph:R(0,6.3),dx:R(-6,6)}));
+  else if(mode==='ocean')P=Array.from({length:Math.round(W*H/38000)},()=>({x:R(0,W),y:R(0,H),r:R(2,9),v:R(10,30),ph:R(0,6.3)}));
+  else if(mode==='blood')P=Array.from({length:Math.round(W*H/30000)},()=>({x:R(0,W),y:R(0,H),r:R(.8,2.4),v:R(10,32),ph:R(0,6.3),life:R(0,1)}));
+  else if(mode==='arctic')P=Array.from({length:Math.round(W*H/16000)},()=>({x:R(0,W),y:R(0,H),r:R(1,3.2),v:R(12,34),ph:R(0,6.3)}))}
+function size(){dpr=Math.min(1.5,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);color();seed()}
+function drawStreams(step,font,gap){g.font=font;g.textAlign='center';for(const s of P){s.y+=s.v*step;s.t+=step;if(s.t>.3){s.t=0;s.ch[Math.floor(Math.random()*s.len)]=pick(mode==='matrix'?KANA:GL)}
+  for(let i=0;i<s.len;i++){const y=s.y-i*gap;if(y<-gap||y>H+gap)continue;const f=1-i/s.len;g.fillStyle=i===0&&mode==='matrix'?`rgba(220,255,230,${(s.a*1.4).toFixed(3)})`:`rgba(${rgb},${(s.a*f*(i?1:1.6)).toFixed(3)})`;g.fillText(s.ch[i],s.x,y)}
+  if(s.y-s.len*gap>H)Object.assign(s,stream(undefined,mode==='matrix'?KANA:GL,mode==='matrix'?22:CELL,s.len))}}
 function frame(now){const dt=Math.min(.1,(now-last)/1e3||0);last=now;acc+=dt;
-  if(document.hidden){requestAnimationFrame(frame);return}
-  if(acc<1/75&&!still){requestAnimationFrame(frame);return}const step=Math.min(acc,.05);acc=0;
-  g.clearRect(0,0,W,H);g.font='11px "Share Tech Mono",ui-monospace,monospace';g.textAlign='center';
-  // blinking grid cells
-  if(Math.random()<step*.9)cells.push({x:Math.floor(Math.random()*W/CELL)*CELL,y:Math.floor(Math.random()*H/CELL)*CELL,t:0,d:1.6+Math.random()*1.8});
-  cells=cells.filter(c=>(c.t+=step)<c.d);for(const c of cells){const k=Math.sin(Math.PI*c.t/c.d);g.fillStyle=`rgba(${rgb},${.045*k})`;g.fillRect(c.x+1,c.y+1,CELL-1,CELL-1);g.strokeStyle=`rgba(${rgb},${.12*k})`;g.strokeRect(c.x+.5,c.y+.5,CELL,CELL)}
-  // data streams
-  for(const s of streams){s.y+=s.v*step;s.t+=step;if(s.t>.35){s.t=0;s.ch[Math.floor(Math.random()*s.len)]=pick()}
-    for(let i=0;i<s.len;i++){const y=s.y-i*15;if(y<-15||y>H+15)continue;const f=1-i/s.len;g.fillStyle=`rgba(${rgb},${(s.a*f*(i?1:1.6)).toFixed(3)})`;g.fillText(s.ch[i],s.x,y)}
-    if(s.y-s.len*15>H)Object.assign(s,stream())}
-  // slow scan line, once every ~16 seconds
-  scanT=(scanT+step)%16;const sy=scanT/16*(H+240)-120,gr=g.createLinearGradient(0,sy-120,0,sy+12);gr.addColorStop(0,`rgba(${rgb},0)`);gr.addColorStop(.92,`rgba(${rgb},.035)`);gr.addColorStop(1,`rgba(${rgb},.09)`);g.fillStyle=gr;g.fillRect(0,sy-120,W,132);
+  if(document.hidden||(acc<1/75&&!still)){requestAnimationFrame(frame);return}const step=Math.min(acc,.05);acc=0;T+=step;g.clearRect(0,0,W,H);
+  if(mode==='neon'){
+    if(Math.random()<step*.9)cells.push({x:Math.floor(Math.random()*W/CELL)*CELL,y:Math.floor(Math.random()*H/CELL)*CELL,t:0,d:R(1.6,3.4)});
+    cells=cells.filter(c=>(c.t+=step)<c.d);for(const c of cells){const k=Math.sin(Math.PI*c.t/c.d);g.fillStyle=`rgba(${rgb},${.045*k})`;g.fillRect(c.x+1,c.y+1,CELL-1,CELL-1);g.strokeStyle=`rgba(${rgb},${.12*k})`;g.strokeRect(c.x+.5,c.y+.5,CELL,CELL)}
+    drawStreams(step,'11px "Share Tech Mono",ui-monospace,monospace',15);
+    const sy=(T%16)/16*(H+240)-120,gr=g.createLinearGradient(0,sy-120,0,sy+12);gr.addColorStop(0,`rgba(${rgb},0)`);gr.addColorStop(.92,`rgba(${rgb},.035)`);gr.addColorStop(1,`rgba(${rgb},.09)`);g.fillStyle=gr;g.fillRect(0,sy-120,W,132)}
+  else if(mode==='matrix')drawStreams(step,'14px ui-monospace,monospace',18);
+  else if(mode==='synth'){ // retro sun and a grid floor rolling toward you
+    const hz=H*.62,cx=W/2,sr=Math.min(W,H)*.22;const sg=g.createLinearGradient(0,hz-sr,0,hz);sg.addColorStop(0,`rgba(${rgb},.10)`);sg.addColorStop(1,`rgba(${rgb2},.05)`);
+    g.save();g.beginPath();g.arc(cx,hz,sr,Math.PI,0);g.closePath();g.clip();g.fillStyle=sg;g.fillRect(cx-sr,hz-sr,sr*2,sr);g.fillStyle='rgba(0,0,0,.55)';for(let k=0;k<7;k++){const yy=hz-sr*(k/8)-((T*8)%(sr/8));g.fillRect(cx-sr,yy,sr*2,1.5+k*.6)}g.restore();
+    g.strokeStyle=`rgba(${rgb},.10)`;g.lineWidth=1;g.beginPath();g.moveTo(0,hz);g.lineTo(W,hz);g.stroke();
+    for(let k=-14;k<=14;k++){g.beginPath();g.moveTo(cx+k*W*.02,hz);g.lineTo(cx+k*W*.16,H);g.strokeStyle=`rgba(${rgb2},.07)`;g.stroke()}
+    for(let k=0;k<14;k++){const p=((k+(T*.6)%1)/14),yy=hz+(H-hz)*p*p;g.beginPath();g.moveTo(0,yy);g.lineTo(W,yy);g.strokeStyle=`rgba(${rgb},${(.03+.08*p).toFixed(3)})`;g.stroke()}}
+  else if(mode==='gold'){for(const p of P){p.y-=p.v*step;p.x+=p.dx*step;p.ph+=step*2;if(p.y<-5){p.y=H+5;p.x=R(0,W)}const a=.10+.12*Math.max(0,Math.sin(p.ph));g.fillStyle=`rgba(${rgb},${a.toFixed(3)})`;g.beginPath();g.arc(p.x,p.y,p.r,0,6.3);g.fill();
+    if(p.r>2&&Math.sin(p.ph)>.97){g.strokeStyle=`rgba(${rgb},.22)`;g.beginPath();g.moveTo(p.x-5,p.y);g.lineTo(p.x+5,p.y);g.moveTo(p.x,p.y-5);g.lineTo(p.x,p.y+5);g.stroke()}}}
+  else if(mode==='ocean'){for(let k=0;k<4;k++){g.beginPath();for(let x=0;x<=W;x+=12){const y=H*(.18+k*.07)+Math.sin(x/140+T*(.5+k*.15)+k)*10;x?g.lineTo(x,y):g.moveTo(x,y)}g.strokeStyle=`rgba(${rgb},${(.05-k*.008).toFixed(3)})`;g.stroke()}
+    for(const p of P){p.y-=p.v*step;p.ph+=step;if(p.y<-12){p.y=H+12;p.x=R(0,W)}g.strokeStyle=`rgba(${rgb},.13)`;g.beginPath();g.arc(p.x+Math.sin(p.ph)*6,p.y,p.r,0,6.3);g.stroke()}}
+  else if(mode==='blood'){const gl=g.createLinearGradient(0,H*.6,0,H);gl.addColorStop(0,`rgba(${rgb},0)`);gl.addColorStop(1,`rgba(${rgb},.06)`);g.fillStyle=gl;g.fillRect(0,H*.6,W,H*.4);
+    for(const p of P){p.y-=p.v*step;p.x+=Math.sin(p.ph+=step*1.3)*.4;p.life+=step*.12;if(p.y<-5||p.life>1){p.y=H+R(0,40);p.x=R(0,W);p.life=0}const a=(1-p.life)*(.16+.1*Math.sin(p.ph*5));g.fillStyle=`rgba(${Math.random()<.5?rgb:rgb2},${Math.max(0,a).toFixed(3)})`;g.beginPath();g.arc(p.x,p.y,p.r,0,6.3);g.fill()}}
+  else if(mode==='arctic'){for(const p of P){p.y+=p.v*step;p.ph+=step;if(p.y>H+5){p.y=-5;p.x=R(0,W)}g.fillStyle=`rgba(${rgb},.16)`;g.beginPath();g.arc(p.x+Math.sin(p.ph)*12,p.y,p.r,0,6.3);g.fill()}}
   if(!still)requestAnimationFrame(frame)}
-addEventListener('resize',()=>{clearTimeout(size.t);size.t=setTimeout(size,150)});setInterval(color,2000);
+addEventListener('resize',()=>{clearTimeout(size.t);size.t=setTimeout(size,150)});setInterval(color,1000);
 size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
 </script>
 <header>
   <h1>39th Street <b>Stock</b> <b>Fund</b></h1>
   <nav><a href="#terminal" data-v="picks">Terminal</a><a href="#fund" data-v="fund">Fund</a><a href="#investors" data-v="investors">Investors</a></nav>
-  <div class="live"><span class="dot off" id="dot"></span><span id="status">Not connected</span></div>
+  <div class="live"><span class="dot off" id="dot"></span><span id="status">Not connected</span><span id="statusS" aria-hidden="true"></span></div>
   <span class="sp"></span>
-  <div class="ctl">
+  <button id="menuBtn" class="btn" aria-label="Menu" aria-expanded="false">☰</button>
+  <div class="ctl" id="ctlMenu">
     
     <button id="keyBtn">API key</button><button id="custBtn" aria-label="Customize layout">Customize</button>
   </div>
@@ -244,7 +277,8 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <p class="note" id="cNote"></p>
   </div>
   <div class="panel" data-pid="f-1t" data-title="Road to $1 trillion">
-    <h2>Road to $1 trillion</h2>
+    <h2 style="margin-bottom:2px">Road to $1 trillion</h2>
+    <div class="tt-fam">39th Street Family Fund</div>
     <div class="tt-top"><strong id="ttNow">…</strong><span id="ttPct"></span></div>
     <div class="tt-bar"><i id="ttFill" style="width:0"></i><b style="left:25%"></b><b style="left:50%"></b><b style="left:75%"></b></div>
     <div class="tt-ticks"><span>$0</span><span>$250b</span><span>$500b</span><span>$750b</span><span>$1 trillion</span></div>
@@ -259,13 +293,6 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <div class="tools"><h2 style="margin:0">Monthly recap</h2><span class="sp"></span><select id="recapM" class="btn" aria-label="Month to show"></select><button class="btn" id="recapImg">Save as image</button></div>
     <div class="recap" id="recap"></div>
     <p class="note" id="recapNote"></p>
-  </div>
-  <div class="panel" data-pid="f-ledger" data-title="Investor ledger">
-    <div class="tools"><h2 style="margin:0" id="ledgerTitle">Investor ledger</h2><span class="sp"></span>
-      <button class="btn pri" id="closeMonth" hidden>Close month and start next</button></div>
-    <div class="scroll"><table id="ledger"></table></div>
-    <p class="note" id="ledgerNote"></p>
-    <p class="note" id="loans"></p>
   </div>
   <div class="panel" data-pid="f-roi" data-title="Monthly fund return">
     <div class="chead"><h2 style="margin:0">Monthly fund return</h2><span class="sp"></span><span class="note" style="margin:0">Net gain divided by the money in the fund that month. From December 2026, gains count at today’s value, sold or not; earlier months count only sold shares.</span></div>
@@ -365,6 +392,13 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <p class="note">Click an investor to see their history and plug them into the growth calculator. Click a column title to sort.</p>
     <details style="margin-top:8px"><summary>Former investors</summary><div class="scroll"><table id="invF"></table></div></details>
   </div>
+  <div class="panel" data-pid="f-ledger" data-title="Investor ledger">
+    <div class="tools"><h2 style="margin:0" id="ledgerTitle">Investor ledger</h2><span class="sp"></span>
+      <button class="btn pri" id="closeMonth" hidden>Close month and start next</button></div>
+    <div class="scroll"><table id="ledger"></table></div>
+    <p class="note" id="ledgerNote"></p>
+    <p class="note" id="loans"></p>
+  </div>
   <div class="panel" data-pid="inv-rec" data-title="Record deposits and withdrawals">
     <h2>Record deposits and withdrawals</h2>
     <p class="note" style="margin-top:0">Paste lines from your Torn log, or add a screenshot of a trade, any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal. Deposits made on the 1st (Torn time) earn that month; deposits made after the 1st start earning on the 1st of the next month, and the fund's return on that money until then goes to Darkfire.</p>
@@ -460,8 +494,10 @@ const ymLabel=(y,m)=>new Date(Date.UTC(y,m-1,1)).toLocaleDateString('en-US',{mon
 const addM=(y,m,k)=>{const d=new Date(Date.UTC(y,m-1+k,1));return ymOf(d)};
 /* ---------- hover tooltips ---------- */
 const tip=document.createElement('div');tip.className='tip';tip.hidden=true;document.body.appendChild(tip);
-function showTip(html,x,y){tip.innerHTML=html;tip.hidden=false;const r=tip.getBoundingClientRect();let L=x+16,T=y+16;if(L+r.width>innerWidth-8)L=x-r.width-16;if(T+r.height>innerHeight-8)T=y-r.height-16;tip.style.left=Math.max(4,L)+'px';tip.style.top=Math.max(4,T)+'px'}
-function hideTip(){tip.hidden=true}
+function showTip(html,x,y){tip.innerHTML=html;tip.hidden=false;clearTimeout(hideTip.t);if(tipTouch)hideTip.t=setTimeout(hideTip,2500);const r=tip.getBoundingClientRect();let L=x+16,T=y+16;if(L+r.width>innerWidth-8)L=x-r.width-16;if(T+r.height>innerHeight-8)T=y-r.height-16;tip.style.left=Math.max(4,L)+'px';tip.style.top=Math.max(4,T)+'px'}
+function hideTip(){tip.hidden=true;clearTimeout(hideTip.t)}
+let tipTouch=false;document.addEventListener('pointerdown',e=>{tipTouch=e.pointerType==='touch';if(!e.target.closest||!e.target.closest('svg'))hideTip()},true);
+addEventListener('scroll',()=>hideTip(),{passive:true,capture:true});document.addEventListener('visibilitychange',()=>hideTip());
 // xs: x pixel of each data point (ascending); fn(i) -> {html, y0, y1, marks:[{y,c,x?}], band:{x,w}}
 function hover(svg,xs,fn){
   if(!xs.length){svg.onpointermove=svg.onpointerleave=null;return}
@@ -489,7 +525,7 @@ const THEMES={ // name, bg, panel rgb, panel2 rgb, ink, muted, accent, accent rg
 function applyTheme(){const t=THEMES[LAY.theme]||THEMES.neon,r=document.documentElement.style,set=(k,v)=>r.setProperty(k,v);
   const[,bg,prgb,prgb2,ink,mut,cy,cyrgb,vi,virgb,lrgb,up,dn,amb,sch,bg2,card]=t;
   set('--bg',bg);set('--prgb',prgb);set('--prgb2',prgb2);set('--panel',`rgba(${prgb},.72)`);set('--panel2',`rgba(${prgb2},.9)`);set('--lrgb',lrgb);set('--line',`rgba(${lrgb},.14)`);set('--line2',`rgba(${lrgb},.42)`);
-  set('--ink',ink);set('--mut',mut);set('--cy',cy);set('--cyrgb',cyrgb);set('--vi',vi);set('--virgb',virgb);set('--up',up);set('--dn',dn);set('--amb',amb);set('--hi',`rgba(${cyrgb},.08)`);set('--glow',`0 0 18px rgba(${cyrgb},.35)`);set('--bg2',bg2);set('--card',card);r.colorScheme=sch;
+  set('--ink',ink);set('--mut',mut);set('--cy',cy);set('--cyrgb',cyrgb);set('--vi',vi);set('--virgb',virgb);set('--up',up);set('--dn',dn);set('--amb',amb);set('--hi',`rgba(${cyrgb},.08)`);set('--glow',`0 0 18px rgba(${cyrgb},.35)`);set('--bg2',bg2);set('--card',card);document.documentElement.dataset.bgmode=THEMES[LAY.theme]?LAY.theme:'neon';r.colorScheme=sch;
   document.body.classList.toggle('compact',!!LAY.compact);document.body.classList.toggle('light',sch==='light');const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=bg}
 const saveLay=()=>LS.set('tst_layout',LAY);
 if(!LAY.v3){ // Dec 2026 reorganization: Terminal first; fresh default order in every tab, reference panels start collapsed
@@ -498,6 +534,7 @@ if(!LAY.v3){ // Dec 2026 reorganization: Terminal first; fresh default order in 
 if(!LAY.v4){LAY.order['sg-picks']=['p-trades','m-hold','p-rank','p-stats','p-bt','p-vs','p-model','p-res'];if(!LAY.collapsed.includes('p-res'))LAY.collapsed.push('p-res');LAY.v4=true;saveLay()}
 if(!LAY.v5){LAY.order['sg-picks']=['p-moves','p-trades','m-hold','p-rank','p-stats','p-bt','p-vs','p-model','p-res'];LAY.v5=true;saveLay()}
 if(!LAY.v6){LAY.order['sg-picks']=['p-moves','p-trades','m-hold','p-rank','p-hist','p-div','p-stats','p-bt','p-vs','p-model','p-res'];LAY.order['sg-fund2']=['m-chart','f-1t','f-recap','f-roi','f-shells','f-wrap','f-ledger'];if(!LAY.theme)LAY.theme='neon';LAY.v6=true;saveLay()}
+if(!LAY.v7){LAY.order['sg-fund2']=(LAY.order['sg-fund2']||[]).filter(x=>x!=='f-ledger');const io=LAY.order['sg-inv']||['inv-rec','inv-table','inv-detail','inv-proj','inv-roi','inv-cmp','inv-pub'];if(!io.includes('f-ledger'))io.splice(io.indexOf('inv-table')+1,0,'f-ledger');LAY.order['sg-inv']=io;LAY.v7=true;saveLay()}
 function initLayout(){
   document.querySelectorAll('.stack-g[id]').forEach(g=>{
     (LAY.order[g.id]||[]).forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);if(p)g.appendChild(p)});
@@ -829,14 +866,18 @@ const invRoi=()=>mtd?mtd.roi:null;
 /* ---------- road to $1 trillion, year in review, monthly statements ---------- */
 const medOf=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0};
 function curGain(){try{if(typeof mtd!=='undefined'&&mtd)return mtd.gain}catch(e){}return typeof LIVE!=='undefined'&&LIVE&&LIVE.cur===DATA.cur?LIVE.gain:null}
+function famInfo(){ // 39th's money in the fund: dashboard records, else the public totals
+  try{if(typeof DATA!=='undefined'&&DATA.hist&&DATA.hist['39th']&&typeof FUNDCORE!=='undefined'&&!DATA.empty){const o=FUNDCORE.monthState(DATA,null).rows['39th'];if(o)return{base:o.base,dep:o.dep,hist:DATA.hist['39th']}}}catch(e){}
+  const F=fundInfo();return F&&F.fam?F.fam:null}
 function renderTrillion(){
-  const el=$('#ttNow');if(!el||!IM)return;const now=fundTotal(IM.roi);if(!(now>0))return;
-  const M=DATA.months.filter(r=>r[3]!=null&&r[1]>0),fl=[];for(let i=1;i<M.length;i++)fl.push(M[i][1]-(M[i-1][1]+M[i-1][2]));
+  const el=$('#ttNow');if(!el||!IM)return;const fm=famInfo();if(!fm){el.textContent='…';return}
+  const now=fm.base*(1+(IM.roi||0))+(fm.dep||0);if(!(now>0))return;
+  const H=fm.hist||[],fl=[];for(let i=1;i<H.length;i++)if(H[i-1][2]!=null)fl.push(H[i][1]-H[i-1][2]);
   const dep=Math.max(0,medOf(fl.slice(-12))),r=IM.med;let b=now,k=0;while(b<1e12&&k<600){b=b*(1+r)+dep;k++}
   const p=Math.min(1,now/1e12);$('#ttFill').style.width=(p*100).toFixed(2)+'%';el.textContent=big(now);$('#ttPct').textContent=now>=1e12?'Made it!':`${(p*100).toFixed(1)}% of the way`;
   kpis('#ttK',[['Projected to reach $1 trillion',now>=1e12?'Done':k<600?ymL(ymAdd(DATA.cur,k-1)):'Not yet in sight',now<1e12&&k<600?`About ${k} month${k===1?'':'s'} from now`:'','cy'],
     ['Still to go',big(Math.max(0,1e12-now)),'',''],['Assumes',pct(r)+' a month',`Plus ${big(dep)} of new money a month`,'']]);
-  $('#ttNote').textContent='The projection uses the fund’s median monthly return and the typical (median) net deposits of the last 12 months. Real months vary, so the date moves.'}
+  $('#ttNote').textContent='The 39th Street Family Fund is 39th’s money in the fund. The projection uses the fund’s median monthly return and 39th’s typical (median) monthly deposits over the last 12 months. Real months vary, so the date moves.'}
 let wrapYear=null;
 function wrapRows(y){const R=DATA.months.filter(r=>r[3]!=null&&r[0].startsWith(y)).map(r=>({ym:r[0],start:r[1],gain:r[2],roi:r[3]/100,done:true}));
   if(DATA.cur.startsWith(y)&&IM&&IM.roi!=null&&!R.find(r=>r.ym===DATA.cur)){const g=curGain();R.push({ym:DATA.cur,start:fundInfo().base,gain:g!=null?g:fundInfo().base*IM.roi,roi:IM.roi,done:false})}return R}
@@ -864,16 +905,20 @@ function renderStatement(){
   const M=(p.months||[]).filter(m=>m.e>0);if(!M.length){$('#stmtM').innerHTML='';el.innerHTML='<p class="note">The first statement appears after the first full month in the fund.</p>';return}
   if(!stmtSel||!M.find(m=>m.ym===stmtSel))stmtSel=M.at(-1).ym;$('#stmtM').innerHTML=[...M].reverse().map(m=>`<option value="${esc(m.ym)}" ${m.ym===stmtSel?'selected':''}>${esc(ymL(m.ym))}</option>`).join('');
   const i=M.findIndex(m=>m.ym===stmtSel),m=M[i],life=M.slice(0,i+1).reduce((a,x)=>a+x.gain,0),roi=m.s?m.gain/m.s:0;
-  el.innerHTML=`<div class="rc-h"><span class="rc-brand">39th Street <b>Stock</b> <b>Fund</b></span><span class="rc-m">${esc(p.n)} · ${esc(ymL(m.ym))} statement</span></div>
+  el.innerHTML=`<div class="rc-h"><span class="rc-brand">39th Street <b>Stock</b> <b>Fund</b></span><span class="rc-who"><b>${esc(p.n)}</b><span>${esc(new Date(m.ym+'-01T00:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'}))} statement</span></span></div>
     <div class="rc-g"><div><span>Starting balance</span><strong class="cy">${esc(big(m.s))}</strong><small>${m.added>0?'Includes '+esc(big(m.added))+' added':m.added<0?esc(big(-m.added))+' withdrawn before':'No deposits this month'}</small></div>
     <div><span>Earned</span><strong class="${cls(m.gain)}">${esc(sg(m.gain))}</strong><small>Fund return this month</small></div>
     <div><span>Net ROI</span><strong class="${cls(roi)}">${esc(pct(roi))}</strong><small>After fees</small></div>
     <div><span>Ending balance</span><strong class="cy">${esc(big(m.e))}</strong><small>Earned to date ${esc(sg(life))}</small></div></div>
     <div class="rc-f">Statement for ${esc(p.n)}, ${esc(ymL(m.ym))}. Returns are the fund’s net return for the month applied to the balance earning that month.</div>`}
+let fontCSSp=null;  // Google Fonts can't be read across sites, so fetch them once and inline them for saved images
+function fontCSS(){return fontCSSp||(fontCSSp=(async()=>{try{const l=document.querySelector('link[href*="fonts.googleapis.com/css"]');if(!l)return '';let css=await (await fetch(l.href)).text();
+  const urls=[...new Set(css.match(/url\((https:[^)]+)\)/g)||[])].map(u=>u.slice(4,-1)).filter(u=>/latin[^-]|\/v\d+\//.test(u));
+  await Promise.all(urls.map(async u=>{try{const b=await (await fetch(u)).blob();const d=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});css=css.split(u).join(d)}catch(e){}}));return css}catch(e){return ''}})())}
 async function saveImg(el,name,btn){
   const t=btn.textContent;btn.disabled=true;btn.textContent='Saving…';
   try{if(!window.htmlToImage)await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js';x.onload=ok;x.onerror=()=>no(new Error('could not load the image tool'));document.head.appendChild(x)});
-    const w=Math.max(el.offsetWidth,900),url=await htmlToImage.toPng(el,{pixelRatio:2,backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--card').trim()||'#070d1a',width:w,style:{width:w+'px'}});
+    const w=Math.max(el.offsetWidth,900),url=await htmlToImage.toPng(el,{pixelRatio:2,fontEmbedCSS:await fontCSS(),backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--card').trim()||'#070d1a',width:w,style:{width:w+'px'}});
     const a=document.createElement('a');a.href=url;a.download=name+'.png';document.body.appendChild(a);a.click();a.remove()}
   catch(e){alert('Couldn’t save the image: '+(e.message||e))}
   btn.disabled=false;btn.textContent=t}
@@ -891,11 +936,11 @@ function renderShellLB(){
     R.map((r,i)=>`<tr><td class="l">${md[i]||i+1}</td><td class="l"><b style="color:${r.c}">●</b> ${esc(r.full)}</td><td>${esc(big(r.tot))}</td><td>${esc(big(r.yr))}</td><td>${r.streak?(r.streak>=3?'🔥 ':'')+r.streak+' month'+(r.streak===1?'':'s'):'–'}</td><td class="hide-s">${r.mc}</td><td class="hide-s">${r.last?esc(new Date(r.last.d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})):'–'}</td></tr>`).join('')+'</tbody>'}
 /* ---------- price drop banner: a held stock down 2% or more today ---------- */
 function renderDrop(){
-  const b=$('#dropBand');if(!b)return;const day=new Date().toISOString().slice(0,10),h=holdings();
-  const d=h.map(x=>({ac:x.ac,ch:dayChange(x.ac,x.id),v:x.value})).filter(x=>x.ch!=null&&x.ch<=-.02).sort((a,b)=>a.ch-b.ch);
+  const b=$('#dropBand');if(!b||!market)return;const day=new Date().toISOString().slice(0,10),hv={};for(const x of holdings())hv[x.ac]=x.value;
+  const d=Object.values(market).map(m=>({ac:m.acronym,ch:dayChange(m.acronym,m.stock_id),v:hv[m.acronym]||0})).filter(x=>x.ch!=null&&x.ch<=-.02).sort((a,b)=>a.ch-b.ch);
   const ack=LS.get('tst_dropAck',''),sig=day+'|'+d.map(x=>x.ac).join(',');
   if(!d.length||ack===sig){b.hidden=true;return}b.hidden=false;
-  $('#dropTxt').textContent=d.map(x=>`${x.ac} is down ${pct(-x.ch).replace('+','')} today (about ${big(-x.v*x.ch/(1+x.ch))} on your trading shares)`).join('; ')+'. Nothing to do: the model sets moves once a day, so wait for the next set.';
+  $('#dropTxt').textContent=d.map(x=>`${x.ac} ${pct(x.ch)}${x.v?` (yours: about ${big(-x.v*x.ch/(1+x.ch))})`:''}`).join(', ')+' today. Nothing to do: the model sets moves once a day, so wait for the next set.';
   $('#dropAck').onclick=()=>{LS.set('tst_dropAck',sig);b.hidden=true}}
 /* ---------- dividend tracker ---------- */
 let itemVals=LS.get('tst_items',null);
@@ -911,9 +956,9 @@ function renderDiv(){
     rows.push({ac,name:m.name,blocks,freq,prog,ready,desc,passive,per,yr,worth})}
   rows.sort((a,b)=>(b.yr||0)-(a.yr||0));
   const yr=rows.reduce((a,r)=>a+(r.yr||0),0),worth=rows.reduce((a,r)=>a+r.worth,0),rd=rows.filter(r=>r.ready).length;
-  kpis('#divK',[['Dividends a year',big(yr),'Estimated at today’s prices','up'],['Ready to collect',String(rd),rd?'Collect them on the Torn stocks page':'Nothing waiting',rd?'amb':''],['Dividend shares worth',big(worth),'Your shares in these stocks',''],['Yield',worth?pct(yr/worth):'–','A year, on the shares’ value','cy']]);
-  T.innerHTML=`<thead><tr><th class="l">Stock</th><th>Blocks</th><th class="l">Pays</th><th>Every</th><th>Next</th><th>Per payout</th><th>Per year</th></tr></thead><tbody>`+
-    rows.map(r=>`<tr><td class="l"><b>${esc(r.ac)}</b><span class="sub">${esc(r.name)}</span></td><td>${r.blocks||'–'}</td><td class="l">${esc(r.passive?r.desc+' (always on)':r.desc)}</td><td>${r.freq?r.freq+' days':'–'}</td><td class="${r.ready?'amb':''}">${r.passive?'–':r.ready?'Ready now':r.freq?Math.max(0,r.freq-r.prog)+' days':'–'}</td><td>${r.per!=null?esc(big(r.per)):'–'}</td><td class="up">${r.yr!=null?esc(big(r.yr)):'–'}</td></tr>`).join('')+'</tbody>';
+  kpis('#divK',[['Dividends a month',big(yr/12),'Estimated at today’s prices','up'],['Ready to collect',String(rd),rd?'Collect them on the Torn stocks page':'Nothing waiting',rd?'amb':''],['Dividend shares worth',big(worth),'Your shares in these stocks',''],['Yield',worth?pct(yr/worth):'–','A year, on the shares’ value','cy']]);
+  T.innerHTML=`<thead><tr><th class="l">Stock</th><th>Blocks</th><th class="l">Pays</th><th>Every</th><th>Next</th><th>Per payout</th><th>Per month</th></tr></thead><tbody>`+
+    rows.map(r=>`<tr><td class="l"><b>${esc(r.ac)}</b><span class="sub">${esc(r.name)}</span></td><td>${r.blocks||'–'}</td><td class="l">${esc(r.passive?r.desc+' (always on)':r.desc)}</td><td>${r.freq?r.freq+' days':'–'}</td><td class="${r.ready?'amb':''}">${r.passive?'–':r.ready?'Ready now':r.freq?Math.max(0,r.freq-r.prog)+' days':'–'}</td><td>${r.per!=null?esc(big(r.per)):'–'}</td><td class="up">${r.yr!=null?esc(big(r.yr/12)):'–'}</td></tr>`).join('')+'</tbody>';
   $('#divNote').textContent='Item payouts are valued at Torn’s market value; perks without a cash value show a dash. Blocks are how many payouts each stock gives at once.';loadItems()}
 /* ---------- move history: the model's daily targets vs what you held, logged by the background job ---------- */
 let MH=null;
@@ -933,6 +978,7 @@ function renderMoves(){
   T.innerHTML=`<thead><tr><th class="l">Day</th><th class="l">Model’s moves</th><th>Followed</th><th>Model next day</th><th>You next day</th><th>Difference</th></tr></thead><tbody>`+
     [...rows].reverse().map(r=>`<tr><td class="l">${esc(new Date(r.day+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${esc(r.tr.map(t=>(t.act==='SELL'?'Sell ':'Buy ')+t.acr).join(', ')||'No moves')}</td><td>${(r.fol*100).toFixed(0)}%</td><td class="${cls(r.rm)}">${esc(pct(r.rm))}</td><td class="${cls(r.ry)}">${esc(pct(r.ry))}</td><td class="${cls(r.diff)}">${esc(sg(r.diff))}</td></tr>`).join('')+'</tbody>';
   $('#mhNote').textContent='Each row compares the model’s targets for that day with what you actually held the next day, valued at the next day’s close, with the 0.1% sell fee included.'}
+document.addEventListener('click',e=>{const mb=e.target.closest('#menuBtn'),m=$('#ctlMenu');if(!m)return;if(mb){const o=m.classList.toggle('open');mb.setAttribute('aria-expanded',o);return}if(m.classList.contains('open')&&e.target.closest('#ctlMenu button'))setTimeout(()=>{m.classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false')},50)});
 function render(){renderMarket();renderFund();renderPicks();renderInvestors(invRoi());for(const f of[renderTrillion,renderWrap,renderStatement,renderShellLB,renderDrop,renderDiv,renderMoves])try{f()}catch(e){console.warn(f.name,e)}}
 function redrawAll(){drawChart();drawRoi();drawVs();drawBT();drawCal();redrawInv()}
 function kpis(el,k){$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('')}
@@ -1296,7 +1342,8 @@ function fundAgg(D){
   for(const[n,h]of Object.entries(D.hist||{})){for(const[ym,s,e]of h)if(ym<D.cur&&e>0)earned+=e-s;
     const o=MS.rows[n];if(!(o&&(o.base>0||o.dep>0))&&h.some(r=>r[0]<D.cur))nFormer++}
   const wfees=(D.tx||[]).filter(t=>t.ym===D.cur&&t.type==='wd'&&t.fee).map(t=>[t.ts,t.fee]);
-  return{v:1,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
+  const f=MS.rows['39th'],fam=f?{name:'39th',base:Math.round(f.base),dep:Math.round(f.dep),hist:(D.hist['39th']||[]).map(r=>[r[0],Math.round(r[1]),r[2]==null?null:Math.round(r[2])])}:null;
+  return{v:1,fam,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
 }
 // one investor's own records, for their secret link
 function personal(D,name){return{v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0}}
@@ -1447,7 +1494,7 @@ const fundTotal=roi=>{const F=fundInfo();return F.base*(1+(roi||0))+F.dep};
 function renderInvestors(roi){
   const M=IM=invModel(roi),live=M.roi!=null,F=fundInfo();
   kpis('#ik',[
-    ['Fund at start of '+ymL(F.cur),big(F.start),`${F.nAct} investors · ${big(F.base)} earning this month`,'cy'],
+    ['Fund at start of '+ymL(F.cur),big(F.start),`39th fund + private investors · ${big(F.base)} earning this month`,'cy'],
     ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
     ['Yearly return',pct(M.yr,1),`Last 12 months compounded · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`,'up'],
     ['Positive months',`${M.pos} of ${M.closed.length}`,'Months the fund made money','cy'],
@@ -1654,7 +1701,7 @@ const DEMO=(()=>{
 
 /* ---------- status, timing, views ---------- */
 function setStatus(t,state){$('#dot').className='dot '+(state??'');$('#status').dataset.base=t;tick()}
-function tick(){const b=$('#status').dataset.base||'';let t=b;if(b==='Live'){t=paused?'Paused':`Live${demo?' (sample data)':''} · updated ${ago(Date.now()-lastAt)} ago`;if(paused)$('#dot').className='dot off'}$('#status').textContent=t}
+function tick(){const b=$('#status').dataset.base||'';let t=b;if(b==='Live'){t=paused?'Paused':`Live${demo?' (sample data)':''} · updated ${ago(Date.now()-lastAt)} ago`;if(paused)$('#dot').className='dot off'}$('#status').textContent=t;const sS=$('#statusS');if(sS)sS.textContent=b==='Live'&&!paused?ago(Date.now()-lastAt):''}
 function schedule(){clearTimeout(timer);if(paused)return;nextAt=Date.now()+ivl*1e3;timer=setTimeout(async()=>{await refresh()},ivl*1e3)}
 function showMsg(t,bad){const m=$('#msg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(bad?' bad':'')}
 if('scrollRestoration' in history)history.scrollRestoration='manual';

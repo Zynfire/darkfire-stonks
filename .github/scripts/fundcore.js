@@ -35,7 +35,8 @@ function fundAgg(D){
   for(const[n,h]of Object.entries(D.hist||{})){for(const[ym,s,e]of h)if(ym<D.cur&&e>0)earned+=e-s;
     const o=MS.rows[n];if(!(o&&(o.base>0||o.dep>0))&&h.some(r=>r[0]<D.cur))nFormer++}
   const wfees=(D.tx||[]).filter(t=>t.ym===D.cur&&t.type==='wd'&&t.fee).map(t=>[t.ts,t.fee]);
-  return{v:1,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
+  const f=MS.rows['39th'],fam=f?{name:'39th',base:Math.round(f.base),dep:Math.round(f.dep),hist:(D.hist['39th']||[]).map(r=>[r[0],Math.round(r[1]),r[2]==null?null:Math.round(r[2])])}:null;
+  return{v:1,fam,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
 }
 // one investor's own records, for their secret link
 function personal(D,name){return{v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0}}

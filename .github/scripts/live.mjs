@@ -82,5 +82,7 @@ if(!cmp){cmp=await compare();fs.writeFileSync('out-prev-compare.json',JSON.strin
 const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),at:Date.now(),keyok,compare:cmp};
 fs.writeFileSync('out/live.json',JSON.stringify(live));
 console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);
+// keep the public totals current (includes 39th's family-fund numbers for the investor page)
+if(D&&keyok){try{const fj=JSON.stringify(FUNDCORE.fundAgg(D));if(!exists('investors/fund.json')||fs.readFileSync('investors/fund.json','utf8')!==fj)fs.writeFileSync('investors/fund.json',fj)}catch(e){console.log('fund.json: '+e.message)}}
 // once a day after Torn's midnight: log the day's moves (and post them to Discord if set up)
 if(Date.now()/1e3%86400>=600){try{(await import('child_process')).execFileSync('node',['.github/scripts/moves.mjs'],{stdio:'inherit',timeout:240000})}catch(e){console.log('moves log failed: '+e.message)}}
