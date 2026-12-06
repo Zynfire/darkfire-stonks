@@ -1246,18 +1246,18 @@ const SHELLS=[['X','#4da3ff','Killers X'],['OG','#2dffb0','Killers'],['H','#ff4f
 const shellName=c=>(SHELLS.find(x=>x[0]===c)||[])[2]||c;
 function shellRows(){
   const by={};for(const[n]of SHELLS)by[n]=[];
-  for(const[n,list]of Object.entries(DATA.shells||{}))(by[n]=by[n]||[]).push(...list.filter(([d,a])=>!(n==='R'&&d==='2026-12-01'&&a===1350000000)).map(([d,a])=>({d,a,seed:true})));
+  for(const[n,list]of Object.entries(DATA.shells||{}))(by[n]=by[n]||[]).push(...list.filter(([d,a])=>!(n==='R'&&d==='2026-12-01'&&a===1350000000)).map(([d,a,k])=>({d,a,seed:true,racket:k==='racket'})));
   for(const t of DATA.tx||[])if(t.shell){const d=new Date(t.ts*1e3).toISOString().slice(0,10),a=t.type==='dep'?t.amt:-(t.amt+(t.fee||0)),L=(by[t.shell]=by[t.shell]||[]);
     const k=L.findIndex(x=>x.seed&&x.d.slice(0,7)===d.slice(0,7)&&Math.abs(x.a-a)<1e6);if(k>=0)L.splice(k,1);L.push({d,a})}
   const now=new Date(),cm=now.getUTCFullYear()*12+now.getUTCMonth();
   return SHELLS.map(([n,c,full])=>{const L=(by[n]||[]).sort((x,y)=>x.d<y.d?-1:1),tot=L.reduce((a,x)=>a+x.a,0),dep=L.filter(x=>x.a>0).reduce((a,x)=>a+x.a,0);
     const f=L[0]&&L[0].d,fm=f?(+f.slice(0,4))*12+(+f.slice(5,7)-1):null,months=fm!=null?cm-fm+1:0;
-    return{n,full,c,tot,dep,wd:dep-tot,first:f,months,avg:months?tot/months:0,last:L.filter(x=>x.a>0).at(-1),L}});
+    return{n,full,c,tot,dep,wd:dep-tot,first:f,months,avg:months?tot/months:0,last:L.filter(x=>x.a>0).at(-1),L,rk:L.filter(x=>x.racket).reduce((a,x)=>a+x.a,0)}});
 }
 function renderShells(){
   const el=$('#shells');if(!el)return;const R=shellRows(),all=R.reduce((a,r)=>a+Math.max(0,r.tot),0);
   el.innerHTML=R.map(r=>`<div class="shell" style="--sc:${r.c}"><span>${esc(r.full)}</span><strong>${esc(big(r.tot))}</strong>`+
-    (r.months?`<small>Average ${esc(big(r.avg))} a month</small><small>Since ${esc(new Date(r.first+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}))}</small>`+(r.wd>1e6?`<small>Withdrawn ${esc(big(r.wd))}</small>`:'')+(r.last?`<small>Last ${esc(big(r.last.a))} on ${esc(new Date(r.last.d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</small>`:''):'<small>No contributions recorded yet</small>')+`</div>`).join('');
+    (r.months?`<small>Average ${esc(big(r.avg))} a month</small><small>Since ${esc(new Date(r.first+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}))}</small>`+(r.rk>1e6?`<small>Includes ${esc(big(r.rk))} from rackets</small>`:'')+(r.wd>1e6?`<small>Withdrawn ${esc(big(r.wd))}</small>`:'')+(r.last?`<small>Last ${esc(big(r.last.a))} on ${esc(new Date(r.last.d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</small>`:''):'<small>No contributions recorded yet</small>')+`</div>`).join('');
   $('#shellBar').innerHTML=R.filter(r=>r.tot>0).map(r=>`<i style="width:${(r.tot/all*100).toFixed(2)}%;background:${r.c}" title="${esc(r.full)} ${esc((r.tot/all*100).toFixed(1))}%"></i>`).join('');
   $('#shellNote').textContent=`${big(all)} from the shells in total. Averages run from each shell's first contribution through this month. When you record a 39th deposit or withdrawal, pick the shell so it's counted here.`;
 }
@@ -1669,6 +1669,13 @@ async function publishNow(reason){
     LS.setLocal('tst_recDirty',false);LS.setLocal('tst_baseSig',recSig(DATA));for(const id of sentR)delete pendRcpt[id];LS.set('tst_rcpt',pendRcpt);remoteSeen=DATA.updated;LS.set('tst_remoteSeen',remoteSeen);pubAt=Date.now();LS.set('tst_pubAt',pubAt);pubDirty=false;LS.set('tst_pubDirty',false);pubMsg='';renderPub();return true;
   }catch(e){pubMsg='!Couldn\'t update the investor page: '+e.message;renderPub();return false}
 }
+function addVerboShells(){ // once: shell money noted in Verbo's column of the 39th sheet (EDVD rackets etc.), before his fund merged in (Nov 2026)
+  if(DATA.empty||!DATA.shells||DATA.shellsV2)return false;
+  const add={W:[['2024-12-01',2e9],['2026-02-01',3.395e8,'racket'],['2026-03-01',6.3e8,'racket'],['2026-04-01',1.2e9,'racket'],['2026-07-01',1.47e9,'racket'],['2026-08-01',3.395e9,'racket'],['2026-09-01',3.5e8,'racket']],
+    H:[['2026-04-01',7e7,'racket'],['2026-05-01',6.3e8,'racket'],['2026-06-01',2.17e9,'racket'],['2026-07-01',1.295e9,'racket'],['2026-08-01',1.225e9,'racket'],['2026-09-01',6.825e8,'racket']],
+    OG:[['2026-02-01',2e9],['2026-02-01',2.905e8,'racket'],['2026-03-01',1e9],['2026-03-01',1e9,'racket']]};
+  for(const[c,L]of Object.entries(add)){DATA.shells[c]=(DATA.shells[c]||[]).concat(L).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)}
+  DATA.shellsV2=true;return true}
 function renameDF(){ // the manager's account was called DF; it's Darkfire now
   if(DATA.empty||!DATA.hist||!DATA.hist.DF||DATA.hist.Darkfire)return false;
   DATA.hist.Darkfire=DATA.hist.DF;delete DATA.hist.DF;if(DATA.residual==='DF')DATA.residual='Darkfire';
@@ -1869,7 +1876,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
-if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(renameDF()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true)}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(renameDF()|addVerboShells()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true)}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
