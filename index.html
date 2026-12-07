@@ -195,6 +195,7 @@ header h1 b{color:var(--cy);text-shadow:0 0 12px rgba(var(--cyrgb),.65),0 0 3px 
 .shell strong{display:block;margin:6px 0 4px;font:700 30px/1.1 Rajdhani,sans-serif;color:var(--ink)}
 .shell small{display:block;color:var(--mut);font-size:14px}
 .sbar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 4px;background:rgba(255,255,255,.06)}.sbar i{display:block;height:100%}
+html.secret [data-pid="inv-roi"]{display:none!important}
 </style></head><body>
 <canvas id="simbg" aria-hidden="true"></canvas>
 <script>
@@ -472,6 +473,7 @@ return{isFirst,ymAdd,feesCharged,monthState,closeMonth,fundAgg,personal,lock,unl
 
 const RAW='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/main/investors/',LIVE_URL='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/live/live.json';
 let LIVE=null,FUNDPUB=null,DATA={v:1,cur:'',months:[],hist:{},tx:[]},TOKEN=location.hash.slice(1);
+const markSecret=()=>document.documentElement.classList.toggle('secret',!!location.hash.slice(1));markSecret();window.addEventListener('hashchange',markSecret); // secret links skip the fund-wide monthly returns panel
 const getJ=async u=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()};
 const monthState=roi=>FUNDCORE.monthState(DATA,roi),isFirst=FUNDCORE.isFirst;
 async function load(){
