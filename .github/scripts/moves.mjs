@@ -46,7 +46,7 @@ const Eg=ENGINE.run(P,{H:HZ,policy:POLICY(3),F:P.F,X:P.X});Eg.sp=ENGINE.smooth(E
 const sc0=Eg.sp[P.n-1]||[],L=[];P.acs.forEach((a,k)=>{const v=sc0[k];if(v==null||isNaN(v))return;L.push({acr:a,i:k,score:v,exp:Eg.ca+Eg.cb*v})});L.sort((a,b)=>b.score-a.score);
 const w=new Array(P.N).fill(0),held=new Array(P.N).fill(false),sc=new Array(P.N).fill(NaN);
 L.forEach(x=>{sc[x.i]=x.score;const p=pos[x.acr];if(p&&pool>0){w[x.i]=p.v/pool;held[x.i]=true}});
-const pol=POLICY(N);let tw=ENGINE.weights(sc,held,pol);tw=ENGINE.applyBand(w,tw,pol.band);tw=ENGINE.partial(w,tw,pol.part);
+const pol=POLICY(N);let tw=ENGINE.weights(sc,held,pol);tw=ENGINE.applyBand(w,tw,pol.band);tw=ENGINE.partial(w,tw,pol.part,pol.band);
 const tr=[],twm={};
 for(const x of L){if(tw[x.i]>0)twm[x.acr]=+tw[x.i].toFixed(5);const p0=px[x.acr],p=pos[x.acr],cur=p?p.v:0,d=tw[x.i]*pool-cur;
   if(!pool||!p0||Math.abs(d)<p0)continue;

@@ -748,15 +748,15 @@ function weights(s,held,pol){ // s: scores (NaN = unavailable); held: boolean pe
   const e=top.map(i=>Math.pow(Math.max(s2[i]-ref,1e-6),pol.power)),tot=e.reduce((a,b)=>a+b,0);top.forEach((i,j)=>w[i]=e[j]/tot);return w;
 }
 function smooth(pred,k){if(!k||k<=1)return pred;const a=2/(k+1);let prev=null;return pred.map(r=>{if(!r){prev=null;return r}const o=prev?r.map((v,i)=>isNaN(v)?v:isNaN(prev[i])?v:prev[i]*(1-a)+v*a):r.slice();prev=o;return o})}
-function partial(w,tw,k,min=.03){ // move part of the way to the target each day; finish exits once small
-  if(!k||!w.some(x=>x>0))return tw;const o=w.map((x,i)=>{const v=x+k*(tw[i]-x);return tw[i]===0&&v<min?0:v}),t=o.reduce((a,b)=>a+b,0);return t>0?o.map(x=>x/t):tw}
+function partial(w,tw,k,band=0,min=.03){ // move part of the way to the target each day; finish exits once small
+  if(!k||!w.some(x=>x>0))return tw;const fx=w.map((x,i)=>x>0&&tw[i]>0&&Math.abs(tw[i]-x)<band),o=w.map((x,i)=>{if(fx[i])return x;const v=x+k*(tw[i]-x);return tw[i]===0&&v<min?0:v}),f=o.reduce((a,v,i)=>a+(fx[i]?v:0),0),t=o.reduce((a,v,i)=>a+(fx[i]?0:v),0);return t>0&&f<1?o.map((x,i)=>fx[i]?x:x*(1-f)/t):tw} // positions the band leaves alone stay exactly put
 function applyBand(w,tw,band){ // skip small reweights of positions that stay in the portfolio
   const o=tw.map((x,i)=>x>0&&w[i]>0&&Math.abs(x-w[i])<band?w[i]:x),t=o.reduce((a,b)=>a+b,0);return t>0?o.map(x=>x/t):o}
 function sim(P,pred,from,to,pol,fee=.001){
   const{N,n,T,C,M}=P,idx=[];for(let t=0;t<n;t++)if(T[t]>=from&&T[t]<to&&pred[t])idx.push(t);if(idx.length<3)return null;
   let w=new Array(N).fill(0),V=1,E=1,Mk=1,peak=1,dd=0,fees=0,beat=0;const curve=[{t:T[idx[0]],s:1,e:1,m:1}];
   for(let j=0;j+1<idx.length;j++){const t=idx[j],u=idx[j+1];
-    const s=pred[t].map((v,i)=>C[t*N+i]>0&&C[u*N+i]>0?v:NaN);let tw=weights(s,w.map(x=>x>0),pol);if(pol.band)tw=applyBand(w,tw,pol.band);if(pol.part)tw=partial(w,tw,pol.part);
+    const s=pred[t].map((v,i)=>C[t*N+i]>0&&C[u*N+i]>0?v:NaN);let tw=weights(s,w.map(x=>x>0),pol);if(pol.band)tw=applyBand(w,tw,pol.band);if(pol.part)tw=partial(w,tw,pol.part,pol.band);
     let sold=0;for(let i=0;i<N;i++)sold+=Math.max(0,w[i]-tw[i]);V*=1-fee*sold;fees+=fee*sold;w=tw;
     let g=0,ws=0,ec=0,en=0;for(let i=0;i<N;i++){const r=C[u*N+i]/C[t*N+i];if(w[i]>0){g+=w[i]*r;ws+=w[i]}if(r>0&&isFinite(r)){ec+=r;en++}}
     const gross=g+(1-ws);V*=gross;w=w.map((x,i)=>x>0?x*(C[u*N+i]/C[t*N+i])/gross:0);E*=en?ec/en:1;if(M[u]>0&&M[t]>0)Mk*=M[u]/M[t];
@@ -1147,7 +1147,7 @@ function renderPicks(){
   const L=todayList(E),B=book(),N=engP.N,pol=POLICY();
   const w=new Array(N).fill(0),held=new Array(N).fill(false),sc=new Array(N).fill(NaN);
   L.forEach(x=>{sc[x.i]=x.score;const p=B.pos[x.acr];if(p&&p.v>0&&B.pool>0){w[x.i]=p.v/B.pool;held[x.i]=true}});
-  let tw=ENGINE.weights(sc,held,pol);renderNCmp();tw=ENGINE.applyBand(w,tw,pol.band);tw=ENGINE.partial(w,tw,pol.part);
+  let tw=ENGINE.weights(sc,held,pol);renderNCmp();tw=ENGINE.applyBand(w,tw,pol.band);tw=ENGINE.partial(w,tw,pol.part,pol.band);
   kpis('#poolK',[['Trading pool',big(B.pool),`${big(B.inv)} in stocks above your dividend shares + ${big(+cash||0)} cash`],['Expected next '+HZ+' days',pct(L.reduce((a,x)=>a+tw[x.i]*x.exp,0)),'Weighted by the targets below','up']]);
   const tgt=L.filter(x=>tw[x.i]>0);
   $('#targets').innerHTML=tgt.map((x,j)=>{const m=byAcr(x.acr),px=m?price(m.stock_id):NaN,amt=tw[x.i]*B.pool,p=B.pos[x.acr],cur=p?p.v:0,d=amt-cur;
