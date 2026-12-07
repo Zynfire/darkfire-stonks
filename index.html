@@ -252,7 +252,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <div class="ctl" id="ctlMenu"><button id="custBtn" aria-label="Customize layout">Customize</button><button id="reloadBtn" class="menuOnly" aria-label="Reload the page">Refresh</button></div>
 </header>
 <main class="view on" id="v-investors">
-<section class="band" style="padding-bottom:0"><div class="intro">
+<section class="band" id="howSec" style="padding-bottom:0"><div class="intro">
   <div class="intro-h"><h2>How the fund works</h2><p>One shared pool of stocks, managed for the best net return each month. Got money sitting around that you're not using? Put it to work and start earning.</p></div>
   <ul class="intro-g">
     <li><b>Free for the 39th family</b><span>39th members pay no fees. Non-39th investors keep 90% of what their money earns; 10% of each month's gains goes to the fund manager. Nothing is taken in a month without gains.</span></li>
@@ -473,7 +473,7 @@ return{isFirst,ymAdd,feesCharged,monthState,closeMonth,fundAgg,personal,lock,unl
 
 const RAW='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/main/investors/',LIVE_URL='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/live/live.json';
 let LIVE=null,FUNDPUB=null,DATA={v:1,cur:'',months:[],hist:{},tx:[]},TOKEN=location.hash.slice(1);
-const markSecret=()=>document.documentElement.classList.toggle('secret',!!location.hash.slice(1));markSecret();window.addEventListener('hashchange',markSecret); // secret links skip the fund-wide monthly returns panel
+const markSecret=()=>{const sec=!!location.hash.slice(1),h=document.getElementById('howSec'),m=document.getElementById('v-investors');document.documentElement.classList.toggle('secret',sec);if(h&&m){if(sec){m.appendChild(h);h.style.paddingBottom=''}else{m.prepend(h);h.style.paddingBottom='0'}}};markSecret();window.addEventListener('hashchange',markSecret); // secret links skip the fund-wide monthly returns panel
 const getJ=async u=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()};
 const monthState=roi=>FUNDCORE.monthState(DATA,roi),isFirst=FUNDCORE.isFirst;
 async function load(){
