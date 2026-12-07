@@ -577,7 +577,7 @@ let key=LS.get('tst_key',''),ivl=60,win=LS.get('tst_win','1M'),sel=LS.get('tst_s
 const RES0={LOS:7500000,PTS:10000000,IOU:3000000,TCM:1000000,EWM:1000000,GRN:500000,IIL:1000000,TCT:100000,WLT:9000000,FHG:6000000,BAG:9000000,MCS:5250000,MUN:5000000,PRN:3000000,TCI:1500000,TMI:6000000,SYM:1500000};
 let opt={N:LS.get('tst_N',3)},eng=null,engP=null,reserve=LS.get('tst_res',null)||{...RES0},cash=LS.get('tst_cash',0);
 {const at=LS.get('tst_cashAt',0),d0=Math.floor(Date.now()/864e5)*864e5+600e3,set=Date.now()>=d0?d0:d0-864e5;if(cash&&at<set){cash=0;LS.set('tst_cash',0)}}  // cash typed in counts until the next set of moves
-const HZ=10,POLICY=(N=opt.N)=>({N,power:N>1?2:0,bonus:0,ema:5,band:.12});
+const HZ=10,POLICY=(N=opt.N)=>({N,power:N>1?2:0,bonus:0,ema:5,band:.12,part:.6});
 let watch=new Set(LS.get('tst_watch',[])),sortK=LS.get('tst_sort','cap'),sortD=LS.get('tst_sortd',-1),q='',pickSort='exp';
 let psCache=LS.get('tst_ps',{});
 let d1=LS.get('tst_d1v5',{t:0,d:{}});
@@ -678,7 +678,7 @@ function holdings(){ // trading holdings only: shares kept for dividends are lef
 /* ---------- forecasting engine (validated offline on 2022 to 2026 tornsy data) ---------- */
 
 const ENGINE=(()=>{
-const FEATS=['ret1','ret5','ret10','ret20','ret60','sma10','sma30','sma90','rsi','rng90','vol20','sh5','sh20'];
+const FEATS=['ret1','ret5','ret10','ret20','ret60','sma10','sma30','sma90','rsi','rng90','vol20']; // share-count features dropped Dec 2026: the fund's own trades move them
 const DAY=86400;
 // series: {ACR:[[ts,close,shares],...]}; returns aligned panel (stocks only) plus market closes
 function panel(series,mktKey='TCSE'){
@@ -696,7 +696,7 @@ function roll(get,n,k,minp,fn){ // generic rolling over one stock's series
   return out;
 }
 function features(P){
-  const{N,n,C,S}=P,F={};for(const f of FEATS)F[f]=new Float64Array(n*N).fill(NaN);
+  const{N,n,C,S}=P,F={};for(const f of [...FEATS,'sh5','sh20'])F[f]=new Float64Array(n*N).fill(NaN);
   for(let i=0;i<N;i++){
     const lc=t=>Math.log(C[t*N+i]),r1=t=>t>0?lc(t)-lc(t-1):NaN;
     for(let t=0;t<n;t++){for(const k of[1,5,10,20,60])if(t>=k)F['ret'+k][t*N+i]=lc(t)-lc(t-k)}
@@ -748,13 +748,15 @@ function weights(s,held,pol){ // s: scores (NaN = unavailable); held: boolean pe
   const e=top.map(i=>Math.pow(Math.max(s2[i]-ref,1e-6),pol.power)),tot=e.reduce((a,b)=>a+b,0);top.forEach((i,j)=>w[i]=e[j]/tot);return w;
 }
 function smooth(pred,k){if(!k||k<=1)return pred;const a=2/(k+1);let prev=null;return pred.map(r=>{if(!r){prev=null;return r}const o=prev?r.map((v,i)=>isNaN(v)?v:isNaN(prev[i])?v:prev[i]*(1-a)+v*a):r.slice();prev=o;return o})}
+function partial(w,tw,k,min=.03){ // move part of the way to the target each day; finish exits once small
+  if(!k||!w.some(x=>x>0))return tw;const o=w.map((x,i)=>{const v=x+k*(tw[i]-x);return tw[i]===0&&v<min?0:v}),t=o.reduce((a,b)=>a+b,0);return t>0?o.map(x=>x/t):tw}
 function applyBand(w,tw,band){ // skip small reweights of positions that stay in the portfolio
   const o=tw.map((x,i)=>x>0&&w[i]>0&&Math.abs(x-w[i])<band?w[i]:x),t=o.reduce((a,b)=>a+b,0);return t>0?o.map(x=>x/t):o}
 function sim(P,pred,from,to,pol,fee=.001){
   const{N,n,T,C,M}=P,idx=[];for(let t=0;t<n;t++)if(T[t]>=from&&T[t]<to&&pred[t])idx.push(t);if(idx.length<3)return null;
   let w=new Array(N).fill(0),V=1,E=1,Mk=1,peak=1,dd=0,fees=0,beat=0;const curve=[{t:T[idx[0]],s:1,e:1,m:1}];
   for(let j=0;j+1<idx.length;j++){const t=idx[j],u=idx[j+1];
-    const s=pred[t].map((v,i)=>C[t*N+i]>0&&C[u*N+i]>0?v:NaN);let tw=weights(s,w.map(x=>x>0),pol);if(pol.band)tw=applyBand(w,tw,pol.band);
+    const s=pred[t].map((v,i)=>C[t*N+i]>0&&C[u*N+i]>0?v:NaN);let tw=weights(s,w.map(x=>x>0),pol);if(pol.band)tw=applyBand(w,tw,pol.band);if(pol.part)tw=partial(w,tw,pol.part);
     let sold=0;for(let i=0;i<N;i++)sold+=Math.max(0,w[i]-tw[i]);V*=1-fee*sold;fees+=fee*sold;w=tw;
     let g=0,ws=0,ec=0,en=0;for(let i=0;i<N;i++){const r=C[u*N+i]/C[t*N+i];if(w[i]>0){g+=w[i]*r;ws+=w[i]}if(r>0&&isFinite(r)){ec+=r;en++}}
     const gross=g+(1-ws);V*=gross;w=w.map((x,i)=>x>0?x*(C[u*N+i]/C[t*N+i])/gross:0);E*=en?ec/en:1;if(M[u]>0&&M[t]>0)Mk*=M[u]/M[t];
@@ -807,7 +809,7 @@ function run(P,opt={}){
   const icY={};for(const y in icYear)icY[y]=mean(icYear[y]);
   return{H,pol,pred,ca,cb,w:wAll,feats:FEATS,ic:mean(icv),icT:mean(icNO)/sd(icNO)*Math.sqrt(icNO.length),icYear:icY,sims,byYear,cal,today,asOf:T[n-1],F,X};
 }
-return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand};
+return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand,partial};
 })();
 let engAt=0;
 let engDay=0;
@@ -1145,7 +1147,7 @@ function renderPicks(){
   const L=todayList(E),B=book(),N=engP.N,pol=POLICY();
   const w=new Array(N).fill(0),held=new Array(N).fill(false),sc=new Array(N).fill(NaN);
   L.forEach(x=>{sc[x.i]=x.score;const p=B.pos[x.acr];if(p&&p.v>0&&B.pool>0){w[x.i]=p.v/B.pool;held[x.i]=true}});
-  let tw=ENGINE.weights(sc,held,pol);renderNCmp();tw=ENGINE.applyBand(w,tw,pol.band);
+  let tw=ENGINE.weights(sc,held,pol);renderNCmp();tw=ENGINE.applyBand(w,tw,pol.band);tw=ENGINE.partial(w,tw,pol.part);
   kpis('#poolK',[['Trading pool',big(B.pool),`${big(B.inv)} in stocks above your dividend shares + ${big(+cash||0)} cash`],['Expected next '+HZ+' days',pct(L.reduce((a,x)=>a+tw[x.i]*x.exp,0)),'Weighted by the targets below','up']]);
   const tgt=L.filter(x=>tw[x.i]>0);
   $('#targets').innerHTML=tgt.map((x,j)=>{const m=byAcr(x.acr),px=m?price(m.stock_id):NaN,amt=tw[x.i]*B.pool,p=B.pos[x.acr],cur=p?p.v:0,d=amt-cur;
@@ -1171,7 +1173,7 @@ function renderPicks(){
     tr.length?`<thead><tr><th class="l">Do</th><th class="l">Stock</th><th>Shares</th><th>Amount</th><th class="hide-s">Now</th><th class="hide-s">Target</th><th>Forecast ${HZ}d</th></tr></thead><tbody>`+
     tr.map(t=>`<tr><td class="l"><span class="pill ${t.act==='BUY'?'g':'r'}">${t.act}</span></td><td class="l"><span class="ac">${esc(t.x.acr)}</span></td><td>${esc(t.sh.toLocaleString())}</td><td>${esc(big(Math.abs(t.v)))}</td><td class="hide-s">${esc(big(t.cur))}</td><td class="hide-s">${esc(big(t.amt))}</td><td class="${cls(t.x.exp)}">${esc(pct(t.x.exp))}</td></tr>`).join('')+'</tbody>'
     :'<tbody><tr><td class="l">Nothing to trade today. Your trading pool already matches the targets.</td></tr></tbody>';
-  $('#tradeNote').innerHTML=(cash>0?`<b style="color:var(--amb)">These moves include ${esc(big(cash))} of cash to invest you typed in.</b> Once it’s invested, <a href="#" id="cashClear">clear it</a> (it also clears itself when the next moves come out). `:'')+esc(`Sells first, then buys. Selling fees today: ${big(fee)}. Check once a day; the targets change slowly because scores are averaged over 5 days and small reweights under 12% are skipped.`);
+  $('#tradeNote').innerHTML=(cash>0?`<b style="color:var(--amb)">These moves include ${esc(big(cash))} of cash to invest you typed in.</b> Once it’s invested, <a href="#" id="cashClear">clear it</a> (it also clears itself when the next moves come out). `:'')+esc(`Sells first, then buys. Selling fees today: ${big(fee)}. Check once a day; the targets change slowly because scores are averaged over 5 days, small reweights under 12% are skipped, and each day moves 60% of the way to the model's ideal mix (a stock leaving the picks is sold over a few days, not all at once).`);
   // ranking table
   $('#picks').innerHTML=`<thead><tr><th>#</th><th class="l">Stock</th><th>Price</th><th class="hide-s">Today</th><th class="l">Score</th><th>Expected ${HZ}d</th><th>vs. 30-day avg</th><th class="hide-s">10 days</th><th class="hide-s">60 days</th><th class="l"></th></tr></thead><tbody>`+
     L.map((x,j)=>{const m=byAcr(x.acr),p=B.pos[x.acr];return`<tr class="click" data-id="${esc(m?.stock_id??'')}"><td>${j+1}</td><td class="l"><span class="ac">${esc(x.acr)}</span>${p&&p.sh>0?' <span class="pill g">owned</span>':''}<span class="sub">${esc(m?.name||'')}</span></td><td>${m?esc(money(price(m.stock_id))):''}</td><td class="hide-s ${m?cls(dayChange(x.acr,m.stock_id)):''}">${m?esc(pct(dayChange(x.acr,m.stock_id))):''}</td><td class="l"><span class="bar"><i style="width:${(x.pct*100).toFixed(0)}%"></i></span></td><td class="${cls(x.exp)}"><b>${esc(pct(x.exp))}</b></td><td class="${cls(x.sma30)}">${esc(pct(x.sma30,1))}</td><td class="hide-s ${cls(x.ret10)}">${esc(pct(x.ret10,1))}</td><td class="hide-s ${cls(x.ret60)}">${esc(pct(x.ret60,1))}</td><td class="l">${tw[x.i]>0?`<span class="pill c">TARGET ${Math.round(tw[x.i]*100)}%</span>`:''}</td></tr>`}).join('')+'</tbody>';
@@ -1179,7 +1181,7 @@ function renderPicks(){
   const yrs=Object.entries(S.byYear).map(([y,v])=>`${y} ${pct(v)}/mo`).join(' · ');
   $('#btNote').textContent=`This replays the strategy day by day on Torn's real price history since Jan 2023, as if you'd followed it: each day it only uses prices known by then, holds the best ${opt.N} stock${opt.N>1?'s weighted by forecast':''}, and pays the 0.1% fee on every sale. The shaded part (2025 on) is the unseen-price test: the strategy's settings were picked using 2023 and 2024 only, so this stretch shows how it does on prices it had never seen. By year: ${yrs}.`;
   $('#modelCard').innerHTML=`<p style="margin:0 0 8px"><b class="cy">The pattern.</b> In Torn prices since 2022, a stock that has run up relative to the others tends to give some of it back over the next one to four weeks, and one that has lagged tends to catch up. It holds in every year and for every stock. Training starts in November 2021: prices behaved abnormally from April to July 2021, and the model's 90-day averages need three normal months to warm up.</p>
-  <p style="margin:0 0 8px"><b class="cy">The model.</b> Every day all ${L.length} stocks are ranked on 13 measures of recent movement; a regression turns those ranks into a ${HZ}-day forecast, averaged over the last 5 days to avoid churn. ${opt.N>1?`The best ${opt.N} stocks get money in proportion to how far their forecast beats the next stock's, so stronger forecasts get bigger positions.`:'All money goes into the single best-scoring stock.'}</p>
+  <p style="margin:0 0 8px"><b class="cy">The model.</b> Every day all ${L.length} stocks are ranked on 11 measures of recent price movement; a regression turns those ranks into a ${HZ}-day forecast, averaged over the last 5 days to avoid churn. ${opt.N>1?`The best ${opt.N} stocks get money in proportion to how far their forecast beats the next stock's, so stronger forecasts get bigger positions.`:'All money goes into the single best-scoring stock.'}</p>
   <p style="margin:0 0 8px"><b class="cy">How it was tested.</b> Like studying with practice exams and then taking a final: the settings were picked using 2023 and 2024 prices only, then the strategy was run once on 2025 to now, prices it had never seen. That unseen-price result is the most honest guide to what to expect. Richer signals (4-hour data, volatility-scaled and per-stock measures), gradient boosting and trading every 4 hours added nothing. The table at the top compares holding 1 to 5 stocks on the same tests; fewer stocks means bigger swings, not reliably a higher return.</p>
   <p class="note" style="margin:0"><b>Limits.</b> The edge per trade has shrunk since 2024 (smaller price swings), so expect returns closer to the last 12 months than the early years. In the price history, players buying 2 to 10% of a stock's shares at once didn't push its price up, so position size shouldn't hurt your fills, but anything above 10% is untested. Past patterns can break if Torn changes how prices move.</p>`;
   drawBT();drawCal();renderVs();
