@@ -210,6 +210,7 @@ body.light .ccard{background:rgba(0,0,0,.03)}
 body.light .rstats div{background:rgba(0,0,0,.03)}body.light .rstats b{text-shadow:none}
 @media(max-width:560px){.rstats{grid-template-columns:repeat(2,1fr)}}
 .ckey{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px;font-size:14px;color:var(--mut)}.ckey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}.ckey b{color:var(--ink);margin-left:4px}
+html:not(.secret) #ikP{display:contents}html:not(.secret) #ikH{display:none}#ikP{padding-top:16px}#ikH{margin-bottom:14px}
 </style></head><body>
 <canvas id="simbg" aria-hidden="true"></canvas>
 <script>
@@ -274,7 +275,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <li><b>Same return for everyone</b><span>Each month's return is applied to every balance by the same percentage.</span></li>
     <li><b>Deposit or withdraw money any time</b><span>Money deposited on the 1st (Torn time) earns that month. Deposits made after the 1st start earning on the 1st of the next month. Withdrawals can happen any time and cover Torn's 0.1% sell fee.</span></li>
   </ul></div></section>
-<section class="band"><p class="msg bad" id="linkMsg" hidden></p><div class="kpis" id="ik"></div></section>
+<section class="band"><p class="msg bad" id="linkMsg" hidden></p><div class="panel" id="ikP"><div class="tools" id="ikH"><h2 style="margin:0">Total Fund Performance</h2></div><div class="kpis" id="ik"></div></div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-inv">
   <div class="panel" data-pid="inv-detail" data-title="Your account" id="invDetailP" hidden>
     <div class="tools"><h2 style="margin:0" id="invName">Investor</h2><span class="sp"></span><span class="note" style="margin:0" id="invAsOf"></span></div>
