@@ -981,7 +981,9 @@ function renderMoves(){
 document.addEventListener('click',e=>{const mb=e.target.closest('#menuBtn'),m=$('#ctlMenu');if(!m)return;if(mb){const o=m.classList.toggle('open');mb.setAttribute('aria-expanded',o);return}if(m.classList.contains('open')&&e.target.closest('#ctlMenu button'))setTimeout(()=>{m.classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false')},50)});
 function render(){renderMarket();renderFund();renderPicks();renderInvestors(invRoi());for(const f of[renderTrillion,renderWrap,renderStatement,renderShellLB,renderDrop,renderDiv,renderMoves])try{f()}catch(e){console.warn(f.name,e)}}
 function redrawAll(){drawChart();drawRoi();drawVs();drawBT();drawCal();redrawInv()}
-function kpis(el,k){$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('')}
+function fitKpi(k){const s=k.querySelector('strong');if(!s)return;const w=s.clientWidth;if(!w)return;k._w=k.clientWidth;s.style.fontSize='';let f=parseFloat(getComputedStyle(s).fontSize),n=0;while(s.scrollWidth>w+1&&f>14&&n++<40){f-=1;s.style.fontSize=f+'px'}}
+const kpiRO=typeof ResizeObserver!=='undefined'?new ResizeObserver(es=>{for(const e of es)if(e.target.clientWidth!==e.target._w)fitKpi(e.target)}):null;
+function kpis(el,k){$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('');for(const k of $(el).querySelectorAll('.kpi')){fitKpi(k);kpiRO&&kpiRO.observe(k)}}
 
 /* ---------- render: market ---------- */
 function dayChange(ac,id){const c=closes(ac);if(c.length<2)return null;const last=d1.d[ac].at(-1),today=Math.floor(Date.now()/864e5)*86400;const base=last[0]>=today?c[c.length-2]:c[c.length-1];return price(id)/base-1}

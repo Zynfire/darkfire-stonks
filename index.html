@@ -326,7 +326,9 @@ const monthTs=(y,m)=>Date.UTC(y,m-1,1)/1e3;
 const ymOf=d=>[d.getUTCFullYear(),d.getUTCMonth()+1];
 const ymLabel=(y,m)=>new Date(Date.UTC(y,m-1,1)).toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
 const addM=(y,m,k)=>{const d=new Date(Date.UTC(y,m-1+k,1));return ymOf(d)};
-function kpis(el,k){$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('')}
+function fitKpi(k){const s=k.querySelector('strong');if(!s)return;const w=s.clientWidth;if(!w)return;k._w=k.clientWidth;s.style.fontSize='';let f=parseFloat(getComputedStyle(s).fontSize),n=0;while(s.scrollWidth>w+1&&f>14&&n++<40){f-=1;s.style.fontSize=f+'px'}}
+const kpiRO=typeof ResizeObserver!=='undefined'?new ResizeObserver(es=>{for(const e of es)if(e.target.clientWidth!==e.target._w)fitKpi(e.target)}):null;
+function kpis(el,k){$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('');for(const k of $(el).querySelectorAll('.kpi')){fitKpi(k);kpiRO&&kpiRO.observe(k)}}
 const GLOW='<filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
 /* ---------- hover tooltips ---------- */
 const tip=document.createElement('div');tip.className='tip';tip.hidden=true;document.body.appendChild(tip);
