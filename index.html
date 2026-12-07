@@ -740,7 +740,7 @@ function drawCmp(){ // what $10b becomes over 12 months in each option (the Torn
   const hi=Math.max(...R.map(r=>r.v[12])),top=hi+(hi-BASE)*.12,bot=BASE-(hi-BASE)*.04,narrow=W<520;
   const P={l:narrow?8:46,r:narrow?58:74,t:18,b:28},X=m=>P.l+m/12*(W-P.l-P.r),Y=v=>P.t+(top-v)/(top-bot)*(Ht-P.t-P.b),y0=Ht-P.b;
   const mn=k=>new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth()+k,1)).toLocaleDateString('en-US',{month:'short',timeZone:'UTC'});
-  let g='';for(let m=0;m<=12;m++){const x=X(m);g+=`<line x1="${x}" x2="${x}" y1="${P.t}" y2="${y0}" stroke="var(--line)" stroke-opacity="${m%3?.35:.8}"/>`;if(m%3===0||!narrow&&m%1===0&&m%2===0)g+=`<text x="${x}" y="${Ht-8}" text-anchor="${m===0?'start':m===12?'end':'middle'}" opacity="${m%3?.6:1}">${m===0?'Now':esc(mn(m))}</text>`}
+  let g='';for(let m=0;m<=12;m++){const x=X(m);g+=`<line x1="${x}" x2="${x}" y1="${P.t}" y2="${y0}" stroke="var(--line)" stroke-opacity="${m%3?.35:.8}"/>`;if(m%3===0)g+=`<text x="${x}" y="${Ht-8}" text-anchor="${m===0?'start':m===12?'end':'middle'}" opacity="${m%3?.6:1}">${m===0?'Now':esc(mn(m))}</text>`}
   if(!narrow)for(let k=0;k<=3;k++){const v=bot+(top-bot)*k/3;g+=`<text x="${P.l-8}" y="${Y(v)+4}" text-anchor="end" opacity=".7">${esc(big(v))}</text>`}
   const path=r=>r.v.map((v,m)=>(m?'L':'M')+X(m).toFixed(1)+' '+Y(v).toFixed(1)).join(''),me=R.find(r=>r.me)||R[0],rest=R.filter(r=>r!==me);
   const area=`<path d="${path(me)}L${X(12)} ${y0}L${X(0)} ${y0}Z" fill="url(#cmpFill)"/>`;
@@ -752,7 +752,7 @@ function drawCmp(){ // what $10b becomes over 12 months in each option (the Torn
   const labs=ends.map(e=>`<text x="${X(12)+10}" y="${e.y+4}" fill="${e.r.c}" style="font-weight:700;font-size:${e.r.me?14:12}px">${esc(big(e.r.v[12]))}</text>`).join('');
   // how far ahead the fund ends up
   const nb=Math.max(...rest.map(r=>r.v[12])),gap=me.v[12]-nb;let lead='';
-  if(gap>0){const x=X(12)-(narrow?22:34),ya=Y(me.v[12]),yb=Y(nb);lead=`<path d="M${x+6} ${ya}H${x}V${yb}H${x+6}" fill="none" stroke="var(--cy)" stroke-width="1.4" opacity=".8"/><text x="${x-8}" y="${(ya+yb)/2+5}" text-anchor="end" class="lead">+${esc(big(gap))} ahead</text>`}
+  if(gap>0){const x=X(12)-(narrow?22:34),ya=Y(me.v[12]),yb=Y(nb);lead=`<path d="M${x+6} ${ya}H${x}V${yb}H${x+6}" fill="none" stroke="var(--cy)" stroke-width="1.4" opacity=".8"/><rect x="${x-(narrow?118:132)}" y="${yb+10}" width="${narrow?124:138}" height="22" rx="11" fill="var(--bg)" fill-opacity=".75" stroke="var(--cy)" stroke-opacity=".5"/><text x="${x+6-(narrow?62:69)}" y="${yb+25}" text-anchor="middle" class="lead">+${esc(big(gap))} ahead</text>`}
   s.innerHTML=`<defs>${GLOW}<linearGradient id="cmpFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cy)" stop-opacity=".30"/><stop offset="1" stop-color="var(--cy)" stop-opacity="0"/></linearGradient><linearGradient id="cmpLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--vi)"/><stop offset="1" stop-color="var(--cy)"/></linearGradient></defs>${g}${area}${others}${mine}${lead}${dots}${labs}`;
   if(!s._drawn&&!matchMedia('(prefers-reduced-motion: reduce)').matches){s._drawn=true;s.querySelectorAll('path.cl').forEach(p=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;p.getBoundingClientRect();p.style.transition='stroke-dashoffset 1.6s cubic-bezier(.2,.7,.2,1)';p.style.strokeDashoffset=0})}
   $('#cmpKey').innerHTML=R.map(r=>`<span class="${r.me?'me':''}"><i style="background:${r.c}"></i>${esc(r.n)} <b>${esc(big(r.v[12]))}</b></span>`).join('');
