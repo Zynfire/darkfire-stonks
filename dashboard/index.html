@@ -549,7 +549,6 @@ if(!LAY.v4){LAY.order['sg-picks']=['p-trades','m-hold','p-rank','p-stats','p-bt'
 if(!LAY.v5){LAY.order['sg-picks']=['p-moves','p-trades','m-hold','p-rank','p-stats','p-bt','p-vs','p-model','p-res'];LAY.v5=true;saveLay()}
 if(!LAY.v6){LAY.order['sg-picks']=['p-moves','p-trades','m-hold','p-rank','p-hist','p-div','p-stats','p-bt','p-vs','p-model','p-res'];LAY.order['sg-fund2']=['m-chart','f-1t','f-recap','f-roi','f-shells','f-wrap','f-ledger'];if(!LAY.theme)LAY.theme='neon';LAY.v6=true;saveLay()}
 if(!LAY.v7){LAY.order['sg-fund2']=(LAY.order['sg-fund2']||[]).filter(x=>x!=='f-ledger');const io=LAY.order['sg-inv']||['inv-rec','inv-table','inv-detail','inv-proj','inv-roi','inv-cmp','inv-pub'];if(!io.includes('f-ledger'))io.splice(io.indexOf('inv-table')+1,0,'f-ledger');LAY.order['sg-inv']=io;LAY.v7=true;saveLay()}
-if(!LAY.v8){const io=LAY.order['sg-inv'];if(io){const a=io.indexOf('inv-proj'),b=io.indexOf('inv-cmp');if(a>=0&&b>=0){io[a]='inv-cmp';io[b]='inv-proj'}}LAY.v8=true;saveLay()}
 function initLayout(){
   document.querySelectorAll('.stack-g[id]').forEach(g=>{
     (LAY.order[g.id]||[]).forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);if(p)g.appendChild(p)});
@@ -1745,6 +1744,9 @@ function addVerboShells(){ // once: shell money noted in Verbo's column of the 3
   for(const[c,L]of Object.entries(add)){DATA.shells[c]=(DATA.shells[c]||[]).concat(L).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)}
   DATA.shellsV2=true;return true}
 function shellsToLink(){if(DATA.empty||!DATA.shells||DATA.shellsP)return false;DATA.shellsP=true;return true} // once: republish so 39th's secret link gets the shell cards
+function layoutV8(){ // once: swap Growth calculator and How the fund compares in the synced Investors-tab order
+  if(DATA.empty||DATA.layV8)return false;DATA.layV8=true;const st=DATA.settings&&DATA.settings.tst_layout,io=st&&st.v&&st.v.order&&st.v.order['sg-inv'];
+  if(io){const a=io.indexOf('inv-proj'),b=io.indexOf('inv-cmp');if(a>=0&&b>=0){io[a]='inv-cmp';io[b]='inv-proj';st.t=Date.now()}}return true}
 function renameDF(){ // the manager's account was called DF; it's Darkfire now
   if(DATA.empty||!DATA.hist||!DATA.hist.DF||DATA.hist.Darkfire)return false;
   DATA.hist.Darkfire=DATA.hist.DF;delete DATA.hist.DF;if(DATA.residual==='DF')DATA.residual='Darkfire';
@@ -1945,7 +1947,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
-if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true)}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
