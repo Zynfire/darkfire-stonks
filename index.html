@@ -510,7 +510,7 @@ const ymL=ym=>{const[y,m]=ym.split('-').map(Number);return ymLabel(y,m)};
 const ymDiff=(a,b)=>{const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return(y2-y1)*12+(m2-m1)};
 const sg=v=>(v>=0?'+':'')+big(v);
 const dur=n=>{const y=Math.floor(n/12),m=n%12;return[y?y+(y>1?' yrs':' yr'):'',m?m+(m>1?' mos':' mo'):''].filter(Boolean).join(' ')||'new'};
-let invSel=LS.get('tst_invSel',null),invSort=LS.get('tst_invSort',['bal',-1]),proj=Object.assign({start:null,dep:0,years:3,basis:'all',custom:1.5},LS.get('tst_proj',{}));
+let invSel=LS.get('tst_invSel',null),invSort=LS.get('tst_invSort',['bal',-1]),proj=Object.assign({start:null,dep:1e9,years:3,basis:'all',custom:1.5},LS.get('tst_projPub',{})); // own key: the dashboard on this site keeps its calculator under tst_proj
 if(proj.basis==='12')proj.basis='all';
 function invModel(roi){ // roi = this month's return so far (null if not known)
   const cur=DATA.cur,closed=DATA.months.filter(r=>r[0]<cur&&r[3]!=null),rois=closed.map(r=>r[3]/100),mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
@@ -675,14 +675,14 @@ function projRate(){return IM.med}  // always the fund's median month
 function renderProj(){
   if(!IM)return;const p=IM.people.find(x=>x.n===invSel);
   if(proj.who!==invSel){proj.edited=false;proj.who=invSel}
-  if(!proj.edited||proj.start==null)proj.start=p?Math.round(p.bal):1e9;  // follow the live balance until the user types their own
+  if(!proj.edited||proj.start==null)proj.start=p?Math.round(p.bal):1e10;  // follow the live balance until the user types their own
   const sIn=$('#pjStart');if(document.activeElement!==sIn)sIn.value=Math.round(proj.start).toLocaleString('en-US');
   const dIn=$('#pjDep');if(document.activeElement!==dIn)dIn.value=Math.round(proj.dep||0).toLocaleString('en-US');
   $('#pjYears').value=String(proj.years);
   const r=projRate(),n=proj.years*12,pts=[{k:0,b:proj.start,c:proj.start}];let b=proj.start,c=proj.start;
   for(let k=1;k<=n;k++){b=b*(1+r)+(+proj.dep||0);c+=+proj.dep||0;pts.push({k,b,c})}
   kpis('#projK',[[`Balance in ${proj.years} year${proj.years>1?'s':''}`,big(b),`At ${pct(r)} a month`,'cy'],['Money put in',big(c),`${big(proj.start)} now + ${big(proj.dep||0)} a month`,''],['Projected earnings','+'+big(b-c),c?`${pct((b-c)/c,0)} on money put in`:'','up']]);
-  drawProj(pts);LS.set('tst_proj',proj);
+  drawProj(pts);LS.set('tst_projPub',proj);
 }
 function drawProj(pts){
   const s=$('#projChart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht||!pts)return;s._pts=pts;
