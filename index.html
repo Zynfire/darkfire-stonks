@@ -210,6 +210,7 @@ body.light .rstats div{background:rgba(0,0,0,.03)}body.light .rstats b{text-shad
 @media(max-width:560px){.rstats{grid-template-columns:repeat(2,1fr)}}
 .ckey{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px;font-size:14px;color:var(--mut)}.ckey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}.ckey b{color:var(--ink);margin-left:4px}
 html:not(.secret) #ikP{display:contents}html:not(.secret) #ikH{display:none}#ikP{padding-top:16px}#ikH{margin-bottom:14px}
+html{scroll-padding-top:var(--hdrH,90px)}
 </style></head><body>
 <canvas id="simbg" aria-hidden="true"></canvas>
 <script>
@@ -802,5 +803,7 @@ window.addEventListener('hashchange',()=>{TOKEN=location.hash.slice(1);load().th
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});  // lets it install as an app; pages always load fresh
 
 document.getElementById('reloadBtn')?.addEventListener('click',()=>location.reload());
+
+{const hd=document.querySelector('header'),setH=()=>{if(hd)document.documentElement.style.setProperty('--hdrH',(hd.offsetHeight+14)+'px')};setH();addEventListener('resize',setH);if(window.ResizeObserver&&hd)new ResizeObserver(setH).observe(hd)}
 </script>
 </body></html>
