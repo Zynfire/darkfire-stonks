@@ -1185,7 +1185,7 @@ function renderPicks(){
   tr.sort((a,b)=>(a.act==='SELL'?0:1)-(b.act==='SELL'?0:1)||Math.abs(b.v)-Math.abs(a.v));
   {let avail=(+cash||0)+tr.filter(t=>t.act==='SELL').reduce((a,t)=>a+Math.abs(t.v)*.999,0);const want=tr.filter(t=>t.act==='BUY').reduce((a,t)=>a+t.v,0);
    if(want>avail&&want>0)for(const t of tr)if(t.act==='BUY'){const px=t.v/Math.max(1,t.sh);t.sh=Math.floor(t.sh*avail/want);t.v=t.sh*px}}  // buys can't spend more than the sales bring in
-  {const sig=tr.map(t=>t.act+':'+t.x.acr).sort().join(','),show=!!sig&&sig!==LS.get('tst_moveAck','');moveSig=sig;
+  {const sig=tr.map(t=>t.act+':'+t.x.acr).sort().join(','),show=!!sig&&sig!==LS.get('tst_moveAck','')&&MH!==null;moveSig=sig; // wait for the daily move log, so a stale guess doesn't flash the alert on load
    $('#moveBand').hidden=!show;document.querySelector('nav a[data-v="picks"]')?.classList.toggle('alert',show);
    if(show)$('#moveTxt').textContent=new Date(Math.floor(Date.now()/864e5)*864e5+600e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+': '+tr.map(t=>`${t.act==='SELL'?'Sell':'Buy'} ${t.x.acr} (${big(Math.abs(t.v))})`).join(', ')+'. Sell first, then buy.';}
   $('#trades').innerHTML=!B.pool?'<tbody><tr><td class="l note">Connect your key, or enter cash above, to turn the targets into share counts.</td></tr></tbody>':
