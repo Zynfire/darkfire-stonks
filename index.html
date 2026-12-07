@@ -366,7 +366,7 @@ const tipRow=(label,val,color)=>`<div class="tr"><span>${color?`<i style="backgr
 const fmtDay=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 
 /* ---------- layout and customization ---------- */
-const LAY=Object.assign({order:{},hidden:[],collapsed:[],theme:'neon',compact:false},LS.get('tst_layout',{}));
+const LAY=Object.assign({order:{},hidden:[],collapsed:[],theme:'neon',compact:false},LS.get('tst_layoutPub',null)||(()=>{const d=LS.get('tst_layout',{})||{};return{theme:d.theme||'neon',compact:!!d.compact}})()); // own layout key: the dashboard on this same site keeps its panel order under tst_layout
 const THEMES={ // name, bg, panel rgb, panel2 rgb, ink, muted, accent, accent rgb, second accent, its rgb, line rgb, up, down, amber, scheme, select bg, card bg
   neon:['Neon grid','#03050b','10,18,34','14,26,48','#e8f5ff','#7d91ab','#38e8ff','56,232,255','#9b8cff','155,140,255','90,200,255','#2dffb0','#ff4f86','#ffc94d','dark','#0a1222','#070d1a'],
   synth:['Synthwave','#0c0218','30,8,48','40,12,64','#fde9ff','#a586b8','#ff4fd8','255,79,216','#7b5cff','123,92,255','255,90,220','#3dffd0','#ff5470','#ffd166','dark','#1a0730','#140426'],
@@ -380,7 +380,7 @@ function applyTheme(){const t=THEMES[LAY.theme]||THEMES.neon,r=document.document
   set('--bg',bg);set('--prgb',prgb);set('--prgb2',prgb2);set('--panel',`rgba(${prgb},.72)`);set('--panel2',`rgba(${prgb2},.9)`);set('--lrgb',lrgb);set('--line',`rgba(${lrgb},.14)`);set('--line2',`rgba(${lrgb},.42)`);
   set('--ink',ink);set('--mut',mut);set('--cy',cy);set('--cyrgb',cyrgb);set('--vi',vi);set('--virgb',virgb);set('--up',up);set('--dn',dn);set('--amb',amb);set('--hi',`rgba(${cyrgb},.08)`);set('--glow',`0 0 18px rgba(${cyrgb},.35)`);set('--bg2',bg2);set('--card',card);document.documentElement.dataset.bgmode=THEMES[LAY.theme]?LAY.theme:'neon';r.colorScheme=sch;
   document.body.classList.toggle('compact',!!LAY.compact);document.body.classList.toggle('light',sch==='light');const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=bg}
-const saveLay=()=>LS.set('tst_layout',LAY);
+const saveLay=()=>LS.set('tst_layoutPub',LAY);
 function initLayout(){
   document.querySelectorAll('.stack-g[id]').forEach(g=>{
     (LAY.order[g.id]||[]).forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);if(p)g.appendChild(p)});
