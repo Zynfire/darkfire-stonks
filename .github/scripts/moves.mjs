@@ -54,7 +54,7 @@ for(const x of L){if(tw[x.i]>0)twm[x.acr]=+tw[x.i].toFixed(5);const p0=px[x.acr]
 tr.sort((a,b)=>(a.act==='SELL'?0:1)-(b.act==='SELL'?0:1)||b.v-a.v);
 {const avail=tr.filter(t=>t.act==='SELL').reduce((a,t)=>a+t.v*.999,0),want=tr.filter(t=>t.act==='BUY').reduce((a,t)=>a+t.v,0);
  if(want>avail&&want>0)for(const t of tr)if(t.act==='BUY'){const p0=t.v/Math.max(1,t.sh);t.sh=Math.floor(t.sh*avail/want);t.v=t.sh*p0}}
-const E={day,at:Date.now(),pool:Math.round(pool),hold,px,tw:twm,tr:tr.filter(t=>t.sh>0),sent:false};
+const E={day,at:Date.now(),pol:'p60',pool:Math.round(pool),hold,px,tw:twm,tr:tr.filter(t=>t.sh>0),sent:false};
 H.days.push(E);console.log(`Moves for ${day}: ${E.tr.map(t=>t.act+' '+t.acr).join(', ')||'none'}`);
 try{await send(E)}catch(e){console.log('Discord failed: '+e.message)}
 await save();
