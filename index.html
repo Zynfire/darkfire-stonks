@@ -196,6 +196,13 @@ header h1 b{color:var(--cy);text-shadow:0 0 12px rgba(var(--cyrgb),.65),0 0 3px 
 .shell small{display:block;color:var(--mut);font-size:14px}
 .sbar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 4px;background:rgba(255,255,255,.06)}.sbar i{display:block;height:100%}
 html.secret [data-pid="inv-roi"]{display:none!important}
+.panel{background:linear-gradient(135deg,rgba(var(--cyrgb),.07),rgba(var(--virgb),.04) 60%,rgba(var(--prgb),.72))}
+.ccard{margin:18px 0 12px;padding:16px 18px 12px;background:linear-gradient(160deg,rgba(var(--cyrgb),.06),rgba(0,0,0,.25) 55%);border:1px solid var(--line);border-top:2px solid var(--cy);border-radius:4px}
+.ccard-h h3{margin:0 0 2px;font:700 18px/1.2 Rajdhani,sans-serif;letter-spacing:.03em;color:var(--ink)}.ccard-h p{margin:0 0 8px;font-size:14px;color:var(--mut)}
+.cfig{height:300px}.cfig svg{width:100%;height:100%;display:block}#cmpChart text{fill:var(--mut);font:600 12px Rajdhani,sans-serif}#cmpChart text.lead{fill:var(--cy);font:700 13px Orbitron,sans-serif;letter-spacing:.05em}
+.ckey span.me{color:var(--ink)}
+body.light .ccard{background:rgba(0,0,0,.03)}
+@media(max-width:560px){.cfig{height:230px}.ccard{padding:12px 12px 10px}}
 .ckey{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px;font-size:14px;color:var(--mut)}.ckey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}.ckey b{color:var(--ink);margin-left:4px}
 </style></head><body>
 <canvas id="simbg" aria-hidden="true"></canvas>
@@ -266,9 +273,9 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <div class="panel" data-pid="inv-cmp" data-title="How the fund compares">
     <h2>How the fund compares</h2>
     <div class="scroll"><table id="cmpT"></table></div>
-    <h2 style="margin:18px 0 2px;font-size:16px">What $10b grows to in a year</h2><p class="note" style="margin:0 0 6px">The Torn bank takes at most $2b per player, so its line puts $2b in the bank and the other $8b in Cayman.</p>
-    <div class="fig s"><svg id="cmpChart" role="img" aria-label="Growth of $10b in each option over a year"></svg></div>
-    <div class="ckey" id="cmpKey"></div>
+    <div class="ccard"><div class="ccard-h"><h3>What $10b grows to in a year</h3><p>The Torn bank takes at most $2b per player, so its line puts $2b in the bank and the other $8b in Cayman.</p></div>
+    <div class="fig cfig"><svg id="cmpChart" role="img" aria-label="Growth of $10b in each option over a year"></svg></div>
+    <div class="ckey" id="cmpKey"></div></div>
     <p class="note" id="cmpNote"></p>
   </div>
   <div class="panel" data-pid="inv-detail" data-title="Your account" id="invDetailP" hidden>
@@ -728,14 +735,28 @@ function drawInvFund(){
 
 function drawCmp(){ // what $10b becomes over 12 months in each option (the Torn bank only takes $2b; the rest goes to Cayman)
   const s=$('#cmpChart');if(!s||!s._rows)return;const W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
-  const BASE=1e10,CAP=2e9,cay=(s._rows.find(r=>r.n.startsWith('Cayman'))||{mo:0}).mo,COL=['var(--cy)','var(--vi)','var(--amb)','var(--up)'],R=s._rows.map((r,k)=>({...r,n:r.bank?r.n+' ($2b) + Cayman':r.n,c:COL[k%COL.length],v:Array.from({length:13},(_,m)=>r.bank?CAP*Math.pow(1+r.mo,m)+(BASE-CAP)*Math.pow(1+cay,m):BASE*(r.lin?1+r.mo*m:Math.pow(1+r.mo,m)))}));
-  const hi=Math.max(...R.map(r=>r.v[12])),lo=BASE,pad=(hi-lo)*.08||1e7,top=hi+pad,bot=lo-pad*.5;
-  const P={l:8,r:W<520?64:78,t:14,b:24},X=m=>P.l+m/12*(W-P.l-P.r),Y=v=>P.t+(top-v)/(top-bot)*(Ht-P.t-P.b);
-  let g='';for(let k=0;k<=4;k++){const v=bot+(top-bot)*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${Y(v)+4}">${esc(big(v))}</text>`}
-  const lines=R.slice().reverse().map(r=>`<path d="${r.v.map((v,m)=>(m?'L':'M')+X(m).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" stroke="${r.c}" stroke-width="${r.me?2.6:1.6}"${r.me?' filter="url(#glow)"':' stroke-opacity=".85"'}/>`).join('');
-  s.innerHTML=`<defs>${GLOW}</defs>${g}${lines}<text x="${P.l}" y="${Ht-6}">Today</text><text x="${X(6)}" y="${Ht-6}" text-anchor="middle">6 months</text><text x="${X(12)}" y="${Ht-6}" text-anchor="end">1 year</text>`;
-  $('#cmpKey').innerHTML=R.map(r=>`<span><i style="background:${r.c}"></i>${esc(r.n)} <b>${esc(big(r.v[12]))}</b></span>`).join('');
-  hover(s,R[0].v.map((_,m)=>X(m)),m=>({y0:P.t,y1:Ht-P.b,marks:R.map(r=>({y:Y(r.v[m]),c:r.c})),html:`<div class="th">$10b after ${m===0?'0 months':m===12?'1 year':m+' month'+(m===1?'':'s')}</div>`+R.map(r=>tipRow(r.n,big(r.v[m]),r.c)).join('')}));
+  const BASE=1e10,CAP=2e9,cay=(s._rows.find(r=>r.n.startsWith('Cayman'))||{mo:0}).mo,COL=['var(--cy)','var(--vi)','var(--amb)','var(--up)'];
+  const R=s._rows.map((r,k)=>({...r,n:r.bank?r.n+' ($2b) + Cayman':r.n,c:COL[k%COL.length],v:Array.from({length:13},(_,m)=>r.bank?CAP*Math.pow(1+r.mo,m)+(BASE-CAP)*Math.pow(1+cay,m):BASE*(r.lin?1+r.mo*m:Math.pow(1+r.mo,m)))}));
+  const hi=Math.max(...R.map(r=>r.v[12])),top=hi+(hi-BASE)*.12,bot=BASE-(hi-BASE)*.04,narrow=W<520;
+  const P={l:narrow?8:46,r:narrow?58:74,t:18,b:28},X=m=>P.l+m/12*(W-P.l-P.r),Y=v=>P.t+(top-v)/(top-bot)*(Ht-P.t-P.b),y0=Ht-P.b;
+  const mn=k=>new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth()+k,1)).toLocaleDateString('en-US',{month:'short',timeZone:'UTC'});
+  let g='';for(let m=0;m<=12;m++){const x=X(m);g+=`<line x1="${x}" x2="${x}" y1="${P.t}" y2="${y0}" stroke="var(--line)" stroke-opacity="${m%3?.35:.8}"/>`;if(m%3===0||!narrow&&m%1===0&&m%2===0)g+=`<text x="${x}" y="${Ht-8}" text-anchor="${m===0?'start':m===12?'end':'middle'}" opacity="${m%3?.6:1}">${m===0?'Now':esc(mn(m))}</text>`}
+  if(!narrow)for(let k=0;k<=3;k++){const v=bot+(top-bot)*k/3;g+=`<text x="${P.l-8}" y="${Y(v)+4}" text-anchor="end" opacity=".7">${esc(big(v))}</text>`}
+  const path=r=>r.v.map((v,m)=>(m?'L':'M')+X(m).toFixed(1)+' '+Y(v).toFixed(1)).join(''),me=R.find(r=>r.me)||R[0],rest=R.filter(r=>r!==me);
+  const area=`<path d="${path(me)}L${X(12)} ${y0}L${X(0)} ${y0}Z" fill="url(#cmpFill)"/>`;
+  const others=rest.map(r=>`<path class="cl" d="${path(r)}" fill="none" stroke="${r.c}" stroke-width="1.8" stroke-opacity=".9" stroke-linecap="round"/>`).join('');
+  const mine=`<path class="cl" d="${path(me)}" fill="none" stroke="url(#cmpLine)" stroke-width="3.2" stroke-linecap="round" filter="url(#glow)"/>`+me.v.map((v,m)=>m&&m<12?`<circle cx="${X(m)}" cy="${Y(v)}" r="2.4" fill="var(--cy)" opacity=".75"/>`:'').join('');
+  // end labels, nudged apart so they never overlap
+  const ends=R.map(r=>({r,y:Y(r.v[12])})).sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<15)ends[i].y=ends[i-1].y+15;
+  const dots=R.map(r=>`<circle cx="${X(12)}" cy="${Y(r.v[12])}" r="${r.me?6:4}" fill="${r.c}" stroke="var(--bg)" stroke-width="2"${r.me?' filter="url(#glow)"':''}/>`).join('');
+  const labs=ends.map(e=>`<text x="${X(12)+10}" y="${e.y+4}" fill="${e.r.c}" style="font-weight:700;font-size:${e.r.me?14:12}px">${esc(big(e.r.v[12]))}</text>`).join('');
+  // how far ahead the fund ends up
+  const nb=Math.max(...rest.map(r=>r.v[12])),gap=me.v[12]-nb;let lead='';
+  if(gap>0){const x=X(12)-(narrow?22:34),ya=Y(me.v[12]),yb=Y(nb);lead=`<path d="M${x+6} ${ya}H${x}V${yb}H${x+6}" fill="none" stroke="var(--cy)" stroke-width="1.4" opacity=".8"/><text x="${x-8}" y="${(ya+yb)/2+5}" text-anchor="end" class="lead">+${esc(big(gap))} ahead</text>`}
+  s.innerHTML=`<defs>${GLOW}<linearGradient id="cmpFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cy)" stop-opacity=".30"/><stop offset="1" stop-color="var(--cy)" stop-opacity="0"/></linearGradient><linearGradient id="cmpLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--vi)"/><stop offset="1" stop-color="var(--cy)"/></linearGradient></defs>${g}${area}${others}${mine}${lead}${dots}${labs}`;
+  if(!s._drawn&&!matchMedia('(prefers-reduced-motion: reduce)').matches){s._drawn=true;s.querySelectorAll('path.cl').forEach(p=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;p.getBoundingClientRect();p.style.transition='stroke-dashoffset 1.6s cubic-bezier(.2,.7,.2,1)';p.style.strokeDashoffset=0})}
+  $('#cmpKey').innerHTML=R.map(r=>`<span class="${r.me?'me':''}"><i style="background:${r.c}"></i>${esc(r.n)} <b>${esc(big(r.v[12]))}</b></span>`).join('');
+  hover(s,R[0].v.map((_,m)=>X(m)),m=>({y0:P.t,y1:y0,marks:R.map(r=>({y:Y(r.v[m]),c:r.c})),html:`<div class="th">$10b after ${m===0?'0 months':m===12?'1 year':m+' month'+(m===1?'':'s')}</div>`+R.map(r=>tipRow(r.n,big(r.v[m]),r.c)).join('')}));
 }
 function renderCompare(){
   const el=$('#cmpT');if(!el||!IM)return;const C=typeof LIVE!=='undefined'&&LIVE&&LIVE.compare;
