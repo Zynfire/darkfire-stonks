@@ -276,19 +276,6 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   </ul></div></section>
 <section class="band"><p class="msg bad" id="linkMsg" hidden></p><div class="kpis" id="ik"></div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-inv">
-  <div class="panel" data-pid="inv-proj" data-title="Growth calculator">
-    <h2>Growth calculator</h2>
-    <p class="note" style="margin-top:0">See what a balance could grow to if you leave it in the fund. Enter a starting amount, anything you plan to add each month, and how long. It assumes the fund’s median monthly return.</p>
-    <div class="inputs">
-      <label>Starting balance<input id="pjStart" inputmode="numeric"></label>
-      <label>Added each month<input id="pjDep" inputmode="numeric" placeholder="0"></label>
-      <label>Time<select id="pjYears"><option value="1">1 year</option><option value="2">2 years</option><option value="3">3 years</option><option value="5">5 years</option><option value="10">10 years</option></select></label>
-    </div>
-    <div class="kpis" id="projK" style="margin-bottom:12px"></div>
-    <div class="legend"><span><i style="background:var(--up)"></i>Projected balance</span><span><i style="background:var(--vi)"></i>Money put in</span></div>
-    <div class="fig s"><svg id="projChart" role="img" aria-label="Projected growth"></svg></div>
-    <p class="note">Projects the balance with returns added monthly and deposits at each month end, at the fund’s median monthly return. Past returns don't guarantee future returns; months can be lower or negative.</p>
-  </div>
   <div class="panel" data-pid="inv-detail" data-title="Your account" id="invDetailP" hidden>
     <div class="tools"><h2 style="margin:0" id="invName">Investor</h2><span class="sp"></span><span class="note" style="margin:0" id="invAsOf"></span></div>
     <div class="kpis" id="invDK" style="margin-bottom:12px"></div>
@@ -309,8 +296,20 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   </div>
   <div class="panel" data-pid="inv-roi" data-title="Monthly returns">
     <h2>Fund return each month</h2>
-    <div class="rstats" id="roiStats"></div>
     <div class="fig m"><svg id="invRoi" role="img" aria-label="Fund return by month"></svg></div>
+  </div>
+  <div class="panel" data-pid="inv-proj" data-title="Growth calculator">
+    <h2>Growth calculator</h2>
+    <p class="note" style="margin-top:0">See what a balance could grow to if you leave it in the fund. Enter a starting amount, anything you plan to add each month, and how long. It assumes the fund’s median monthly return.</p>
+    <div class="inputs">
+      <label>Starting balance<input id="pjStart" inputmode="numeric"></label>
+      <label>Added each month<input id="pjDep" inputmode="numeric" placeholder="0"></label>
+      <label>Time<select id="pjYears"><option value="1">1 year</option><option value="2">2 years</option><option value="3">3 years</option><option value="5">5 years</option><option value="10">10 years</option></select></label>
+    </div>
+    <div class="kpis" id="projK" style="margin-bottom:12px"></div>
+    <div class="legend"><span><i style="background:var(--up)"></i>Projected balance</span><span><i style="background:var(--vi)"></i>Money put in</span></div>
+    <div class="fig s"><svg id="projChart" role="img" aria-label="Projected growth"></svg></div>
+    <p class="note">Projects the balance with returns added monthly and deposits at each month end, at the fund’s median monthly return. Past returns don't guarantee future returns; months can be lower or negative.</p>
   </div>
   
 </div></section>
