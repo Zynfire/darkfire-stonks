@@ -414,7 +414,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   </div>
   <div class="panel" data-pid="inv-rec" data-title="Record deposits and withdrawals">
     <h2>Record deposits and withdrawals</h2>
-    <p class="note" style="margin-top:0">Paste lines from your Torn log, or add a screenshot of a trade, any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal. Deposits made on the 1st (Torn time) earn that month; deposits made after the 1st start earning on the 1st of the next month, and the fund's return on that money until then goes to Darkfire.</p>
+    <p class="note" style="margin-top:0">Paste lines from your Torn log, or add a screenshot of a trade, any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal, and the 0.1% sell fee on the shares sold to pay it is added to it automatically (so send the investor the amount they asked for minus 0.1%). Deposits made on the 1st (Torn time) earn that month; deposits made after the 1st start earning on the 1st of the next month, and the fund's return on that money until then goes to Darkfire.</p>
     <div class="inputs"><label>Investor<select id="recInv"></select></label><label id="recShellW" hidden>39th shell<select id="recShell"><option value="">None</option><option value="X">Killers X</option><option value="OG">Killers</option><option value="H">Healers</option><option value="W">Warriors</option><option value="R">Reapers</option></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
     <textarea id="recText" rows="5" placeholder="Paste Torn log lines here, one per line"></textarea>
     <div class="shot" id="recShot"><button class="btn" id="recShotBtn">Add a screenshot</button><input type="file" id="recShotFile" accept="image/*" hidden><span class="note" style="margin:0" id="recShotMsg">For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.</span><img id="recShotImg" hidden alt="Screenshot"></div>
@@ -1478,7 +1478,7 @@ function parseLogs(text){
     if(m=l.match(/You sold ([\d,]+)x? (.+?) shares? at \$([\d,.]+) each for a total of \$([\d,]+) after \$([\d,]+) in fees?/i))out.push({ts,type:'wd',amt:num(m[4]),fee:num(m[5]),desc:`Sold ${m[1]} ${m[2]} shares`});
     else if(m=l.match(/You bought ([\d,]+)x? (.+?) shares? at \$([\d,.]+) each for a total of \$([\d,]+)/i))out.push({ts,type:'dep',amt:num(m[4]),fee:0,desc:`Bought ${m[1]} ${m[2]} shares`});
     else if(m=l.match(/You were sent \$([\d,]+) from (.+?)(?: with the message:? (.*))?$/i))out.push({ts,type:'dep',amt:num(m[1]),fee:0,who:m[2].replace(/^[-\s]+|[-\s]+$/g,''),desc:`Sent by ${m[2].trim()}${m[3]?': '+m[3]:''}`});
-    else if(m=l.match(/You sent \$([\d,]+) to (.+?)(?: with the message:? (.*))?$/i))out.push({ts,type:'wd',amt:num(m[1]),fee:0,who:m[2].replace(/^[-\s]+|[-\s]+$/g,''),desc:`Sent to ${m[2].trim()}`});
+    else if(m=l.match(/You sent \$([\d,]+) to (.+?)(?: with the message:? (.*))?$/i))out.push({ts,type:'wd',amt:num(m[1]),fee:Math.round(num(m[1])*.001/.999),who:m[2].replace(/^[-\s]+|[-\s]+$/g,''),desc:`Sent to ${m[2].trim()} (sell fee on the shares sold to pay it added)`});
     else out.push({ts,type:null,amt:0,fee:0,desc:l.slice(0,90),skip:true});
   }
   return out;
@@ -1908,6 +1908,8 @@ $('#recParse').onclick=()=>{
     $('#recMsg').textContent=`You added ${big(extra)} of your own cash. Check it, then add to the ledger.`;renderRecords();return;
   }
   recRows=parseLogs($('#recText').value).map(r=>{const w=r.who?names.find(n=>n.toLowerCase()===r.who.toLowerCase())||names.find(n=>r.who.toLowerCase().includes(n.toLowerCase())):null;return{...r,name:w||nm,on:!r.skip&&r.amt>0}});
+  // a withdrawal pasted as both the share sale and the payment: count the payment (it carries the fee), not the sale too
+  if(recRows.some(r=>r.on&&/^Sent to/.test(r.desc)))for(const r of recRows)if(/^Sold/.test(r.desc)&&r.on){r.on=false;r.desc+=' · skipped: the payment line below already counts this withdrawal'}
   $('#recMsg').textContent=recRows.length?`${recRows.filter(r=>r.on).length} of ${recRows.length} lines recognized. Check them, then add to the ledger.`:'No lines found.';renderRecords();
 };
 $('#recApply').onclick=()=>{
