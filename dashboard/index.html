@@ -381,8 +381,8 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <div class="panel" data-pid="inv-cmp" data-title="How the fund compares">
     <h2>How the fund compares</h2>
     <div class="scroll"><table id="cmpT"></table></div>
-    <h2 style="margin:18px 0 6px;font-size:16px">What $1b grows to in a year</h2>
-    <div class="fig s"><svg id="cmpChart" role="img" aria-label="Growth of $1b in each option over a year"></svg></div>
+    <h2 style="margin:18px 0 2px;font-size:16px">What $10b grows to in a year</h2><p class="note" style="margin:0 0 6px">The Torn bank takes at most $2b per player, so its line puts $2b in the bank and the other $8b in Cayman.</p>
+    <div class="fig s"><svg id="cmpChart" role="img" aria-label="Growth of $10b in each option over a year"></svg></div>
     <div class="ckey" id="cmpKey"></div>
     <p class="note" id="cmpNote"></p>
   </div>
@@ -1623,16 +1623,16 @@ function drawInvFund(){
   hover(s,pts.map((_,i)=>X(i)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.v),c:'var(--cy)'}],html:`<div class="th">${x.live?'Now ('+esc(ymL(x.ym))+' so far)':'End of '+esc(ymL(x.ym))}</div>`+tipRow('Fund balance',big(x.v))+(x.r!=null?tipRow('Net ROI',pct(x.r)):'')+(x.g!=null?tipRow('Net gain',sg(x.g)):'')}});
 }
 
-function drawCmp(){ // what $1b becomes over 12 months in each option
+function drawCmp(){ // what $10b becomes over 12 months in each option (the Torn bank only takes $2b; the rest goes to Cayman)
   const s=$('#cmpChart');if(!s||!s._rows)return;const W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
-  const COL=['var(--cy)','var(--vi)','var(--amb)','var(--up)'],R=s._rows.map((r,k)=>({...r,c:COL[k%COL.length],v:Array.from({length:13},(_,m)=>1e9*(r.lin?1+r.mo*m:Math.pow(1+r.mo,m)))}));
-  const hi=Math.max(...R.map(r=>r.v[12])),lo=1e9,pad=(hi-lo)*.08||1e7,top=hi+pad,bot=lo-pad*.5;
+  const BASE=1e10,CAP=2e9,cay=(s._rows.find(r=>r.n.startsWith('Cayman'))||{mo:0}).mo,COL=['var(--cy)','var(--vi)','var(--amb)','var(--up)'],R=s._rows.map((r,k)=>({...r,n:r.bank?r.n+' ($2b) + Cayman':r.n,c:COL[k%COL.length],v:Array.from({length:13},(_,m)=>r.bank?CAP*Math.pow(1+r.mo,m)+(BASE-CAP)*Math.pow(1+cay,m):BASE*(r.lin?1+r.mo*m:Math.pow(1+r.mo,m)))}));
+  const hi=Math.max(...R.map(r=>r.v[12])),lo=BASE,pad=(hi-lo)*.08||1e7,top=hi+pad,bot=lo-pad*.5;
   const P={l:8,r:W<520?64:78,t:14,b:24},X=m=>P.l+m/12*(W-P.l-P.r),Y=v=>P.t+(top-v)/(top-bot)*(Ht-P.t-P.b);
   let g='';for(let k=0;k<=4;k++){const v=bot+(top-bot)*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${Y(v)+4}">${esc(big(v))}</text>`}
   const lines=R.slice().reverse().map(r=>`<path d="${r.v.map((v,m)=>(m?'L':'M')+X(m).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" stroke="${r.c}" stroke-width="${r.me?2.6:1.6}"${r.me?' filter="url(#glow)"':' stroke-opacity=".85"'}/>`).join('');
   s.innerHTML=`<defs>${GLOW}</defs>${g}${lines}<text x="${P.l}" y="${Ht-6}">Today</text><text x="${X(6)}" y="${Ht-6}" text-anchor="middle">6 months</text><text x="${X(12)}" y="${Ht-6}" text-anchor="end">1 year</text>`;
   $('#cmpKey').innerHTML=R.map(r=>`<span><i style="background:${r.c}"></i>${esc(r.n)} <b>${esc(big(r.v[12]))}</b></span>`).join('');
-  hover(s,R[0].v.map((_,m)=>X(m)),m=>({y0:P.t,y1:Ht-P.b,marks:R.map(r=>({y:Y(r.v[m]),c:r.c})),html:`<div class="th">$1b after ${m===0?'0 months':m===12?'1 year':m+' month'+(m===1?'':'s')}</div>`+R.map(r=>tipRow(r.n,big(r.v[m]),r.c)).join('')}));
+  hover(s,R[0].v.map((_,m)=>X(m)),m=>({y0:P.t,y1:Ht-P.b,marks:R.map(r=>({y:Y(r.v[m]),c:r.c})),html:`<div class="th">$10b after ${m===0?'0 months':m===12?'1 year':m+' month'+(m===1?'':'s')}</div>`+R.map(r=>tipRow(r.n,big(r.v[m]),r.c)).join('')}));
 }
 function renderCompare(){
   const el=$('#cmpT');if(!el||!IM)return;const C=typeof LIVE!=='undefined'&&LIVE&&LIVE.compare;
@@ -1643,7 +1643,7 @@ function renderCompare(){
   if(C&&C.pi)rows.push({n:'Renting out a Private Island',mo:C.pi.mo,sub:`Rent ${big(C.pi.rent)}/day on a ${big(C.pi.price)} maxed island`,lim:'One island per purchase',acc:'Sell the island to get your money back',y:C.pi.mo*12});
   el.innerHTML=`<thead><tr><th class="l">Where your money goes</th><th>A month</th><th>A year</th><th class="l hide-s">How much you can put in</th><th class="l hide-s">Getting it out</th></tr></thead><tbody>`+
     rows.map(r=>`<tr${r.me?' class="sel"':''}><td class="l"><b class="${r.me?'cy':''}">${esc(r.n)}</b><span class="sub">${esc(r.sub)}</span></td><td class="${cls(r.mo)}"><b>${esc(pct(r.mo))}</b></td><td>${esc(pct(r.y!=null?r.y:yr(r.mo),1))}</td><td class="l hide-s">${esc(r.lim)}</td><td class="l hide-s">${esc(r.acc)}</td></tr>`).join('')+'</tbody>';
-  {const sv=$('#cmpChart');if(sv){sv._rows=rows.map(r=>({n:r.n,mo:r.mo,me:r.me,lin:r.n.startsWith('Renting')}));drawCmp()}}
+  {const sv=$('#cmpChart');if(sv){sv._rows=rows.map(r=>({n:r.n,mo:r.mo,me:r.me,lin:r.n.startsWith('Renting'),bank:r.n==='Torn City Bank'}));drawCmp()}}
   $('#cmpNote').textContent=C?`Bank and island figures update automatically from Torn${C.at?', last checked '+new Date(C.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}. A year is 12 months of the monthly figure, reinvested each month for the fund and the banks; island rent can't be reinvested in the same island, so it isn't compounded.${IM&&IM.yr!=null?` The fund's actual last 12 months: ${pct(IM.yr,1)}.`:''} Past fund returns don't guarantee future returns.`:'Loading the latest bank and island rates…';
 }
 
