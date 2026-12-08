@@ -338,7 +338,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <h2 style="margin-bottom:4px">Tonight's moves preview</h2>
     <p class="note" id="pvHead" style="margin:0 0 10px"></p>
     <div class="scroll"><table id="pvT"></table></div>
-    <div class="ccard" id="pvCash"><div class="ccard-h"><h3>Got new cash?</h3><p>Where to put money that isn't in stocks yet, right now: the model's current picks, split the way it would split them.</p></div>
+    <div class="ccard" id="pvCash"><div class="ccard-h"><h3>Got new cash?</h3><p>Where to put money that isn't in stocks yet, right now. It goes where tonight's moves would buy, so it always matches the preview above.</p></div>
       <label class="note" for="pvAmt" style="display:block;margin:4px 0">Amount</label><input id="pvAmt" inputmode="decimal" autocomplete="off" placeholder="e.g. 10b or 750m" style="width:200px">
       <div id="pvSplit" style="margin-top:12px"></div></div>
     <p class="note" id="pvNote">Worked out every 20 minutes with the same forecast and rules as tonight's real moves, as if today closed at the current prices. <b>Steady</b> moves have pointed the same way for 3 hours or more, so they're safe to make early: tonight's real moves are measured from today's plan, so anything you do early just comes off tonight's list (nothing is done twice). Moves that aren't steady may change before tonight; leave them for the real list.</p>
@@ -1498,14 +1498,20 @@ function renderPreview(){const T=$('#pvT');if(!T)return;
   // steady: the same move in every update for the last 3 hours
   const since=(a,act)=>{let t=null;for(let k=snaps.length-1;k>=0;k--){const s=snaps[k];if(!(s.tr||[]).some(x=>x.acr===a&&x.act===act))break;t=s.at}return t};
   const exp=a=>{const x=(last.top||[]).find(y=>y.acr===a);return x?x.exp:null};
-  T.innerHTML=rows.length?`<thead><tr><th>Do</th><th>Stock</th><th>Shares</th><th>Amount</th><th>Steady?</th><th class="hide-s">Now</th><th class="hide-s">Target</th></tr></thead><tbody>`+rows.map(r=>{const st=since(r.a,r.act),ok=st&&Date.now()-st>=3*36e5-6e5;
+  T.innerHTML=rows.length?`<thead><tr><th class="l">Do</th><th class="l">Stock</th><th>Shares</th><th>Amount</th><th class="l">Steady?</th><th class="hide-s">Now</th><th class="hide-s">Target</th></tr></thead><tbody>`+rows.map(r=>{const st=since(r.a,r.act),ok=st&&Date.now()-st>=3*36e5-6e5;
       return `<tr style="${ok?'':'opacity:.55'}"><td class="l"><span class="pill ${r.act==='SELL'?'dn':'up'}">${r.act}</span></td><td class="l"><b>${esc(r.a)}</b></td><td>${esc(Math.round(r.sh).toLocaleString('en-US'))}</td><td>${esc(big(r.v))}</td><td class="l">${ok?`<b class="up">Steady</b> <span class="note">since ${esc(new Date(st).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}))}</span>`:`<span class="note">${st?'Only for '+Math.max(1,Math.round((Date.now()-st)/6e4))+' min':'Just appeared'}, may change</span>`}</td><td class="hide-s">${esc(big(r.cur))}</td><td class="hide-s">${esc(big(r.tgt))}</td></tr>`}).join('')+'</tbody>'
     :'<tbody><tr><td class="l">No moves expected tonight at these prices.</td></tr></tbody>';
-  // new cash: split it over the model's current picks
-  const amt=parseAmt($('#pvAmt').value),id=Object.entries(last.ideal||{}).sort((a,b)=>b[1]-a[1]);
-  $('#pvSplit').innerHTML=!id.length?'':(!amt?`<p class="note" style="margin:0">Right now that's ${id.map(([a,w])=>`<b>${esc(a)}</b> ${Math.round(w*100)}%`).join(', ')}. Type an amount to get share counts.</p>`:
-    `<table><thead><tr><th>Buy</th><th>Shares</th><th>Amount</th><th>Share of the cash</th><th class="hide-s">Forecast 10d</th></tr></thead><tbody>`+id.map(([a,w])=>{const m=byAcr(a);if(!m)return'';const px=price(m.stock_id),sh=Math.floor(amt*w/px),e=exp(a);
-      return `<tr><td class="l"><b>${esc(a)}</b></td><td>${esc(sh.toLocaleString('en-US'))}</td><td>${esc(big(sh*px))}</td><td>${Math.round(w*100)}%</td><td class="hide-s ${e!=null?cls(e):''}">${e!=null?esc(pct(e)):''}</td></tr>`}).join('')+`</tbody></table><p class="note">Buying is free, and tonight's moves count whatever you hold, so this money joins tonight's plan without anything being done twice.</p>`)}
+  // new cash: put it where tonight's targets are short first (the stocks tonight's moves would buy), so it never goes into a stock the preview says to sell;
+  // anything beyond that is spread over the targets
+  const amt=parseAmt($('#pvAmt').value),tw=Object.entries(last.tw||{}).filter(([,w])=>w>0);
+  if(!tw.length){$('#pvSplit').innerHTML='';return}
+  const P2=pool+amt,gap=tw.map(([a,w])=>{const m=byAcr(a),px=m?price(m.stock_id):0,p=B.pos[a],cur=p?p.v:0;return{a,w,px,gap:Math.max(0,w*P2-cur)}}).filter(x=>x.px>0),G=gap.reduce((s,x)=>s+x.gap,0);
+  const alloc=amt?gap.map(x=>({...x,v:G>=amt?amt*x.gap/G:x.gap+(amt-G)*x.w})).filter(x=>x.v>=Math.max(1e6,x.px)).sort((p,q)=>q.v-p.v):[];
+  const short=gap.filter(x=>x.gap>0).sort((p,q)=>q.gap-p.gap);
+  $('#pvSplit').innerHTML=!amt?`<p class="note" style="margin:0">Right now new cash goes to ${short.length?short.map(x=>`<b>${esc(x.a)}</b>`).join(', ')+' (what tonight\'s moves would buy)':tw.map(([a,w])=>`<b>${esc(a)}</b> ${Math.round(w*100)}%`).join(', ')}. Type an amount to get share counts.</p>`:
+    `<table><thead><tr><th class="l">Buy</th><th>Shares</th><th>Amount</th><th>Share of the cash</th><th class="hide-s">Forecast 10d</th></tr></thead><tbody>`+alloc.map(x=>{const sh=Math.floor(x.v/x.px),e=exp(x.a);
+      return `<tr><td class="l"><b>${esc(x.a)}</b></td><td>${esc(sh.toLocaleString('en-US'))}</td><td>${esc(big(sh*x.px))}</td><td>${Math.round(x.v/amt*100)}%</td><td class="hide-s ${e!=null?cls(e):''}">${e!=null?esc(pct(e)):''}</td></tr>`}).join('')+`</tbody></table><p class="note">It fills what tonight's moves would buy first, so it matches the preview above. Buying is free, and tonight's moves count whatever you hold, so nothing is done twice.</p>`}
+
 async function pullLive(){try{const r=await fetch(LIVE_URL+'?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.cur){LIVE=j;return true}}}catch(e){}return false}
 const curYmNow=()=>{const d=new Date();return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 let DATA=(()=>{const l=LS.get('tst_data',null);return l&&l.v?l:{v:1,cur:curYmNow(),hist:{},months:[],tx:[],updated:0,empty:true}})();
@@ -1574,6 +1580,8 @@ function parseLogs(text){
     if(m=l.match(/You sold ([\d,]+)x? (.+?) shares? at \$([\d,.]+) each for a total of \$([\d,]+) after \$([\d,]+) in fees?/i))out.push({ts,type:'wd',amt:num(m[4]),fee:num(m[5]),desc:`Sold ${m[1]} ${m[2]} shares`});
     else if(m=l.match(/You bought ([\d,]+)x? (.+?) shares? at \$([\d,.]+) each for a total of \$([\d,]+)/i))out.push({ts,type:'dep',amt:num(m[4]),fee:0,desc:`Bought ${m[1]} ${m[2]} shares`});
     else if(m=l.match(/You were sent \$([\d,]+) from (.+?)(?: with the message:? (.*))?$/i))out.push({ts,type:'dep',amt:num(m[1]),fee:0,who:m[2].replace(/^[-\s]+|[-\s]+$/g,''),desc:`Sent by ${m[2].trim()}${m[3]?': '+m[3]:''}`});
+    else if(m=l.replace(/\s*\[view\]\s*$/i,'').match(/(?:\d{2,4}\s+)?([A-Za-z0-9_-]+) traded \$([\d,]+) to you$/i))out.push({ts,type:'dep',amt:num(m[2]),fee:0,who:m[1],player:m[1],desc:`Trade from ${m[1]}`});
+    else if(m=l.replace(/\s*\[view\]\s*$/i,'').match(/You traded \$([\d,]+) to ([A-Za-z0-9_-]+)$/i))out.push({ts,type:'wd',amt:num(m[1]),fee:Math.round(num(m[1])*.001/.999),who:m[2],player:m[2],desc:`Traded to ${m[2]} (sell fee on the shares sold to pay it added)`});
     else if(m=l.match(/You sent \$([\d,]+) to (.+?)(?: with the message:? (.*))?$/i))out.push({ts,type:'wd',amt:num(m[1]),fee:Math.round(num(m[1])*.001/.999),who:m[2].replace(/^[-\s]+|[-\s]+$/g,''),desc:`Sent to ${m[2].trim()} (sell fee on the shares sold to pay it added)`});
     else out.push({ts,type:null,amt:0,fee:0,desc:l.slice(0,90),skip:true});
   }
@@ -1983,6 +1991,12 @@ async function takeShot(file){
   }catch(e){msg.textContent='Couldn’t read the screenshot ('+e.message+'). Type the amount in the row below, tick it, then add to the ledger.'}
   finally{URL.revokeObjectURL(url)}renderRecords()}
 $('#recShotBtn').onclick=()=>$('#recShotFile').click();
+$('#recText').addEventListener('paste',()=>setTimeout(()=>{if($('#recText').value.trim())$('#recParse').click()},0));
+{const P=document.querySelector('[data-pid="inv-rec"]'),fileOf=dt=>{if(!dt)return null;const f=[...(dt.files||[])].find(f=>/^image\//.test(f.type));if(f)return f;for(const it of dt.items||[])if(it.kind==='file'){const g=it.getAsFile();if(g&&/^image\//.test(g.type))return g}return null};
+ P.addEventListener('dragover',e=>{if(!e.dataTransfer||![...(e.dataTransfer.types||[])].some(t=>t==='Files'||t==='text/plain'))return;e.preventDefault();e.stopPropagation();$('#recShot').classList.add('drag')},true);
+ P.addEventListener('dragleave',e=>{if(!P.contains(e.relatedTarget))$('#recShot').classList.remove('drag')});
+ P.addEventListener('drop',e=>{const f=fileOf(e.dataTransfer);$('#recShot').classList.remove('drag');if(f){e.preventDefault();e.stopPropagation();takeShot(f);return}
+   const t=e.dataTransfer&&e.dataTransfer.getData('text/plain');if(t){e.preventDefault();e.stopPropagation();const x=$('#recText');x.value=(x.value?x.value+'\n':'')+t;$('#recParse').click()}},true)}
 $('#recShotFile').onchange=e=>{takeShot(e.target.files[0]);e.target.value=''};
 {const z=$('#recShot');z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('drag')});z.addEventListener('dragleave',()=>z.classList.remove('drag'));
  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('drag');takeShot(e.dataTransfer.files[0])})}
@@ -2003,14 +2017,15 @@ $('#recParse').onclick=()=>{
     recRows=[{ts,type:'dep',amt:Math.round(extra),fee:0,name:nm,kind:'topup',on:true,desc:`Cash added to a trade, not a gain: buys ${big(B)}, sales ${big(S)}`}];
     $('#recMsg').textContent=`You added ${big(extra)} of your own cash. Check it, then add to the ledger.`;renderRecords();return;
   }
-  recRows=parseLogs($('#recText').value).map(r=>{const w=r.who?names.find(n=>n.toLowerCase()===r.who.toLowerCase())||names.find(n=>r.who.toLowerCase().includes(n.toLowerCase())):null;return{...r,name:w||nm,on:!r.skip&&r.amt>0}});
+  recRows=parseLogs($('#recText').value).map(r=>{const w=r.who?names.find(n=>n.toLowerCase()===r.who.toLowerCase())||names.find(n=>r.who.toLowerCase().includes(n.toLowerCase())):null,ks=!w&&r.who&&(DATA.shellPlayers||{})[r.who.toLowerCase()];return{...r,name:w||(ks?'39th':nm),...(ks?{shell:ks}:{}),on:!r.skip&&r.amt>0}});
+  if(recRows.some(r=>r.shell)){const r=recRows.find(r=>r.shell);if($('#recShell'))$('#recShell').value=r.shell;$('#recInv').value='39th';try{shellFix()}catch(e){}}
   // a withdrawal pasted as both the share sale and the payment: count the payment (it carries the fee), not the sale too
   if(recRows.some(r=>r.on&&/^Sent to/.test(r.desc)))for(const r of recRows)if(/^Sold/.test(r.desc)&&r.on){r.on=false;r.desc+=' · skipped: the payment line below already counts this withdrawal'}
   $('#recMsg').textContent=recRows.length?`${recRows.filter(r=>r.on).length} of ${recRows.length} lines recognized. Check them, then add to the ledger.`:'No lines found.';renderRecords();
 };
 $('#recApply').onclick=()=>{
   let n=0,moved=0;for(const r of recRows){if(!r.on||!(r.amt>0)||!r.name)continue;let ym=ymOfTs(r.ts);if(ym<DATA.cur){ym=DATA.cur;moved++}
-    if(r.shot&&r.player&&r.name==='39th'&&$('#recShell').value){(DATA.shellPlayers=DATA.shellPlayers||{})[r.player.toLowerCase()]=$('#recShell').value}
+    if(r.player&&r.name==='39th'&&(r.shell||$('#recShell').value)){if(!r.shot&&!r.shell)r.shell=$('#recShell').value;(DATA.shellPlayers=DATA.shellPlayers||{})[r.player.toLowerCase()]=r.shell||$('#recShell').value}
     let rc=null;if(r.shot&&shotData){if(!window.__rcNow){window.__rcNow=Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);pendRcpt[window.__rcNow]={img:shotData};LS.set('tst_rcpt',pendRcpt)}rc=window.__rcNow}
     (DATA.tx=DATA.tx||[]).push({...(rc?{rcpt:rc}:{}),id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.kind?{kind:r.kind}:{}),...(r.name==='39th'&&(r.shell||$('#recShell').value)?{shell:r.shell||$('#recShell').value}:{})});n++}
   window.__rcNow=null;recRows=[];shotData=null;$('#recShotImg').hidden=true;$('#recShotMsg').textContent='For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.';$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();

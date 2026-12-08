@@ -6,3 +6,4 @@
 
 Both need Playwright (Chromium) and the tornsy price files in /home/claude/research/fresh2.
 - `node qa/preview.test.mjs` — tonight's moves preview: the preview job after prices move, the dashboard panel (below Moves, Steady after 3+ hours, share counts, new-cash split), making the moves early empties the preview, tonight's real moves then have nothing left (nothing done twice), and if you wait, tonight's real moves equal the preview.
+- `node qa/record.test.mjs` — Record deposits: a pasted Torn log line (including "NAME traded $X to you [view]") is read straight away, a known player goes to 39th with their shell, sent/traded-out lines read as deposit/withdrawal, and a screenshot dropped anywhere on the panel is taken.

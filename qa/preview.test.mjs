@@ -44,7 +44,10 @@ ok(P.order[0]==='p-moves'&&P.order[1]==='p-preview','preview panel sits right be
 ok(P.rows.length===last.tr.length&&P.rows.every(r=>/Steady/.test(r[4])),'panel lists the same moves, marked Steady after 3+ hours');
 const shown=Object.fromEntries(P.rows.map(r=>[r[0]+' '+r[1],+r[2].replace(/,/g,'')]));ok(last.tr.every(t=>Math.abs((shown[t.act+' '+t.acr]||0)-t.sh)<=Math.max(2,t.sh*.003)),'panel share counts match the preview job');
 await page.fill('#pvAmt','10b');await page.waitForTimeout(300);const split=await page.evaluate(()=>[...document.querySelectorAll('#pvSplit tbody tr')].map(r=>[r.cells[0].innerText,+(t=>{const m=t.match(/([0-9.]+)([kmb])/);return m?+m[1]*({k:1e-6,m:1e-3,b:1}[m[2]]):0})(r.cells[2].innerText)]));
-ok(split.length>=1&&Math.abs(split.reduce((a,r)=>a+r[1],0)-10)<0.2,'new cash: $10b split over the current picks '+JSON.stringify(split));
+const buys=last.tr.filter(t=>t.act==='BUY').map(t=>t.acr),sells=last.tr.filter(t=>t.act==='SELL').map(t=>t.acr);
+ok(split.length>=1&&Math.abs(split.reduce((a,r)=>a+r[1],0)-10)<0.2&&split.every(r=>buys.includes(r[0])&&!sells.includes(r[0])),'new cash: $10b goes only to what the preview buys, never to what it sells '+JSON.stringify(split)+' preview buys '+buys.join(','));
+const al=await page.evaluate(()=>['#pvT','#pvSplit table'].map(s=>{const t=document.querySelector(s);if(!t)return true;const th=t.querySelector('thead th'),td=t.querySelector('tbody td');return getComputedStyle(th).textAlign===getComputedStyle(td).textAlign}));
+ok(al.every(Boolean),'first column headers line up with their rows');
 // 4. make the preview moves early
 const early=JSON.parse(JSON.stringify(STATE.holdings));apply(last.tr);
 P=await panel();ok(P.rows.length===1&&/No moves/.test(P.rows[0][0]),'after making them early, the panel shows nothing left: '+JSON.stringify(P.rows));
