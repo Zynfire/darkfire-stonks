@@ -509,7 +509,7 @@ const SITE=(location.protocol==='file:'?'https://39th.darkfire.digital/':locatio
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=(n,dp=2)=>n==null||!isFinite(n)?'n/a':(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});
-const big=n=>{if(n==null||!isFinite(n))return'n/a';const a=Math.abs(n),s=n<0?'-$':'$';for(const[v,u]of[[1e12,'t'],[1e9,'b'],[1e6,'m'],[1e3,'k']])if(a>=v)return s+(a/v).toFixed(a/v>=100?0:a/v>=10?1:2)+u;return s+a.toFixed(0)};
+const big=n=>{if(n==null||!isFinite(n))return'n/a';const a=Math.abs(n),s=n<0?'-$':'$';for(const[v,u]of[[1e12,'t'],[1e9,'b'],[1e6,'m'],[1e3,'k']]){const x=a/v;if(x>=1||(v>1e3&&x>=.9995))return s+x.toFixed(x>=99.95?0:x>=9.995?1:2)+u}return s+a.toFixed(0)};  // 999.9m shows as $1.00b, not $1000m
 const pct=(x,dp=2)=>x==null||!isFinite(x)?'n/a':(x>0?'+':'')+(x*100).toFixed(dp)+'%';
 const cls=x=>x>0?'up':x<0?'dn':'';
 const ago=ms=>{const s=Math.round(ms/1e3);return s<60?s+'s':s<3600?Math.round(s/60)+'m':Math.round(s/3600)+'h'};
