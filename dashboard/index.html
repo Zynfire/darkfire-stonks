@@ -1016,22 +1016,27 @@ function renderDrop(){
   $('#dropAck').onclick=()=>{LS.set('tst_dropAck',sig);b.hidden=true}}
 /* ---------- dividend tracker ---------- */
 let itemVals=LS.get('tst_items',null);
-async function loadItems(){if(itemVals&&Date.now()-itemVals.at<12*36e5)return;try{const j=await api('torn/?selections=items'),m={};for(const it of Object.values(j.items||{}))if(it.name)m[it.name.toLowerCase()]=+it.market_value||0;itemVals={at:Date.now(),m};LS.setLocal('tst_items',itemVals);renderDiv()}catch(e){}}
+async function loadItems(){if(itemVals&&itemVals.pt&&Date.now()-itemVals.at<12*36e5)return;try{let pt=0;try{const q=Object.values((await api('market/?selections=pointsmarket')).pointsmarket||{}).map(x=>+x.cost).filter(x=>x>0).sort((a,b)=>a-b);pt=q.length?q[Math.min(2,q.length-1)]:0}catch(e){}const j=await api('torn/?selections=items'),m={};for(const it of Object.values(j.items||{}))if(it.name)m[it.name.toLowerCase()]=+it.market_value||0;itemVals={at:Date.now(),m,pt};LS.setLocal('tst_items',itemVals);renderDiv()}catch(e){}}
 function payValue(desc){if(!desc)return null;let m=desc.match(/\$\s?([\d,]+)/);if(m)return +m[1].replace(/,/g,'');
+  m=desc.match(/^([\d,]+)\s+points?$/i);if(m)return itemVals&&itemVals.pt?+m[1].replace(/,/g,'')*itemVals.pt:null;  // points at the points market price
   m=desc.match(/^(\d+)\s*x\s+(.+)$/i);const nm=(m?m[2]:desc).trim().toLowerCase(),q=m?+m[1]:1,v=itemVals&&itemVals.m[nm];return v?v*q:null}
 function renderDiv(){
   const T=$('#divT');if(!T)return;if(!mine){T.innerHTML='';$('#divNote').textContent=key?'Loading your stocks…':'Add your API key to see your dividends.';kpis('#divK',[]);return}
   const byA={};for(const m of Object.values(market))byA[m.acronym]=m;const rows=[];
   for(const[ac,keep]of Object.entries(reserve)){if(!(keep>0))continue;const m=byA[ac];if(!m)continue;const s=mine[m.stock_id],dv=s&&s.dividend,bn=m.benefit||{};
     const blocks=dv?+dv.increment||0:0,freq=+(bn.frequency||dv&&dv.frequency||0),prog=dv?+dv.progress||0:0,ready=!!(dv&&dv.ready),desc=bn.description||'',passive=bn.type==='passive';
-    const each=passive?null:payValue(desc),per=each!=null?each*blocks:null,yr=per!=null&&freq?per*365/freq:null,worth=(s?+s.total_shares:0)*price(m.stock_id);
+    const each=passive?null:payValue(desc),per=each!=null?each*blocks:null,yr=per!=null&&freq?per*365/freq:null,worth=Math.min(s?+s.total_shares:0,keep)*price(m.stock_id);  // only the shares kept for dividends, not trading shares in the same stock
     rows.push({ac,name:m.name,blocks,freq,prog,ready,desc,passive,per,yr,worth})}
+  // stocks held only for trading that still pay out while you hold them (e.g. LSC's lottery vouchers)
+  for(const s of Object.values(mine)){const m=market[s.stock_id];if(!m||(reserve[m.acronym]>0))continue;const dv=s.dividend,bn=m.benefit||{};if(!dv||bn.type==='passive')continue;
+    const blocks=+dv.increment||0,freq=+(bn.frequency||dv.frequency||0),each=payValue(bn.description||''),per=each!=null?each*blocks:null;if(!blocks)continue;
+    rows.push({ac:m.acronym,name:m.name,blocks,freq,prog:+dv.progress||0,ready:!!dv.ready,desc:bn.description||'',passive:false,per,yr:per!=null&&freq?per*365/freq:null,worth:0,trading:true})}
   rows.sort((a,b)=>(b.yr||0)-(a.yr||0));
-  const yr=rows.reduce((a,r)=>a+(r.yr||0),0),worth=rows.reduce((a,r)=>a+r.worth,0),rd=rows.filter(r=>r.ready).length;
-  kpis('#divK',[['Dividends a month',big(yr/12),'Estimated at today’s prices','up'],['Ready to collect',String(rd),rd?'Collect them on the Torn stocks page':'Nothing waiting',rd?'amb':''],['Dividend shares worth',big(worth),'Your shares in these stocks',''],['Yield',worth?pct(yr/worth):'–','A year, on the shares’ value','cy']]);
+  const D=rows.filter(r=>!r.trading),yr=D.reduce((a,r)=>a+(r.yr||0),0),tyr=rows.filter(r=>r.trading).reduce((a,r)=>a+(r.yr||0),0),worth=D.reduce((a,r)=>a+r.worth,0),rd=rows.filter(r=>r.ready).length;
+  kpis('#divK',[['Dividends a month',big(yr/12),'Estimated at today’s prices','up'],['Ready to collect',String(rd),rd?'Collect them on the Torn stocks page':'Nothing waiting',rd?'amb':''],['Dividend shares worth',big(worth),'Your shares in these stocks',''],['Yield',worth?pct(yr/worth):'–','A year, on the shares’ value','cy'],['From trading shares',big(tyr/12)+' a month','Payouts from stocks you hold for trading, while you hold them','']]);
   T.innerHTML=`<thead><tr><th class="l">Stock</th><th>Blocks</th><th class="l">Pays</th><th>Every</th><th>Next</th><th>Per payout</th><th>Per month</th></tr></thead><tbody>`+
-    rows.map(r=>`<tr><td class="l"><b>${esc(r.ac)}</b><span class="sub">${esc(r.name)}</span></td><td>${r.blocks||'–'}</td><td class="l">${esc(r.passive?r.desc+' (always on)':r.desc)}</td><td>${r.freq?r.freq+' days':'–'}</td><td class="${r.ready?'amb':''}">${r.passive?'–':r.ready?'Ready now':r.freq?Math.max(0,r.freq-r.prog)+' days':'–'}</td><td>${r.per!=null?esc(big(r.per)):'–'}</td><td class="up">${r.yr!=null?esc(big(r.yr/12)):'–'}</td></tr>`).join('')+'</tbody>';
-  $('#divNote').textContent='Item payouts are valued at Torn’s market value; perks without a cash value show a dash. Blocks are how many payouts each stock gives at once.';loadItems()}
+    rows.map(r=>`<tr><td class="l"><b>${esc(r.ac)}</b>${r.trading?' <span class="pill">TRADING</span>':''}<span class="sub">${esc(r.name)}</span></td><td>${r.blocks||'–'}</td><td class="l">${esc(r.passive?r.desc+' (always on)':r.desc)}</td><td>${r.freq?r.freq+' days':'–'}</td><td class="${r.ready?'amb':''}">${r.passive?'–':r.ready?'Ready now':r.freq?Math.max(0,r.freq-r.prog)+' days':'–'}</td><td>${r.per!=null?esc(big(r.per)):'–'}</td><td class="up">${r.yr!=null?esc(big(r.yr/12)):'–'}</td></tr>`).join('')+'</tbody>';
+  $('#divNote').textContent='Item payouts are valued at Torn’s market value and points at the points market price; perks without a cash value show a dash. Blocks are how many payouts each stock gives at once. Shares worth and yield count only the shares you keep for dividends; stocks marked TRADING pay while the fund holds them and aren’t in those totals.';loadItems().then(()=>{if(itemVals&&itemVals.pt&&!renderDiv._pt){renderDiv._pt=1;renderDiv()}})}
 /* ---------- move history: the model's daily targets vs what you held, logged by the background job ---------- */
 var MH=null;
 async function loadMoves(){if(!key)return;try{const r=gh?await fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/investors/moves.json?ref=main',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'}):await fetch(RAW+'moves.json?t='+Date.now(),{cache:'no-store'});
@@ -1489,6 +1494,7 @@ const parseAmt=s=>{s=String(s||'').trim().toLowerCase().replace(/[$,\s]/g,'');co
 function renderPreview(){const T=$('#pvT');if(!T)return;
   const snaps=(PV&&PV.snaps)||[],last=snaps.at(-1),B=book();
   if(!last||Date.now()-last.at>3*36e5){T.innerHTML='';$('#pvHead').textContent=key?'The preview appears within 20 minutes of the live job starting.':'Connect your API key to see the preview.';$('#pvSplit').innerHTML='';return}
+  if(!mine){T.innerHTML='<tbody><tr><td class="l note">Loading your holdings…</td></tr></tbody>';$('#pvSplit').innerHTML='';return}  // never compare against empty holdings
   const ago=Math.round((Date.now()-last.at)/6e4);$('#pvHead').textContent=`If prices stayed where they are now, these would be tonight's moves (6:10 PM CST), from what you hold right now. Updated ${ago<1?'just now':ago+' min ago'}.`;
   // turn the latest targets into share counts against your holdings right now, so moves you make show up straight away
   const pool=B.pool||last.pool,rows=[];

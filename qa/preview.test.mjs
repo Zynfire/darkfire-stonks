@@ -37,7 +37,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.endsWith('/live/preview.json'))p='/repo/live/preview.json';
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
 const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
-const panel=async()=>{await page.goto(BASE+'/repo/dashboard/index.html?'+Math.random()+'#terminal');await page.waitForFunction(()=>/Updated|No moves|appears/.test(document.querySelector('#pvHead')?.textContent||'')&&document.querySelector('#pvT tbody'),null,{timeout:120000});await page.waitForTimeout(3000);
+const panel=async()=>{await page.goto(BASE+'/repo/dashboard/index.html?'+Math.random()+'#terminal');await page.waitForFunction(()=>/Updated|No moves|appears/.test(document.querySelector('#pvHead')?.textContent||'')&&document.querySelector('#pvT tbody')&&!/Loading/.test(document.querySelector('#pvT').innerText),null,{timeout:120000});await page.waitForTimeout(3000);
   return page.evaluate(()=>({head:document.querySelector('#pvHead').textContent,rows:[...document.querySelectorAll('#pvT tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim())),order:[...document.querySelectorAll('#sg-picks>.panel')].map(p=>p.dataset.pid).slice(0,3)}))};
 let P=await panel();console.log('panel:',JSON.stringify(P.rows));
 ok(P.order[0]==='p-moves'&&P.order[1]==='p-preview','preview panel sits right below Moves');
