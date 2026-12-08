@@ -30,6 +30,7 @@ jobs:
           node-version: 20
       - name: Keep this month's figures current
         run: |
+          set +e   # a network blip must never end the loop; every step below retries on the next round
           git config user.name "fund-bot"
           git config user.email "fund-bot@users.noreply.github.com"
           mkdir -p alert-state
@@ -60,5 +61,5 @@ jobs:
             sleep 55
           done
       - name: Start the next round
-        if: env.LOOP == 'true'
+        if: always() && env.LOOP == 'true'
         run: gh workflow run live.yml -R "$GITHUB_REPOSITORY" -f loop=true
