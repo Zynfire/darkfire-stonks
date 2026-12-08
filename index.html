@@ -211,7 +211,7 @@ body.light .rstats div{background:rgba(0,0,0,.03)}body.light .rstats b{text-shad
 .ckey{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px;font-size:14px;color:var(--mut)}.ckey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}.ckey b{color:var(--ink);margin-left:4px}
 html:not(.secret) #ikP{display:contents}html:not(.secret) #ikH{display:none}#ikP{padding-top:16px}#ikH{margin-bottom:14px}
 html{scroll-padding-top:var(--hdrH,90px)}
-.kpis>.kpi,.shells>.shell,.intro-g>li{cursor:grab;-webkit-touch-callout:none}.cdrag{opacity:.9;outline:2px dashed var(--cy);outline-offset:3px;cursor:grabbing!important;z-index:5;position:relative;box-shadow:0 0 28px rgba(var(--cyrgb),.35)}
+.kpis>.kpi,.shells>.shell,.intro-g>li{cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.cdrag{opacity:.9;outline:2px dashed var(--cy);outline-offset:3px;cursor:grabbing!important;z-index:5;position:relative;box-shadow:0 0 28px rgba(var(--cyrgb),.35)}
 body.nosel,body.nosel *{user-select:none!important;-webkit-user-select:none!important}.pt.drag{touch-action:none}
 </style></head><body>
 <canvas id="simbg" aria-hidden="true"></canvas>
@@ -385,38 +385,41 @@ function applyTheme(){const t=THEMES[LAY.theme]||THEMES.neon,r=document.document
   document.body.classList.toggle('compact',!!LAY.compact);document.body.classList.toggle('light',sch==='light');const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=bg}
 const saveLay=()=>LS.set('tst_layoutPub',LAY);
 const initSortable=()=>{
-/* ---------- drag to reorder: cards inside a row, and panels on touch screens ---------- */
+/* ---------- drag to reorder: cards inside a row, and panels by their handle ---------- */
 {
   const CARD='.kpis>.kpi,.shells>.shell,.intro-g>li',BOX='.kpis,.shells,.intro-g';
-  const key=el=>(el.querySelector('span,b,strong,h3')?.textContent||el.textContent||'').replace(/[0-9$.,%+\-:()]/g,'').replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/gi,'').replace(/\s+/g,' ').trim().toLowerCase();
+  // a card's key is its label with month names and years turned into placeholders, so "Dec gains so far" and "2026 gains so far" stay different and keep their place as months change
+  const key=el=>(el.querySelector('span,b,strong,h3')?.textContent||el.textContent||'').toLowerCase().replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/g,'#m').replace(/\b(19|20)\d\d\b/g,'#y').replace(/[0-9$.,%+\-:()]/g,'').replace(/\s+/g,' ').trim();
   const cid=c=>c.id||((c.closest('[data-pid]')?.dataset.pid||c.closest('[id]')?.id||'page')+':'+c.className.split(' ')[0]);
-  const apply=c=>{const ord=(LAY.cards||{})[cid(c)];if(!ord||!ord.length)return;const it=[...c.children],rank=e=>{const i=ord.indexOf(key(e));return i<0?1e3+it.indexOf(e):i};
+  const apply=c=>{const ord=(LAY.cards||{})[cid(c)];if(!ord||!ord.length||new Set(ord).size!==ord.length)return;const it=[...c.children],rank=e=>{const i=ord.indexOf(key(e));return i<0?1e3+it.indexOf(e):i};
     const want=it.slice().sort((a,b)=>rank(a)-rank(b));if(want.every((e,i)=>e===it[i]))return;want.forEach(e=>c.appendChild(e))};
-  const applyAll=()=>document.querySelectorAll(BOX).forEach(apply);
-  new MutationObserver(ms=>{const seen=new Set();for(const m of ms){const c=m.target.closest?.(BOX)||(m.target.matches?.(BOX)?m.target:null);if(c&&!seen.has(c)){seen.add(c);apply(c)}for(const n of m.addedNodes)if(n.querySelectorAll)n.querySelectorAll(BOX).forEach(x=>{if(!seen.has(x)){seen.add(x);apply(x)}})}}).observe(document.body,{childList:true,subtree:true});
+  const applyAll=()=>document.querySelectorAll(BOX).forEach(apply);window.__applyCards=applyAll;
+  new MutationObserver(ms=>{if(D&&D.started)return;const seen=new Set();for(const m of ms){const c=m.target.closest?.(BOX)||(m.target.matches?.(BOX)?m.target:null);if(c&&!seen.has(c)){seen.add(c);apply(c)}for(const n of m.addedNodes)if(n.querySelectorAll)n.querySelectorAll(BOX).forEach(x=>{if(!seen.has(x)){seen.add(x);apply(x)}})}}).observe(document.body,{childList:true,subtree:true});
   applyAll();
-  let D=null;
+  let D=null,lastY=0,auto=0;
+  const start=()=>{if(!D||D.started)return;D.started=true;lastY=D.y;D.it.classList.add('cdrag');D.box.classList.add('csort');document.body.classList.add('nosel');try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}
+    if(!auto)auto=requestAnimationFrame(tick)};
+  const tick=()=>{if(!D||!D.started){auto=0;return}const h=innerHeight,v=lastY<70?-(70-lastY)/4:lastY>h-70?(lastY-(h-70))/4:0;if(v)scrollBy(0,v);auto=requestAnimationFrame(tick)};
+  const over=(x,y)=>{lastY=y;const el=document.elementFromPoint(x,y),o=el&&el.closest(D.panel?'.panel[data-pid]':CARD);if(!o||o===D.it||o.parentElement!==D.box)return;
+    const kids=[...D.box.children];D.box.insertBefore(D.it,kids.indexOf(o)<kids.indexOf(D.it)?o:o.nextSibling)};
   const finish=()=>{if(!D)return;const{it,box,panel,started}=D;clearTimeout(D.timer);D=null;if(!started)return;it.classList.remove('cdrag');box.classList.remove('csort');document.body.classList.remove('nosel');
     if(panel){LAY.order[box.id]=[...box.querySelectorAll(':scope>.panel[data-pid]')].map(p=>p.dataset.pid)}else{(LAY.cards=LAY.cards||{})[cid(box)]=[...box.children].map(key)}
-    saveLay();window.__noClick=Date.now()};
-  document.addEventListener('pointerdown',e=>{if(e.button>0)return;const h=e.target.closest('.pt.drag');let it,panel=false;
-    if(h&&e.pointerType!=='mouse'){it=h.closest('.panel[data-pid]');panel=true}else{if(e.target.closest('a,button,input,select,textarea,svg,table'))return;it=e.target.closest(CARD)}
-    if(!it||!it.parentElement)return;D={it,box:it.parentElement,panel,started:false,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'};
-    const go=()=>{if(!D)return;D.started=true;it.classList.add('cdrag');D.box.classList.add('csort');document.body.classList.add('nosel');try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}};
-    if(panel)go();else if(D.touch)D.timer=setTimeout(go,380)});
-  // scroll the page while dragging near the top or bottom edge
-  let lastY=0,auto=0;const tick=()=>{if(!D||!D.started){auto=0;return}const h=innerHeight,v=lastY<70?-(70-lastY)/4:lastY>h-70?(lastY-(h-70))/4:0;if(v)scrollBy(0,v);auto=requestAnimationFrame(tick)};
-  document.addEventListener('pointermove',e=>{lastY=e.clientY;if(D&&D.started&&!auto)auto=requestAnimationFrame(tick)},true);
-  document.addEventListener('pointermove',e=>{if(!D)return;const dx=e.clientX-D.x,dy=e.clientY-D.y,far=Math.hypot(dx,dy)>8;
-    if(!D.started){if(!far)return;if(D.touch){clearTimeout(D.timer);D=null;return}D.started=true;D.it.classList.add('cdrag');D.box.classList.add('csort');document.body.classList.add('nosel')}
-    e.preventDefault();const el=document.elementFromPoint(e.clientX,e.clientY),sel=D.panel?'.panel[data-pid]':CARD,o=el&&el.closest(sel);
-    if(!o||o===D.it||o.parentElement!==D.box)return;const r=o.getBoundingClientRect(),kids=[...D.box.children],before=kids.indexOf(o)<kids.indexOf(D.it);
-    D.box.insertBefore(D.it,before?o:o.nextSibling)},{passive:false});
-  document.addEventListener('touchmove',e=>{if(D&&D.started)e.preventDefault()},{passive:false});
-  document.addEventListener('pointerup',finish);document.addEventListener('pointercancel',()=>{if(D&&!D.started){clearTimeout(D.timer);D=null}else finish()});
+    try{userAt=Date.now()}catch(_){}saveLay();window.__noClick=Date.now()};
+  const pick=t=>{const h=t.closest&&t.closest('.pt.drag');if(h)return{it:h.closest('.panel[data-pid]'),panel:true};if(!t.closest||t.closest('a,button,input,select,textarea,svg,table'))return null;const it=t.closest(CARD);return it?{it,panel:false}:null};
+  // mouse
+  document.addEventListener('mousedown',e=>{if(e.button)return;const p=pick(e.target);if(!p||p.panel||!p.it.parentElement)return;D={...p,box:p.it.parentElement,started:false,x:e.clientX,y:e.clientY}});
+  document.addEventListener('mousemove',e=>{if(!D||D.touch)return;if(!D.started){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<6)return;start()}e.preventDefault();over(e.clientX,e.clientY)});
+  document.addEventListener('mouseup',()=>{if(D&&!D.touch)finish()});
+  // touch: press and hold a card, or grab a panel's handle straight away
+  document.addEventListener('touchstart',e=>{if(e.touches.length!==1){if(D){clearTimeout(D.timer);D=null}return}const t=e.touches[0],p=pick(e.target);if(!p||!p.it||!p.it.parentElement)return;
+    D={...p,box:p.it.parentElement,started:false,touch:true,x:t.clientX,y:t.clientY};if(p.panel){e.preventDefault();start()}else D.timer=setTimeout(start,380)},{passive:false});
+  document.addEventListener('touchmove',e=>{if(!D||!D.touch)return;const t=e.touches[0];if(!D.started){if(Math.hypot(t.clientX-D.x,t.clientY-D.y)>8){clearTimeout(D.timer);D=null}return}
+    e.preventDefault();over(t.clientX,t.clientY)},{passive:false});
+  document.addEventListener('touchend',()=>{if(D&&D.touch)finish()});document.addEventListener('touchcancel',()=>{if(D&&D.touch)finish()});
   document.addEventListener('click',e=>{if(window.__noClick&&Date.now()-window.__noClick<400){e.stopPropagation();e.preventDefault()}},true);
   document.addEventListener('contextmenu',e=>{if(D&&D.touch)e.preventDefault()});
 }
+
 };
 setTimeout(()=>{try{initSortable()}catch(e){console.error(e)}},0);
 function initLayout(){
