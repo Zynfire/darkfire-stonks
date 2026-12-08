@@ -2,13 +2,14 @@
 import http from 'http';import fs from 'fs';import path from 'path';
 const R='/home/claude/research/fresh2/',today=Math.floor(Date.now()/864e5)*86400;
 const list=JSON.parse(fs.readFileSync('/home/claude/research/data/stocks.json','utf8')).data;
-export const STATE={prices:{},holdings:{},repo:null};
+export const STATE={prices:{},holdings:{},repo:null,extraDay:null};
 const ids={};list.forEach((s,i)=>{ids[s.stock]=i+1});
 export function initPrices(){for(const s of list){const d=JSON.parse(fs.readFileSync(R+s.stock+'_d1.json','utf8')).filter(r=>r[0]<today);STATE.prices[s.stock]=+d.at(-1)[4]}}
 export const idOf=a=>ids[a];
 function market(){const o={};list.forEach((s,i)=>{const id=i+1;o[id]={stock_id:id,acronym:s.stock,name:s.name,current_price:STATE.prices[s.stock],market_cap:Math.round(STATE.prices[s.stock]*s.total_shares),total_shares:s.total_shares,investors:s.investors,benefit:{type:'passive',frequency:0,requirement:1,description:'n/a'}}});return{stocks:o}}
 function user(){const o={};for(const[a,sh]of Object.entries(STATE.holdings)){if(!(sh>0))continue;const id=ids[a];o[id]={stock_id:id,total_shares:sh,dividend:null,transactions:{t:{shares:sh,bought_price:STATE.prices[a]*0.998}}}}return{stocks:o}}
-function tornsy(ac){const f=R+ac.toUpperCase()+'_d1.json';if(!fs.existsSync(f))return{data:[]};return{data:JSON.parse(fs.readFileSync(f,'utf8')).filter(r=>r[0]<today)}}
+function tornsy(ac){const f=R+ac.toUpperCase()+'_d1.json';if(!fs.existsSync(f))return{data:[]};const d=JSON.parse(fs.readFileSync(f,'utf8')).filter(r=>r[0]<today);
+  if(STATE.extraDay!=null&&STATE.prices[ac.toUpperCase()]){const p=STATE.prices[ac.toUpperCase()],l=d.at(-1);d.push([STATE.extraDay,p,p,p,p,l?l[5]:0])}return{data:d}}
 export function handle(u){ // u: URL object; returns [status, body, type]
   const p=u.pathname;
   if(p.startsWith('/torn/')&&u.search.includes('selections=stocks'))return[200,JSON.stringify(market()),'application/json'];

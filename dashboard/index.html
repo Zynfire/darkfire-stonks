@@ -334,6 +334,15 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <h2>Moves</h2><div class="scroll"><table id="trades"></table></div>
     <p class="note" id="tradeNote"></p>
   </div>
+  <div class="panel" data-pid="p-preview" data-title="Tonight's moves preview">
+    <h2 style="margin-bottom:4px">Tonight's moves preview</h2>
+    <p class="note" id="pvHead" style="margin:0 0 10px"></p>
+    <div class="scroll"><table id="pvT"></table></div>
+    <div class="ccard" id="pvCash"><div class="ccard-h"><h3>Got new cash?</h3><p>Where to put money that isn't in stocks yet, right now: the model's current picks, split the way it would split them.</p></div>
+      <label class="note" for="pvAmt" style="display:block;margin:4px 0">Amount</label><input id="pvAmt" inputmode="decimal" autocomplete="off" placeholder="e.g. 10b or 750m" style="width:200px">
+      <div id="pvSplit" style="margin-top:12px"></div></div>
+    <p class="note" id="pvNote">Worked out every 20 minutes with the same forecast and rules as tonight's real moves, as if today closed at the current prices. <b>Steady</b> moves have pointed the same way for 3 hours or more, so they're safe to make early: tonight's real moves are measured from today's plan, so anything you do early just comes off tonight's list (nothing is done twice). Moves that aren't steady may change before tonight; leave them for the real list.</p>
+  </div>
   <div class="panel" data-pid="p-trades" data-title="What to do today">
     <div class="tools"><h2 style="margin:0">What to do today</h2><span class="sp"></span>
       <label class="note" style="margin:0" for="cash" title="Money set aside for this strategy that isn't in stocks yet, for example new deposits sitting in your vault">Cash to invest (not in stocks yet)</label><input id="cash" inputmode="numeric" style="width:180px;text-align:right" placeholder="0"></div>
@@ -592,7 +601,10 @@ if(!LAY.v6){LAY.order['sg-picks']=['p-moves','p-trades','m-hold','p-rank','p-his
 if(!LAY.v7){LAY.order['sg-fund2']=(LAY.order['sg-fund2']||[]).filter(x=>x!=='f-ledger');const io=LAY.order['sg-inv']||['inv-rec','inv-table','inv-detail','inv-proj','inv-roi','inv-cmp','inv-pub'];if(!io.includes('f-ledger'))io.splice(io.indexOf('inv-table')+1,0,'f-ledger');LAY.order['sg-inv']=io;LAY.v7=true;saveLay()}
 function initLayout(){
   document.querySelectorAll('.stack-g[id]').forEach(g=>{
-    (LAY.order[g.id]||[]).forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);if(p)g.appendChild(p)});
+    const ord=LAY.order[g.id]||[],prev={};let pp=null;if(!g._orig){g._orig=[...g.querySelectorAll(':scope>.panel[data-pid]')].map(p=>p.dataset.pid)}
+    g._orig.forEach(pid=>{prev[pid]=pp;pp=pid});
+    ord.forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);if(p)g.appendChild(p)});
+    if(ord.length)g._orig.filter(pid=>!ord.includes(pid)).forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);let q=prev[pid];while(q&&!ord.includes(q))q=prev[q];const a=q&&g.querySelector(`:scope>[data-pid="${q}"]`);if(p&&a)a.after(p)});
     g.querySelectorAll(':scope>.panel[data-pid]').forEach(p=>{
       if(!p.querySelector(':scope>.ptools')){const t=document.createElement('div');t.className='ptools';const ttl=esc(p.dataset.title||'section');
         t.innerHTML=`<span class="ptitle">${ttl}</span><button class="pt" data-act="col" aria-label="Collapse or expand ${ttl}" title="Collapse or expand">▾</button><button class="pt drag" draggable="true" aria-label="Drag to move ${ttl}" title="Drag to move">⠿</button>`;p.prepend(t)}
@@ -864,7 +876,10 @@ function run(P,opt={}){
   const icY={};for(const y in icYear)icY[y]=mean(icYear[y]);
   return{H,pol,pred,ca,cb,w:wAll,feats:FEATS,ic:mean(icv),icT:mean(icNO)/sd(icNO)*Math.sqrt(icNO.length),icYear:icY,sims,byYear,cal,today,asOf:T[n-1],F,X};
 }
-return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand,partial};
+function anchor(plan,px,pool){ // shares a logged daily plan told you to end up with (its holdings plus its buys minus its sells)
+  if(!plan||plan.pol!=='p60'||!plan.hold||!pool)return null;const S={...plan.hold};for(const t of plan.tr||[])S[t.acr]=Math.max(0,(S[t.acr]||0)+(t.act==='BUY'?t.sh:-t.sh));
+  for(const a of Object.keys(S))if(!(S[a]>0)||!(px[a]>0))delete S[a];return S}
+return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand,partial,anchor};
 })();
 let engAt=0;
 let engDay=0;
@@ -1184,7 +1199,7 @@ function drawRoi(){
 function copyText(t){const c=$('#clip');c.value=t;c.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>{},()=>{});return ok||!!navigator.clipboard}
 
 /* ---------- render: picks ---------- */
-function renderPicks(){
+function renderPicks(){try{setTimeout(renderPreview,0)}catch(e){}
   document.querySelectorAll('#optN button').forEach(b=>b.classList.toggle('on',+b.dataset.n===opt.N));
   
   if(document.activeElement!==$('#cash'))$('#cash').value=cash?Math.round(cash).toLocaleString('en-US'):'';
@@ -1465,6 +1480,32 @@ return{isFirst,ymAdd,feesCharged,monthState,closeMonth,fundAgg,personal,lock,unl
 const RAW='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/main/investors/';
 const LIVE_URL='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/live/live.json';
 let LIVE=null; // this month's return so far, worked out every few minutes by the fund's background job
+
+// ---------- tonight's moves preview (from the live job, every 20 minutes) ----------
+let PV=null,pvAt=0;
+async function pullPreview(){if(!key)return;try{const r=gh?await fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/preview.json?ref=live',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'}):await fetch(LIVE_URL.replace('live.json','preview.json')+'?t='+Date.now(),{cache:'no-store'});
+  if(r.ok){PV=await FUNDCORE.unlock(await r.json(),key);pvAt=Date.now();renderPreview()}}catch(e){}}
+const parseAmt=s=>{s=String(s||'').trim().toLowerCase().replace(/[$,\s]/g,'');const m=s.match(/^([0-9]*\.?[0-9]+)([kmbt]?)$/);if(!m)return 0;return +m[1]*({'':1,k:1e3,m:1e6,b:1e9,t:1e12}[m[2]])};
+function renderPreview(){const T=$('#pvT');if(!T)return;
+  const snaps=(PV&&PV.snaps)||[],last=snaps.at(-1),B=book();
+  if(!last||Date.now()-last.at>3*36e5){T.innerHTML='';$('#pvHead').textContent=key?'The preview appears within 20 minutes of the live job starting.':'Connect your API key to see the preview.';$('#pvSplit').innerHTML='';return}
+  const ago=Math.round((Date.now()-last.at)/6e4);$('#pvHead').textContent=`If prices stayed where they are now, these would be tonight's moves (6:10 PM CST), from what you hold right now. Updated ${ago<1?'just now':ago+' min ago'}.`;
+  // turn the latest targets into share counts against your holdings right now, so moves you make show up straight away
+  const pool=B.pool||last.pool,rows=[];
+  for(const[a,wt]of Object.entries(last.tw||{}).concat(Object.keys(B.pos||{}).filter(a=>!(a in (last.tw||{}))).map(a=>[a,0]))){const m=byAcr(a);if(!m)continue;const px=price(m.stock_id),p=B.pos[a],cur=p?p.v:0,d=wt*pool-cur;
+    if(Math.abs(d)<Math.max(5e7,pool*.002,px))continue;if(d<0){const sh=Math.min(p?p.sh:0,Math.ceil(-d/px));if(sh>0)rows.push({a,act:'SELL',sh,v:sh*px,cur,tgt:wt*pool})}else{const sh=Math.floor(d/px);if(sh>0)rows.push({a,act:'BUY',sh,v:sh*px,cur,tgt:wt*pool})}}
+  rows.sort((x,y)=>(x.act==='SELL'?0:1)-(y.act==='SELL'?0:1)||y.v-x.v);
+  // steady: the same move in every update for the last 3 hours
+  const since=(a,act)=>{let t=null;for(let k=snaps.length-1;k>=0;k--){const s=snaps[k];if(!(s.tr||[]).some(x=>x.acr===a&&x.act===act))break;t=s.at}return t};
+  const exp=a=>{const x=(last.top||[]).find(y=>y.acr===a);return x?x.exp:null};
+  T.innerHTML=rows.length?`<thead><tr><th>Do</th><th>Stock</th><th>Shares</th><th>Amount</th><th>Steady?</th><th class="hide-s">Now</th><th class="hide-s">Target</th></tr></thead><tbody>`+rows.map(r=>{const st=since(r.a,r.act),ok=st&&Date.now()-st>=3*36e5-6e5;
+      return `<tr style="${ok?'':'opacity:.55'}"><td class="l"><span class="pill ${r.act==='SELL'?'dn':'up'}">${r.act}</span></td><td class="l"><b>${esc(r.a)}</b></td><td>${esc(Math.round(r.sh).toLocaleString('en-US'))}</td><td>${esc(big(r.v))}</td><td class="l">${ok?`<b class="up">Steady</b> <span class="note">since ${esc(new Date(st).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}))}</span>`:`<span class="note">${st?'Only for '+Math.max(1,Math.round((Date.now()-st)/6e4))+' min':'Just appeared'}, may change</span>`}</td><td class="hide-s">${esc(big(r.cur))}</td><td class="hide-s">${esc(big(r.tgt))}</td></tr>`}).join('')+'</tbody>'
+    :'<tbody><tr><td class="l">No moves expected tonight at these prices.</td></tr></tbody>';
+  // new cash: split it over the model's current picks
+  const amt=parseAmt($('#pvAmt').value),id=Object.entries(last.ideal||{}).sort((a,b)=>b[1]-a[1]);
+  $('#pvSplit').innerHTML=!id.length?'':(!amt?`<p class="note" style="margin:0">Right now that's ${id.map(([a,w])=>`<b>${esc(a)}</b> ${Math.round(w*100)}%`).join(', ')}. Type an amount to get share counts.</p>`:
+    `<table><thead><tr><th>Buy</th><th>Shares</th><th>Amount</th><th>Share of the cash</th><th class="hide-s">Forecast 10d</th></tr></thead><tbody>`+id.map(([a,w])=>{const m=byAcr(a);if(!m)return'';const px=price(m.stock_id),sh=Math.floor(amt*w/px),e=exp(a);
+      return `<tr><td class="l"><b>${esc(a)}</b></td><td>${esc(sh.toLocaleString('en-US'))}</td><td>${esc(big(sh*px))}</td><td>${Math.round(w*100)}%</td><td class="hide-s ${e!=null?cls(e):''}">${e!=null?esc(pct(e)):''}</td></tr>`}).join('')+`</tbody></table><p class="note">Buying is free, and tonight's moves count whatever you hold, so this money joins tonight's plan without anything being done twice.</p>`)}
 async function pullLive(){try{const r=await fetch(LIVE_URL+'?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.cur){LIVE=j;return true}}}catch(e){}return false}
 const curYmNow=()=>{const d=new Date();return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 let DATA=(()=>{const l=LS.get('tst_data',null);return l&&l.v?l:{v:1,cur:curYmNow(),hist:{},months:[],tx:[],updated:0,empty:true}})();
@@ -2004,7 +2045,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
-if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }

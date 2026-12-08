@@ -86,3 +86,5 @@ console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);
 if(D&&keyok){try{const fj=JSON.stringify(FUNDCORE.fundAgg(D));if(!exists('investors/fund.json')||fs.readFileSync('investors/fund.json','utf8')!==fj)fs.writeFileSync('investors/fund.json',fj)}catch(e){console.log('fund.json: '+e.message)}}
 // once a day after Torn's midnight: log the day's moves (and post them to Discord if set up)
 if(Date.now()/1e3%86400>=600){try{(await import('child_process')).execFileSync('node',['.github/scripts/moves.mjs'],{stdio:'inherit',timeout:240000})}catch(e){console.log('moves log failed: '+e.message)}}
+// tonight's moves preview (refreshes itself every 20 minutes; locked with the Torn key)
+try{(await import('child_process')).execFileSync('node',['.github/scripts/preview.mjs'],{stdio:'inherit',timeout:240000})}catch(e){console.log('preview failed: '+e.message)}

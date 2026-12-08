@@ -5,3 +5,4 @@
 - `node qa/drag-dash.test.mjs` — dashboard Fund-tab cards on a fake account with synced settings: slow mouse drag and real touch drag, every card saved with its own key, order kept through a sync check and two refreshes.
 
 Both need Playwright (Chromium) and the tornsy price files in /home/claude/research/fresh2.
+- `node qa/preview.test.mjs` — tonight's moves preview: the preview job after prices move, the dashboard panel (below Moves, Steady after 3+ hours, share counts, new-cash split), making the moves early empties the preview, tonight's real moves then have nothing left (nothing done twice), and if you wait, tonight's real moves equal the preview.

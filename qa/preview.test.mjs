@@ -1,0 +1,62 @@
+// Tonight's moves preview: the preview job, the dashboard panel, and that moves made early come off tonight's real list (nothing done twice).
+import pw from '/opt/npm-tools/node_modules/playwright/index.js';const {chromium}=pw;import fs from 'fs';import os from 'os';import path from 'path';
+import {execFile} from 'child_process';import {promisify} from 'util';const run=promisify(execFile);
+import {STATE,initPrices,serve,handle} from './fake.mjs';
+const SRC=process.env.SRC||'/home/claude/darkfire-stonks',KEY='FAKEKEYFAKEKEY12',PORT=8794,BASE=`http://127.0.0.1:${PORT}`;
+const repo=fs.mkdtempSync(path.join(os.tmpdir(),'qa-'));
+for(const f of ['dashboard/index.html','.github/scripts/fundcore.js','.github/scripts/moves.mjs','.github/scripts/preview.mjs','CNAME'])fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true}),fs.copyFileSync(path.join(SRC,f),path.join(repo,f));
+fs.mkdirSync(path.join(repo,'investors'),{recursive:true});STATE.repo=repo;
+const FUNDCORE=new Function(fs.readFileSync(path.join(SRC,'.github/scripts/fundcore.js'),'utf8')+'\nreturn FUNDCORE;')();
+const RES0=JSON.parse(fs.readFileSync(path.join(SRC,'dashboard/index.html'),'utf8').match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));
+initPrices();STATE.holdings={...RES0};const add=(a,sh)=>STATE.holdings[a]=(STATE.holdings[a]||0)+sh;add('ELT',906046913);add('LSC',322509446);add('IIL',1403607224);
+const srv=await serve(PORT);let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
+const T0=Math.floor(Date.now()/864e5)*86400,NOW=Math.floor(Date.now()/1e3);
+const env=x=>({...process.env,TORN_KEY:KEY,TORN_BASE:BASE+'/',TORNSY_BASE:BASE+'/tornsy/',GITHUB_REPOSITORY:'x/none',...x});
+const job=async(f,x)=>{const o=await run('node',['.github/scripts/'+f],{cwd:repo,env:env(x),timeout:300000});return o.stdout.trim()};
+const unlock=async f=>FUNDCORE.unlock(JSON.parse(fs.readFileSync(path.join(repo,f),'utf8')),KEY);
+const trading=a=>Math.max(0,(STATE.holdings[a]||0)-(RES0[a]||0));
+const apply=tr=>{for(const t of tr)add(t.acr,t.act==='BUY'?t.sh:-t.sh)};
+const pool=()=>Object.keys(STATE.holdings).reduce((s,a)=>s+trading(a)*(STATE.prices[a]||0),0);
+// 1. this morning's plan, followed
+console.log('plan:',await job('moves.mjs',{NOW_TS:T0+900}));const plan=(await unlock('investors/moves.json')).days.at(-1);apply(plan.tr);
+// 2. prices move during the day so the model wants changes: the biggest holding jumps 4%, a stock it doesn't hold drops 4%
+const big=Object.keys(plan.tw).sort((a,b)=>plan.tw[b]-plan.tw[a])[0];const other=plan.tr.length?null:null;
+const notHeld=Object.keys(STATE.prices).filter(a=>!trading(a)&&a!=='TCSE').sort()[3];STATE.prices[big]*=1.04;STATE.prices[notHeld]*=0.96;
+console.log('moved prices:',big,'+4%,',notHeld,'-4%');
+for(const h of [4,2,0])console.log(`preview -${h}h:`,await job('preview.mjs',{NOW_TS:NOW-h*3600,PREVIEW_FORCE:'1'}));
+const pv=await unlock('out/preview.json'),last=pv.snaps.at(-1);
+ok(pv.snaps.length===3&&!pv.series,'preview keeps its updates and leaves the price history out of the published file');
+ok(last.tr.length>0,'preview shows moves after prices moved: '+last.tr.map(t=>t.act+' '+t.acr+' '+t.sh).join(', '));
+fs.mkdirSync(path.join(repo,'live'),{recursive:true});fs.copyFileSync(path.join(repo,'out/preview.json'),path.join(repo,'live/preview.json'));
+// 3. the dashboard panel
+const br=await chromium.launch();const ctx=await br.newContext({viewport:{width:1300,height:900}});
+await ctx.addInitScript(k=>{try{if(!localStorage.getItem('tst_key'))localStorage.setItem('tst_key',JSON.stringify(k))}catch(e){}},KEY);
+await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;if(u.host==='127.0.0.1:'+PORT)return r.continue();
+  if(u.host==='api.torn.com')p=u.pathname+u.search;else if(u.host==='tornsy.com')p='/tornsy/'+u.pathname.split('/').pop().split('?')[0]+u.search;
+  else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
+  else if(u.host==='raw.githubusercontent.com'&&u.pathname.endsWith('/live/preview.json'))p='/repo/live/preview.json';
+  if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
+const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
+const panel=async()=>{await page.goto(BASE+'/repo/dashboard/index.html?'+Math.random()+'#terminal');await page.waitForFunction(()=>/Updated|No moves|appears/.test(document.querySelector('#pvHead')?.textContent||'')&&document.querySelector('#pvT tbody'),null,{timeout:120000});await page.waitForTimeout(3000);
+  return page.evaluate(()=>({head:document.querySelector('#pvHead').textContent,rows:[...document.querySelectorAll('#pvT tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim())),order:[...document.querySelectorAll('#sg-picks>.panel')].map(p=>p.dataset.pid).slice(0,3)}))};
+let P=await panel();console.log('panel:',JSON.stringify(P.rows));
+ok(P.order[0]==='p-moves'&&P.order[1]==='p-preview','preview panel sits right below Moves');
+ok(P.rows.length===last.tr.length&&P.rows.every(r=>/Steady/.test(r[4])),'panel lists the same moves, marked Steady after 3+ hours');
+const shown=Object.fromEntries(P.rows.map(r=>[r[0]+' '+r[1],+r[2].replace(/,/g,'')]));ok(last.tr.every(t=>Math.abs((shown[t.act+' '+t.acr]||0)-t.sh)<=Math.max(2,t.sh*.003)),'panel share counts match the preview job');
+await page.fill('#pvAmt','10b');await page.waitForTimeout(300);const split=await page.evaluate(()=>[...document.querySelectorAll('#pvSplit tbody tr')].map(r=>[r.cells[0].innerText,+(t=>{const m=t.match(/([0-9.]+)([kmb])/);return m?+m[1]*({k:1e-6,m:1e-3,b:1}[m[2]]):0})(r.cells[2].innerText)]));
+ok(split.length>=1&&Math.abs(split.reduce((a,r)=>a+r[1],0)-10)<0.2,'new cash: $10b split over the current picks '+JSON.stringify(split));
+// 4. make the preview moves early
+const early=JSON.parse(JSON.stringify(STATE.holdings));apply(last.tr);
+P=await panel();ok(P.rows.length===1&&/No moves/.test(P.rows[0][0]),'after making them early, the panel shows nothing left: '+JSON.stringify(P.rows));
+console.log('preview after:',await job('preview.mjs',{NOW_TS:NOW+60,PREVIEW_FORCE:'1'}));ok((await unlock('out/preview.json')).snaps.at(-1).tr.length===0,'preview job agrees nothing is left');
+// 5. tonight: the real plan, with prices where they ended the day
+STATE.extraDay=T0;const pl=pool();
+console.log('tonight:',await job('moves.mjs',{NOW_TS:T0+86400+900}));const tn=(await unlock('investors/moves.json')).days.at(-1);
+const traded=tn.tr.reduce((a,t)=>a+t.v,0);ok(traded<pl*0.02,`tonight's real moves after doing the preview early: ${tn.tr.map(t=>t.act+' '+t.acr).join(', ')||'none'} (${(traded/pl*100).toFixed(2)}% of the pool, nothing done twice)`);
+// control: had you waited, tonight's list would have been the preview's moves
+fs.writeFileSync(path.join(repo,'investors/moves.json'),JSON.stringify(await FUNDCORE.lock({v:1,days:[plan]},KEY)));STATE.holdings=early;
+await job('moves.mjs',{NOW_TS:T0+86400+900});const tc=(await unlock('investors/moves.json')).days.at(-1);
+const same=last.tr.every(t=>{const x=tc.tr.find(y=>y.acr===t.acr&&y.act===t.act);return x&&Math.abs(x.sh-t.sh)<=t.sh*.02+2});
+ok(same,'if you wait instead, tonight\'s real moves are the same as the preview: '+tc.tr.map(t=>t.act+' '+t.acr+' '+t.sh).join(', '));
+ok(errs.length===0,'no page errors '+errs.slice(0,2).join(' | '));
+await br.close();srv.close();fs.rmSync(repo,{recursive:true,force:true});console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');process.exit(fails?1:0);
