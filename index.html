@@ -630,7 +630,7 @@ function renderStatement(){
   const i=M.findIndex(m=>m.ym===stmtSel),m=M[i],life=M.slice(0,i+1).reduce((a,x)=>a+x.gain,0),roi=m.s?m.gain/m.s:0;
   el.innerHTML=`<div class="rc-h"><span class="rc-brand">39th Street <b>Stock</b> <b>Fund</b></span><span class="rc-who"><b>${esc(p.n)}</b><span>${esc(new Date(m.ym+'-01T00:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'}))} statement</span></span></div>
     <div class="rc-g"><div><span>Starting balance</span><strong class="cy">${esc(big(m.s))}</strong><small>${m.added>0?'Includes '+esc(big(m.added))+' added':m.added<0?esc(big(-m.added))+' withdrawn before':'No deposits this month'}</small></div>
-    <div><span>Earned</span><strong class="${cls(m.gain)}">${esc(sg(m.gain))}</strong><small>${m.mfee>0?'After the 10% manager fee ('+esc(big(m.mfee))+')':'Fund return this month'}</small></div>
+    <div><span>Earned</span><strong class="${cls(m.gain)}">${esc(sg(m.gain))}</strong><small>${m.mfee>0?'After the 10% management fee ('+esc(big(m.mfee))+')':'Fund return this month'}</small></div>
     <div><span>Net ROI</span><strong class="${cls(roi)}">${esc(pct(roi))}</strong><small>After fees</small></div>
     <div><span>Ending balance</span><strong class="cy">${esc(big(m.e))}</strong><small>Earned to date ${esc(sg(life))}</small></div></div>
     <div class="rc-f">Statement for ${esc(p.n)}, ${esc(ymL(m.ym))}. Returns are the fund’s net return for the month applied to the balance earning that month.</div>`}
@@ -652,6 +652,7 @@ document.addEventListener('click',e=>{const mb=e.target.closest('#menuBtn'),m=do
 function renderInvestors(roi){setTimeout(()=>{for(const f of[renderTrillion,renderWrap])try{f()}catch(e){console.warn(e)}},0);
   const M=IM=invModel(roi),live=M.roi!=null,F=fundInfo();
   kpis('#ik',[
+    ...(TOKEN?[]:[['How to join the fund','Contact Darkfire','for more info','cy']]),
     ['Fund at start of '+ymL(F.cur),big(F.start),`39th fund + private investors · ${big(F.base)} earning this month`,'cy'],
     ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
     ['Yearly return',pct(M.yr,1),`Last 12 months compounded · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`,'up'],
@@ -695,7 +696,7 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   $('#invName').textContent=p.n;
   kpis('#invDK',[['Balance',big(p.bal),`${(fundTotal(IM.roi)?p.bal/fundTotal(IM.roi)*100:0).toFixed(2)}% of the fund`,'cy'],['Lifetime earned',sg(p.lifetime),'Fund returns only; deposits not counted','up'],
     ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}`,''],
-    ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb'],...(DATA.fam===false?[['Manager fee','10% of gains',`Paid so far ${big((p.months||[]).reduce((a,m)=>a+(m.mfee||0),0))} · Only in months with a gain`,'amb']]:[])]);
+    ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb'],...(DATA.fam===false?[['Management fee','10% of gains',`Paid so far ${big((p.months||[]).reduce((a,m)=>a+(m.mfee||0),0))} · Only in months with a gain`,'amb']]:[])]);
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
   $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
     txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`).join('')+'</tbody></table></div>':'';

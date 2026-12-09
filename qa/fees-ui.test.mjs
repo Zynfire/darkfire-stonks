@@ -1,5 +1,5 @@
 // Private-investor fee on screen: existing investors become 39th family, a new investor recorded without the box ticked is a private investor
-// (Manager fee card, box unticked), ticking the box makes them family, and a private link shows the fee and the statement line.
+// (Management fee card, box unticked), ticking the box makes them family, and a private link shows the fee and the statement line.
 import pw from '/opt/npm-tools/node_modules/playwright/index.js';const {chromium}=pw;import fs from 'fs';import os from 'os';import path from 'path';
 import {STATE,initPrices,serve,handle} from './fake.mjs';
 const SRC=process.env.SRC||'/home/claude/darkfire-stonks',KEY='FAKEKEYFAKEKEY12',PORT=8797,BASE=`http://127.0.0.1:${PORT}`;
@@ -27,15 +27,20 @@ let fam=await page.evaluate(()=>__qa.DATA.family);ok(fam&&fam['39th']===true&&fa
 await page.fill('#recNew','Newbie');await page.fill('#recText','19:20:00 - 09/12/26 You were sent $10,000,000,000 from Newbie');await page.click('#recParse');await page.waitForTimeout(300);
 ok(!(await page.isChecked('#recFam')),'the 39th family box starts unticked for a new investor');await page.click('#recApply');await page.waitForTimeout(800);await page.waitForFunction(()=>document.querySelector('tr[data-inv="Newbie"]'),null,{timeout:20000}).catch(async()=>console.log('no Newbie row:',JSON.stringify(await page.evaluate(()=>({people:__qa.IM&&__qa.IM.people.map(p=>p.n+':'+Math.round(p.bal/1e9)),rows:[...document.querySelectorAll('tr[data-inv]')].map(t=>t.dataset.inv),tx:__qa.DATA.tx.map(t=>t.name+' '+t.type+' '+t.amt+' '+t.ym)})))));
 fam=await page.evaluate(()=>__qa.DATA.family);ok(fam.Newbie===false,'Newbie recorded as a private investor');
-const card=async n=>{await page.evaluate(n=>{const t=document.querySelector(`tr[data-inv="${n}"]`);t&&t.click()},n);await page.waitForTimeout(600);return page.evaluate(()=>({k:[...document.querySelectorAll('#invDK .kpi')].map(k=>k.querySelector('span').textContent+': '+k.querySelector('strong').textContent).find(x=>/Manager fee/.test(x)),box:document.querySelector('#invFam').checked,name:document.querySelector('#invName').textContent}))};
+const card=async n=>{await page.evaluate(n=>{const t=document.querySelector(`tr[data-inv="${n}"]`);t&&t.click()},n);await page.waitForTimeout(600);return page.evaluate(()=>({k:[...document.querySelectorAll('#invDK .kpi')].map(k=>k.querySelector('span').textContent+': '+k.querySelector('strong').textContent).find(x=>/Management fee/.test(x)),box:document.querySelector('#invFam').checked,name:document.querySelector('#invName').textContent}))};
+const famCol=await page.evaluate(()=>{const h=[...document.querySelectorAll('#invT thead th')].map(t=>t.textContent.replace(/[▲▼]/g,'').trim()),i=h.indexOf('39th Family');return{i,v:Object.fromEntries([...document.querySelectorAll('#invT tbody tr[data-inv]')].map(r=>[r.dataset.inv,i>=0&&r.cells[i]?r.cells[i].innerText.trim():null]))}});
+ok(famCol.i>=0&&famCol.v['39th']==='Yes'&&famCol.v.Newbie==='No','investors table has a 39th Family column: '+JSON.stringify(famCol.v));
 let c=await card('Newbie');ok(c.name==='Newbie'&&/10% of gains/.test(c.k||'')&&!c.box,'Newbie: '+JSON.stringify(c));
 c=await card('39th');ok(/None/.test(c.k||'')&&c.box,'39th: '+JSON.stringify(c));
 await card('Newbie');await page.click('#invFam');await page.waitForTimeout(600);c=await card('Newbie');fam=await page.evaluate(()=>__qa.DATA.family);
 ok(fam.Newbie===true&&/None/.test(c.k||'')&&c.box,'ticking the box makes Newbie family: '+JSON.stringify(c));
 // the private link
 const p2=await ctx.newPage();p2.on('pageerror',e=>errs.push('link: '+e.message));await p2.goto(BASE+'/repo/index.html#'+tok);await p2.waitForFunction(()=>/account/i.test(document.querySelector('#invName')?.textContent||''),null,{timeout:60000});await p2.waitForTimeout(1500);
-const L=await p2.evaluate(()=>({k:[...document.querySelectorAll('#invDK .kpi')].map(k=>k.innerText.replace(/\s+/g,' ')).find(x=>/Manager fee/.test(x)),stmt:document.querySelector('#stmt')?.innerText.replace(/\s+/g,' ')}));
+const L=await p2.evaluate(()=>({k:[...document.querySelectorAll('#invDK .kpi')].map(k=>k.innerText.replace(/\s+/g,' ')).find(x=>/Management fee/.test(x)),stmt:document.querySelector('#stmt')?.innerText.replace(/\s+/g,' ')}));
 ok(/10% of gains/.test(L.k||'')&&/\$20\.0m/.test(L.k||''),'private link shows the fee and what was paid: '+L.k);
-ok(/After the 10% manager fee \(\$20\.0m\)/.test(L.stmt||''),'statement shows the fee line: '+(L.stmt||'').slice(0,160));
+ok(/After the 10% management fee \(\$20\.0m\)/.test(L.stmt||''),'statement shows the fee line: '+(L.stmt||'').slice(0,160));
+const join=async u=>{const q=await ctx.newPage();await q.goto(BASE+u);await q.waitForFunction(()=>document.querySelectorAll('#ik .kpi').length>=4,null,{timeout:60000});await q.waitForTimeout(800);const r=await q.evaluate(()=>[...document.querySelectorAll('#ik .kpi')].map(k=>k.innerText.replace(/\s+/g,' ')));await q.close();return r};
+const pub=await join('/repo/index.html');ok(/How to join the fund Contact Darkfire for more info/i.test(pub[0]||''),'public page: first card is How to join the fund: '+pub[0]);
+const sec=await join('/repo/index.html#'+tok);ok(!sec.some(x=>/How to join/i.test(x)),'private links leave the join card out');
 ok(errs.length===0,'no page errors '+errs.slice(0,3).join(' | '));
 await br.close();srv.close();fs.rmSync(repo,{recursive:true,force:true});console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');process.exit(fails?1:0);
