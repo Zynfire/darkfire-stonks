@@ -276,7 +276,6 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <li><b>Fully transparent</b><span>Fund totals and every monthly return are public. Each investor gets a private link to their own account, updated every few minutes.</span></li>
     <li><b>Same return for everyone</b><span>Each month's return is applied to every balance by the same percentage.</span></li>
     <li><b>Deposit or withdraw money any time</b><span>Money deposited on the 1st (Torn time) earns that month. Deposits made after the 1st start earning on the 1st of the next month. Withdrawals can happen any time and cover Torn's 0.1% sell fee.</span></li>
-    <li id="joinLi"><b>How to join the fund</b><span>Contact Darkfire for more info.</span></li>
   </ul></div></section>
 <section class="band"><p class="msg bad" id="linkMsg" hidden></p><div class="panel" id="ikP"><div class="tools" id="ikH"><h2 style="margin:0">Total Fund Performance</h2></div><div class="kpis" id="ik"></div></div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-inv">
@@ -503,7 +502,7 @@ function fundAgg(D){
   return{v:1,fam,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
 }
 // one investor's own records, for their secret link
-function personal(D,name){const o={v:1,name,fam:isFam(D,name),fee:FEE,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0};if(name==='39th'&&D.shells)o.shells=D.shells;return o}
+function personal(D,name){const o={v:1,name,fam:isFam(D,name),family:{[name]:isFam(D,name)},fee:FEE,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0};if(name==='39th'&&D.shells)o.shells=D.shells;return o}
 const C=globalThis.crypto,enc=new TextEncoder(),dec=new TextDecoder();
 const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -537,14 +536,14 @@ return{isFirst,isFam,FEE,ymAdd,feesCharged,monthState,closeMonth,fundAgg,persona
 
 const RAW='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/main/investors/',LIVE_URL='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/live/live.json';
 let LIVE=null,FUNDPUB=null,DATA={v:1,cur:'',months:[],hist:{},tx:[]},TOKEN=location.hash.slice(1);
-const markSecret=()=>{const sec=!!location.hash.slice(1),h=document.getElementById('howSec'),m=document.getElementById('v-investors');document.documentElement.classList.toggle('secret',sec);const jl=document.getElementById('joinLi');if(jl)jl.hidden=sec;if(h&&m){if(sec){m.appendChild(h);h.style.paddingBottom=''}else{m.prepend(h);h.style.paddingBottom='0'}}};markSecret();window.addEventListener('hashchange',markSecret); // secret links skip the fund-wide monthly returns panel
+const markSecret=()=>{const sec=!!location.hash.slice(1),h=document.getElementById('howSec'),m=document.getElementById('v-investors');document.documentElement.classList.toggle('secret',sec);if(h&&m){if(sec){m.appendChild(h);h.style.paddingBottom=''}else{m.prepend(h);h.style.paddingBottom='0'}}};markSecret();window.addEventListener('hashchange',markSecret); // secret links skip the fund-wide monthly returns panel
 const getJ=async u=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()};
 const monthState=roi=>FUNDCORE.monthState(DATA,roi),isFirst=FUNDCORE.isFirst;
 async function load(){
   try{LIVE=await getJ(LIVE_URL)}catch(e){}
   try{FUNDPUB=await getJ(RAW+'fund.json')}catch(e){}
   if(!FUNDPUB)return false;
-  if(TOKEN){try{const box=await getJ(RAW+'p/'+(await FUNDCORE.fileId(TOKEN))+'.json');const P=await FUNDCORE.unlock(box,TOKEN);DATA=P;$('#linkMsg').hidden=true}
+  if(TOKEN){try{const box=await getJ(RAW+'p/'+(await FUNDCORE.fileId(TOKEN))+'.json');const P=await FUNDCORE.unlock(box,TOKEN);DATA=P;if(DATA.fam===false&&!DATA.family)DATA.family={};$('#linkMsg').hidden=true}
     catch(e){DATA={v:1,cur:FUNDPUB.cur,months:FUNDPUB.months,hist:{},tx:[]};const m=$('#linkMsg');m.hidden=false;m.textContent='This personal link doesn’t work anymore. Ask the fund manager for a new one.'}}
   else DATA={v:1,cur:FUNDPUB.cur,months:FUNDPUB.months,hist:{},tx:[]};
   return true;
@@ -694,9 +693,9 @@ function renderInvShells(p){const el=$('#invShells');if(!el)return;if(!p||p.n!==
 function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   const p=IM&&IM.people.find(x=>x.n===invSel),P=$('#invDetailP');if(P&&!$('#invT'))P.hidden=!p;if(!p)return;
   $('#invName').textContent=p.n;
-  kpis('#invDK',[['Balance',big(p.bal),`${(fundTotal(IM.roi)?p.bal/fundTotal(IM.roi)*100:0).toFixed(2)}% of the fund`,'cy'],['Lifetime earned',sg(p.lifetime),'Fund returns only; deposits not counted','up'],
+  kpis('#invDK',[['Balance',big(p.bal),p.mtdE==null?'This month\'s gain posts at month end':`${sg(p.mtdE)} net gain this month`,'cy'],['Lifetime earned',sg(p.lifetime),'Fund returns only; deposits not counted','up'],
     ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}`,''],
-    ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb'],...(DATA.fam===false?[['Management fee','10% of gains',`Paid so far ${big((p.months||[]).reduce((a,m)=>a+(m.mfee||0),0))} · Only in months with a gain`,'amb']]:[])]);
+    ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb'],...(DATA.fam===false?[['Management fee','10% of gains',`Paid so far ${big((p.months||[]).reduce((a,m)=>a+(m.live?0:m.mfee||0),0))} · Only in months with a gain`,'amb']]:[])]);
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
   $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
     txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`).join('')+'</tbody></table></div>':'';

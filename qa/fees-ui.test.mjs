@@ -18,6 +18,7 @@ const br=await chromium.launch();const ctx=await br.newContext({viewport:{width:
 await ctx.addInitScript(k=>{try{if(location.pathname.includes('/dashboard/')&&!localStorage.getItem('tst_key'))localStorage.setItem('tst_key',JSON.stringify(k))}catch(e){}},KEY);
 await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;if(u.host==='127.0.0.1:'+PORT)return r.continue();
   if(u.host==='api.torn.com')p=u.pathname+u.search;else if(u.host==='tornsy.com')p='/tornsy/'+u.pathname.split('/').pop().split('?')[0]+u.search;
+  if(u.host==='raw.githubusercontent.com'&&u.pathname.endsWith('/live/live.json'))return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({cur:'2026-12',roi:0.012,gain:0,base:1,v:1,at:Date.now(),keyok:true})});
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
 const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message+' @ '+(e.stack||'').split('\n').slice(1,3).join(' ')));
@@ -40,9 +41,11 @@ const L=await p2.evaluate(()=>({k:[...document.querySelectorAll('#invDK .kpi')].
 ok(/10% of gains/.test(L.k||'')&&/\$20\.0m/.test(L.k||''),'private link shows the fee and what was paid: '+L.k);
 ok(/After the 10% management fee \(\$20\.0m\)/.test(L.stmt||''),'statement shows the fee line: '+(L.stmt||'').slice(0,160));
 const join=async u=>{const q=await ctx.newPage();await q.goto(BASE+u);await q.waitForFunction(()=>document.querySelectorAll('#ik .kpi').length>=3,null,{timeout:60000});await q.waitForTimeout(800);const r=await q.evaluate(()=>({items:[...document.querySelectorAll('#howSec .intro-g li')].filter(l=>!l.hidden&&l.offsetParent).map(l=>l.innerText.replace(/\s+/g,' ').trim()),kpis:[...document.querySelectorAll('#ik .kpi')].map(k=>k.innerText)}));await q.close();return r};
-const pub=await join('/repo/index.html');const ji=pub.items.findIndex(x=>/^How to join the fund Contact Darkfire for more info/i.test(x));
-ok(ji>0&&/^Deposit or withdraw money any time/i.test(pub.items[ji-1]),'public page: How to join is in How the fund works, right after Deposit or withdraw: '+pub.items.map(x=>x.slice(0,25)).join(' | '));
-ok(!pub.kpis.some(x=>/How to join/i.test(x)),'public page: no join card in the top KPI row');
-const sec=await join('/repo/index.html#'+tok);ok(!sec.items.some(x=>/How to join/i.test(x))&&!sec.kpis.some(x=>/How to join/i.test(x)),'private links leave How to join out');
+const pub=await join('/repo/index.html');ok(!pub.items.some(x=>/How to join/i.test(x))&&!pub.kpis.some(x=>/How to join/i.test(x)),'public page: How to join is gone: '+pub.items.map(x=>x.slice(0,25)).join(' | '));
+const sec=await join('/repo/index.html#'+tok);ok(!sec.items.some(x=>/How to join/i.test(x)),'private links leave How to join out');
+{const q=await ctx.newPage();await q.goto(BASE+'/repo/index.html#'+tok);await q.waitForFunction(()=>document.querySelectorAll('#invDK .kpi').length>=4,null,{timeout:60000});await q.waitForTimeout(800);
+const r=await q.evaluate(()=>({bal:document.querySelector('#invDK .kpi').innerText.replace(/\s+/g,' '),mo:[...document.querySelectorAll('#invFlows tbody tr')].map(t=>t.innerText.replace(/\s+/g,' '))[0]||''}));await q.close();
+ok(/^Balance \$[\d.]+[kmbt]? ([+-]\$[\d.]+[kmbt]? net gain this month|This month's gain posts at month end)$/i.test(r.bal)&&!/of the fund/i.test(r.bal),'private link: Balance card shows this month\'s net gain: '+r.bal);
+const g=(r.bal.match(/([+-]\$[\d.]+[kmbt]?) net gain/)||[])[1];ok(g==='+$110m','private link: live month takes the 10% fee for a non-family investor (10.18b x 1.2% = 122m gross, 110m net): '+g);ok(!!g&&r.mo.includes(g)||/at month end/.test(r.mo),'private link: Balance gain matches this month row ('+g+' vs '+r.mo+')');}
 ok(errs.length===0,'no page errors '+errs.slice(0,3).join(' | '));
 await br.close();srv.close();fs.rmSync(repo,{recursive:true,force:true});console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');process.exit(fails?1:0);
