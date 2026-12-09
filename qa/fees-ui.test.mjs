@@ -1,0 +1,41 @@
+// Private-investor fee on screen: existing investors become 39th family, a new investor recorded without the box ticked is a private investor
+// (Manager fee card, box unticked), ticking the box makes them family, and a private link shows the fee and the statement line.
+import pw from '/opt/npm-tools/node_modules/playwright/index.js';const {chromium}=pw;import fs from 'fs';import os from 'os';import path from 'path';
+import {STATE,initPrices,serve,handle} from './fake.mjs';
+const SRC=process.env.SRC||'/home/claude/darkfire-stonks',KEY='FAKEKEYFAKEKEY12',PORT=8797,BASE=`http://127.0.0.1:${PORT}`;
+const repo=fs.mkdtempSync(path.join(os.tmpdir(),'qa-'));for(const f of ['dashboard/index.html','index.html','.github/scripts/fundcore.js'])fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true}),fs.copyFileSync(path.join(SRC,f),path.join(repo,f));
+fs.mkdirSync(path.join(repo,'investors/p'),{recursive:true});STATE.repo=repo;initPrices();STATE.holdings={ELT:9e8,LSC:3e8,IIL:1.4e9};
+const FC=new Function(fs.readFileSync(path.join(SRC,'.github/scripts/fundcore.js'),'utf8')+'\nreturn FUNDCORE;')();
+const ym=new Date().toISOString().slice(0,7),now=Math.floor(Date.now()/1e3);
+const rec={v:1,cur:ym,months:[['2026-11',570e9,5.7e9,1]],residual:'Darkfire',hist:{'39th':[['2026-11',396e9,400e9],[ym,400e9,null]],NDG:[['2026-11',148.5e9,150e9],[ym,150e9,null]],Darkfire:[['2026-11',24.75e9,25e9],[ym,25e9,null]]},tx:[],updated:Date.now()-3600e3,settings:{}};
+fs.writeFileSync(path.join(repo,'investors/records.json'),JSON.stringify(await FC.lock(rec,KEY)));
+// a private investor's link, after a month with a fee
+const P={v:1,cur:ym,months:[['2026-11',600e9,12e9,2]],residual:'Darkfire',family:{'39th':true,Darkfire:true},hist:{Newbie:[['2026-11',10e9,10.18e9,20e6],[ym,10.18e9,null]]},tx:[]};const tok='testtoken123';
+fs.writeFileSync(path.join(repo,`investors/p/${await FC.fileId(tok)}.json`),JSON.stringify(await FC.lock(FC.personal(P,'Newbie'),tok)));
+fs.writeFileSync(path.join(repo,'investors/fund.json'),JSON.stringify(FC.fundAgg(P)));
+const srv=await serve(PORT);let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
+const br=await chromium.launch();const ctx=await br.newContext({viewport:{width:1300,height:900}});
+await ctx.addInitScript(k=>{try{if(location.pathname.includes('/dashboard/')&&!localStorage.getItem('tst_key'))localStorage.setItem('tst_key',JSON.stringify(k))}catch(e){}},KEY);
+await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;if(u.host==='127.0.0.1:'+PORT)return r.continue();
+  if(u.host==='api.torn.com')p=u.pathname+u.search;else if(u.host==='tornsy.com')p='/tornsy/'+u.pathname.split('/').pop().split('?')[0]+u.search;
+  else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
+  if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
+const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message+' @ '+(e.stack||'').split('\n').slice(1,3).join(' ')));
+await page.goto(BASE+'/repo/dashboard/index.html#investors');await page.waitForFunction(()=>document.querySelectorAll('#recInv option').length>=2,null,{timeout:120000});await page.waitForTimeout(2500);
+let fam=await page.evaluate(()=>__qa.DATA.family);ok(fam&&fam['39th']===true&&fam.NDG===true,'everyone already in the fund is marked 39th family: '+JSON.stringify(fam));
+// record a new private investor
+await page.fill('#recNew','Newbie');await page.fill('#recText','19:20:00 - 09/12/26 You were sent $10,000,000,000 from Newbie');await page.click('#recParse');await page.waitForTimeout(300);
+ok(!(await page.isChecked('#recFam')),'the 39th family box starts unticked for a new investor');await page.click('#recApply');await page.waitForTimeout(800);await page.waitForFunction(()=>document.querySelector('tr[data-inv="Newbie"]'),null,{timeout:20000}).catch(async()=>console.log('no Newbie row:',JSON.stringify(await page.evaluate(()=>({people:__qa.IM&&__qa.IM.people.map(p=>p.n+':'+Math.round(p.bal/1e9)),rows:[...document.querySelectorAll('tr[data-inv]')].map(t=>t.dataset.inv),tx:__qa.DATA.tx.map(t=>t.name+' '+t.type+' '+t.amt+' '+t.ym)})))));
+fam=await page.evaluate(()=>__qa.DATA.family);ok(fam.Newbie===false,'Newbie recorded as a private investor');
+const card=async n=>{await page.evaluate(n=>{const t=document.querySelector(`tr[data-inv="${n}"]`);t&&t.click()},n);await page.waitForTimeout(600);return page.evaluate(()=>({k:[...document.querySelectorAll('#invDK .kpi')].map(k=>k.querySelector('span').textContent+': '+k.querySelector('strong').textContent).find(x=>/Manager fee/.test(x)),box:document.querySelector('#invFam').checked,name:document.querySelector('#invName').textContent}))};
+let c=await card('Newbie');ok(c.name==='Newbie'&&/10% of gains/.test(c.k||'')&&!c.box,'Newbie: '+JSON.stringify(c));
+c=await card('39th');ok(/None/.test(c.k||'')&&c.box,'39th: '+JSON.stringify(c));
+await card('Newbie');await page.click('#invFam');await page.waitForTimeout(600);c=await card('Newbie');fam=await page.evaluate(()=>__qa.DATA.family);
+ok(fam.Newbie===true&&/None/.test(c.k||'')&&c.box,'ticking the box makes Newbie family: '+JSON.stringify(c));
+// the private link
+const p2=await ctx.newPage();p2.on('pageerror',e=>errs.push('link: '+e.message));await p2.goto(BASE+'/repo/index.html#'+tok);await p2.waitForFunction(()=>/account/i.test(document.querySelector('#invName')?.textContent||''),null,{timeout:60000});await p2.waitForTimeout(1500);
+const L=await p2.evaluate(()=>({k:[...document.querySelectorAll('#invDK .kpi')].map(k=>k.innerText.replace(/\s+/g,' ')).find(x=>/Manager fee/.test(x)),stmt:document.querySelector('#stmt')?.innerText.replace(/\s+/g,' ')}));
+ok(/10% of gains/.test(L.k||'')&&/\$20\.0m/.test(L.k||''),'private link shows the fee and what was paid: '+L.k);
+ok(/After the 10% manager fee \(\$20\.0m\)/.test(L.stmt||''),'statement shows the fee line: '+(L.stmt||'').slice(0,160));
+ok(errs.length===0,'no page errors '+errs.slice(0,3).join(' | '));
+await br.close();srv.close();fs.rmSync(repo,{recursive:true,force:true});console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');process.exit(fails?1:0);

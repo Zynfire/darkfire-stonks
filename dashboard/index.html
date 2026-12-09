@@ -427,7 +427,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <div class="panel" data-pid="inv-rec" data-title="Record deposits and withdrawals">
     <h2>Record deposits and withdrawals</h2>
     <p class="note" style="margin-top:0">Paste lines from your Torn log, or add a screenshot of a trade, any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal, and the 0.1% sell fee on the shares sold to pay it is added to it automatically (so send the investor the amount they asked for minus 0.1%). Deposits made on the 1st (Torn time) earn that month; deposits made after the 1st start earning on the 1st of the next month, and the fund's return on that money until then goes to Darkfire.</p>
-    <div class="inputs"><label>Investor<select id="recInv"></select></label><label id="recShellW" hidden>39th shell<select id="recShell"><option value="">None</option><option value="X">Killers X</option><option value="OG">Killers</option><option value="H">Healers</option><option value="W">Warriors</option><option value="R">Reapers</option></select></label><label>Or a new investor<input id="recNew" placeholder="Name"></label></div>
+    <div class="inputs"><label>Investor<select id="recInv"></select></label><label id="recShellW" hidden>39th shell<select id="recShell"><option value="">None</option><option value="X">Killers X</option><option value="OG">Killers</option><option value="H">Healers</option><option value="W">Warriors</option><option value="R">Reapers</option></select></label><label>Or a new investor<input id="recNew" placeholder="Name"><span class="note" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="recFam" style="width:auto"> 39th family (no fee)</span></label></div>
     <textarea id="recText" rows="5" placeholder="Paste Torn log lines here, one per line"></textarea>
     <div class="shot" id="recShot"><button class="btn" id="recShotBtn">Add a screenshot</button><input type="file" id="recShotFile" accept="image/*" hidden><span class="note" style="margin:0" id="recShotMsg">For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.</span><img id="recShotImg" hidden alt="Screenshot"></div>
     <div class="row" style="margin-top:8px"><button class="btn" id="recParse">Read lines</button><button class="btn pri" id="recApply" hidden>Add to ledger</button><span class="note" id="recMsg" style="margin:0;align-self:center"></span></div>
@@ -435,7 +435,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <h2 style="margin:16px 0 6px;font-size:16px">Recorded this month</h2><div class="scroll"><table id="recList"></table></div>
   </div>
   <div class="panel" data-pid="inv-detail" data-title="Investor detail" id="invDetailP">
-    <div class="tools"><h2 style="margin:0" id="invName">Investor</h2><span class="sp"></span><button class="btn" id="invLink" title="Copies a private link that shows only this investor's account">Copy secret link</button><button class="btn" id="invNewLink" title="Make a new link; the old one stops working">New link</button><label class="note" style="margin:0" for="invSel">Show</label><select id="invSel" class="btn"></select></div>
+    <div class="tools"><h2 style="margin:0" id="invName">Investor</h2><span class="sp"></span><button class="btn" id="invLink" title="Copies a private link that shows only this investor's account">Copy secret link</button><button class="btn" id="invNewLink" title="Make a new link; the old one stops working">New link</button><label class="note" style="margin:0;display:flex;gap:6px;align-items:center" title="39th family members pay no fee"><input type="checkbox" id="invFam" style="width:auto"> 39th family (no fee)</label><label class="note" style="margin:0" for="invSel">Show</label><select id="invSel" class="btn"></select></div>
     <div class="kpis" id="invDK" style="margin-bottom:12px"></div>
     <div class="legend"><span><i style="background:var(--cy)"></i>Balance</span><span><i style="background:var(--vi)"></i>Money put in so far</span></div>
     <div class="fig s"><svg id="invChart" role="img" aria-label="Balance history"></svg></div>
@@ -979,7 +979,7 @@ function renderStatement(){
   const i=M.findIndex(m=>m.ym===stmtSel),m=M[i],life=M.slice(0,i+1).reduce((a,x)=>a+x.gain,0),roi=m.s?m.gain/m.s:0;
   el.innerHTML=`<div class="rc-h"><span class="rc-brand">39th Street <b>Stock</b> <b>Fund</b></span><span class="rc-who"><b>${esc(p.n)}</b><span>${esc(new Date(m.ym+'-01T00:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'}))} statement</span></span></div>
     <div class="rc-g"><div><span>Starting balance</span><strong class="cy">${esc(big(m.s))}</strong><small>${m.added>0?'Includes '+esc(big(m.added))+' added':m.added<0?esc(big(-m.added))+' withdrawn before':'No deposits this month'}</small></div>
-    <div><span>Earned</span><strong class="${cls(m.gain)}">${esc(sg(m.gain))}</strong><small>Fund return this month</small></div>
+    <div><span>Earned</span><strong class="${cls(m.gain)}">${esc(sg(m.gain))}</strong><small>${m.mfee>0?'After the 10% manager fee ('+esc(big(m.mfee))+')':'Fund return this month'}</small></div>
     <div><span>Net ROI</span><strong class="${cls(roi)}">${esc(pct(roi))}</strong><small>After fees</small></div>
     <div><span>Ending balance</span><strong class="cy">${esc(big(m.e))}</strong><small>Earned to date ${esc(sg(life))}</small></div></div>
     <div class="rc-f">Statement for ${esc(p.n)}, ${esc(ymL(m.ym))}. Returns are the fund’s net return for the month applied to the balance earning that month.</div>`}
@@ -1411,7 +1411,11 @@ function drawCal(){
 
 /* ---------- fund core: shared by the dashboard, the investor page and the background job ---------- */
 const FUNDCORE=(()=>{
-const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1,LATE_FROM='2027-01';
+const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1,LATE_FROM='2027-01',FEE=0.10;
+// 39th family members pay no fee and (until LATE_FROM) earn on any deposit that month. Everyone else ("private investors", added after Dec 9 2026):
+// deposits after the 1st start earning on the 1st of the next month, and 10% of each month's gains goes to the manager (only in months with a gain).
+// D.family lists who is family; without the list (older records) everyone is family. The manager's own account is always family.
+const isFam=(D,n)=>!D.family||n===D.residual||!!D.family[n];
 const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 // This month's state. Deposits made on the 1st (Torn time) earn that month; from Jan 2027, deposits after the 1st wait and start earning on the
 // 1st of the next month (until then the fund's return on that money goes to the manager's account, D.residual). Withdrawals stop earning right away.
@@ -1419,10 +1423,10 @@ function monthState(D,roi){
   const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
   for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
   for(const t of D.tx||[]){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
-    if(t.type==='dep'){if(isFirst(t.ts)||t.ym<LATE_FROM)o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
+    if(t.type==='dep'){if(isFirst(t.ts)||(t.ym<LATE_FROM&&isFam(D,t.name)))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
   // a withdrawal bigger than the money earning this month comes out of money waiting to earn next month
   let base=0,start=0;for(const o of Object.values(R)){const out=o.wd+o.fee,earn=o.start+o.dep1;o.base=Math.max(0,earn-out);o.dep=Math.max(0,o.dep-Math.max(0,out-earn));base+=o.base;start+=o.start}
-  for(const o of Object.values(R)){o.earn=roi!=null?o.base*roi:null;o.bal=o.base+(o.earn||0)+o.dep}
+  for(const o of Object.values(R)){const g=roi!=null?o.base*roi:null;o.fam=isFam(D,o.n);o.mfee=g!=null&&g>0&&!o.fam?g*FEE:0;o.earn=g!=null?g-o.mfee:null;o.bal=o.base+(o.earn||0)+o.dep}
   let pend=0;for(const o of Object.values(R))pend+=o.dep;
   return{rows:R,base,start,pend,work:base+pend};  // work = all the money invested this month (the return is measured on this)
 }
@@ -1430,8 +1434,8 @@ function monthState(D,roi){
 // residualStart = the fund's trading money at the close minus everyone else's new balances.
 function closeMonth(D,roi,gain,fundMoney){ // lock in the month and start the next one
   const cur=D.cur,MS=monthState(D,roi),nx=ymAdd(cur,1);
-  for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi);
-    if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
+  for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi)-o.mfee;  // the manager's fee stays in the fund and lands in the manager's account below
+    if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(o.mfee>0)row.push(Math.round(o.mfee));if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
     const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
   if(D.residual&&fundMoney!=null){let others=0;for(const[n,h]of Object.entries(D.hist))if(n!==D.residual){const r=h.find(x=>x[0]===nx);if(r)others+=r[1]}
     const h=D.hist[D.residual]||(D.hist[D.residual]=[]),i=h.findIndex(r=>r[0]===nx),v=Math.max(0,Math.round(fundMoney-others));if(i>=0)h[i][1]=v;else h.push([nx,v,null])}
@@ -1450,7 +1454,7 @@ function fundAgg(D){
   return{v:1,fam,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
 }
 // one investor's own records, for their secret link
-function personal(D,name){const o={v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0};if(name==='39th'&&D.shells)o.shells=D.shells;return o}
+function personal(D,name){const o={v:1,name,fam:isFam(D,name),fee:FEE,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0};if(name==='39th'&&D.shells)o.shells=D.shells;return o}
 const C=globalThis.crypto,enc=new TextEncoder(),dec=new TextDecoder();
 const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -1478,7 +1482,7 @@ async function publishFiles(D,secret){
   for(const[n,tok]of Object.entries(D.tokens))files[`investors/p/${await fileId(tok)}.json`]=await lock(personal(D,n),tok);
   return files;
 }
-return{isFirst,ymAdd,feesCharged,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
+return{isFirst,isFam,FEE,ymAdd,feesCharged,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
 })();
 
 /* ---------- ledger: the fund's records (single source of truth, locked with your Torn key) ---------- */
@@ -1611,13 +1615,13 @@ function invModel(roi){ // roi = this month's return so far (null if not known)
   for(const n of names){
     const h=(DATA.hist[n]||[]).filter(r=>r[0]<cur),o=MS.rows[n];
     let earned=0,best=null,prevE=0,prevYm2=null,dep=0,wd=0,twr=1,cumIn=0;const months=[];
-    for(const[ym,s,e]of h){const gain=e>0?e-s:0,added=prevYm2&&ymDiff(prevYm2,ym)===1?s-prevE:s;
+    for(const[ym,s,e,mf]of h){const gain=e>0?e-s:0,added=prevYm2&&ymDiff(prevYm2,ym)===1?s-prevE:s;
       if(prevYm2&&ymDiff(prevYm2,ym)>1&&prevE>0){wd+=prevE;cumIn-=prevE}
       if(added>0)dep+=added;else wd-=added;cumIn+=added;earned+=gain;if(s>0)twr*=1+(e>0?e/s-1:(rmap[ym]||0));
-      if(best==null||gain>best[1])best=[ym,gain];months.push({ym,s,added,gain,e:e>0?e:0,cumIn});prevE=e>0?e:0;prevYm2=ym}
+      if(best==null||gain>best[1])best=[ym,gain];months.push({ym,s,added,gain,e:e>0?e:0,cumIn,mfee:mf||0});prevE=e>0?e:0;prevYm2=ym}
     if(o){const carried=prevYm2&&ymDiff(prevYm2,cur)===1?prevE:0,moved=o.start-carried,added=moved+o.dep1+o.dep-o.wd-o.fee;
       if(moved>0)dep+=moved;else wd-=moved;dep+=o.dep1+o.dep;wd+=o.wd+o.fee;cumIn+=added;if(roi!=null&&o.base>0)twr*=1+roi;
-      months.push({ym:cur,s:o.start,added,gain:o.earn,e:null,live:true,cumIn})}
+      months.push({ym:cur,s:o.start,added,gain:o.earn,e:null,live:true,cumIn,mfee:o.mfee||0})}
     else if(prevE>0&&prevYm2===prevYm)wd+=prevE;
     const active=!!o&&o.bal>0,mtdE=o?o.earn:null,lifetime=earned+(mtdE||0),bal=o?o.bal:0;
     const last=h.find(r=>r[0]===prevYm),lastE=last&&last[2]>0?last[2]-last[1]:(active?0:null);
@@ -1657,7 +1661,8 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   $('#invName').textContent=p.n;
   kpis('#invDK',[['Balance',big(p.bal),`${(fundTotal(IM.roi)?p.bal/fundTotal(IM.roi)*100:0).toFixed(2)}% of the fund`,'cy'],['Lifetime earned',sg(p.lifetime),'Fund returns only; deposits not counted','up'],
     ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}`,''],
-    ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb']]);
+    ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb'],(()=>{const f=FUNDCORE.isFam(DATA,p.n),mf=(p.months||[]).reduce((a,m)=>a+(m.mfee||0),0);return['Manager fee',f?'None':'10% of gains',f?'39th family':`Paid so far ${big(mf)} · Only in months with a gain`,f?'':'amb']})()]);
+  {const c=$('#invFam');if(c){c.checked=FUNDCORE.isFam(DATA,p.n);c.disabled=p.n===DATA.residual}}
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
   $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
     txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`).join('')+'</tbody></table></div>':'';
@@ -1857,6 +1862,8 @@ function shellsToLink(){if(DATA.empty||!DATA.shells||DATA.shellsP)return false;D
 function layoutV8(){ // once: swap Growth calculator and How the fund compares in the synced Investors-tab order
   if(DATA.empty||DATA.layV8)return false;DATA.layV8=true;const st=DATA.settings&&DATA.settings.tst_layout,io=st&&st.v&&st.v.order&&st.v.order['sg-inv'];
   if(io){const a=io.indexOf('inv-proj'),b=io.indexOf('inv-cmp');if(a>=0&&b>=0){io[a]='inv-cmp';io[b]='inv-proj';st.t=Date.now()}}return true}
+function familyInit(){ // once: everyone already in the fund (Dec 9, 2026) is 39th family; people added later are private investors unless ticked
+  if(DATA.empty||DATA.family)return false;DATA.family={};for(const n of invNames())DATA.family[n]=true;return true}
 function renameDF(){ // the manager's account was called DF; it's Darkfire now
   if(DATA.empty||!DATA.hist||!DATA.hist.DF||DATA.hist.Darkfire)return false;
   DATA.hist.Darkfire=DATA.hist.DF;delete DATA.hist.DF;if(DATA.residual==='DF')DATA.residual='Darkfire';
@@ -2030,6 +2037,7 @@ $('#recParse').onclick=()=>{
   $('#recMsg').textContent=recRows.length?`${recRows.filter(r=>r.on).length} of ${recRows.length} lines recognized. Check them, then add to the ledger.`:'No lines found.';renderRecords();
 };
 $('#recApply').onclick=()=>{
+  const known=new Set(invNames());DATA.family=DATA.family||{};for(const r of recRows)if(r.on&&r.name&&!known.has(r.name)&&!(r.name in DATA.family))DATA.family[r.name]=!!$('#recFam').checked;
   let n=0,moved=0;for(const r of recRows){if(!r.on||!(r.amt>0)||!r.name)continue;let ym=ymOfTs(r.ts);if(ym<DATA.cur){ym=DATA.cur;moved++}
     if(r.player&&r.name==='39th'&&(r.shell||$('#recShell').value)){if(!r.shot&&!r.shell)r.shell=$('#recShell').value;(DATA.shellPlayers=DATA.shellPlayers||{})[r.player.toLowerCase()]=r.shell||$('#recShell').value}
     let rc=null;if(r.shot&&shotData){if(!window.__rcNow){window.__rcNow=Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);pendRcpt[window.__rcNow]={img:shotData};LS.set('tst_rcpt',pendRcpt)}rc=window.__rcNow}
@@ -2037,6 +2045,7 @@ $('#recApply').onclick=()=>{
   window.__rcNow=null;recRows=[];shotData=null;$('#recShotImg').hidden=true;$('#recShotMsg').textContent='For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.';$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();
 };
 $('#pubNow').onclick=()=>publishNow('manual update');
+$('#invFam').addEventListener('change',e=>{const p=IM&&IM.people.find(x=>x.n===invSel);if(!p||p.n===DATA.residual)return;DATA.family=DATA.family||{};DATA.family[p.n]=e.target.checked;saveData();markDirty();LS.setLocal('tst_recDirty',true);render();autoPublish()});
 $('#ghSave').onclick=()=>{const v=$('#ghTok').value.trim();if(v&&!v.startsWith('•')){gh=v;LS.set('tst_gh',gh);pubMsg='';markDirty();publishNow('first update')}renderPub()};
 $('#ghClear').onclick=()=>{gh='';LS.set('tst_gh','');pubMsg='';renderPub()};
 document.addEventListener('change',e=>{
@@ -2066,7 +2075,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
-if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()|familyInit()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }

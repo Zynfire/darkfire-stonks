@@ -459,7 +459,11 @@ function resetLayout(){const keep={theme:LAY.theme||'neon',compact:false};Object
 
 /* ---------- fund core: shared by the dashboard, the investor page and the background job ---------- */
 const FUNDCORE=(()=>{
-const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1,LATE_FROM='2027-01';
+const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1,LATE_FROM='2027-01',FEE=0.10;
+// 39th family members pay no fee and (until LATE_FROM) earn on any deposit that month. Everyone else ("private investors", added after Dec 9 2026):
+// deposits after the 1st start earning on the 1st of the next month, and 10% of each month's gains goes to the manager (only in months with a gain).
+// D.family lists who is family; without the list (older records) everyone is family. The manager's own account is always family.
+const isFam=(D,n)=>!D.family||n===D.residual||!!D.family[n];
 const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 // This month's state. Deposits made on the 1st (Torn time) earn that month; from Jan 2027, deposits after the 1st wait and start earning on the
 // 1st of the next month (until then the fund's return on that money goes to the manager's account, D.residual). Withdrawals stop earning right away.
@@ -467,10 +471,10 @@ function monthState(D,roi){
   const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
   for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
   for(const t of D.tx||[]){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
-    if(t.type==='dep'){if(isFirst(t.ts)||t.ym<LATE_FROM)o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
+    if(t.type==='dep'){if(isFirst(t.ts)||(t.ym<LATE_FROM&&isFam(D,t.name)))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
   // a withdrawal bigger than the money earning this month comes out of money waiting to earn next month
   let base=0,start=0;for(const o of Object.values(R)){const out=o.wd+o.fee,earn=o.start+o.dep1;o.base=Math.max(0,earn-out);o.dep=Math.max(0,o.dep-Math.max(0,out-earn));base+=o.base;start+=o.start}
-  for(const o of Object.values(R)){o.earn=roi!=null?o.base*roi:null;o.bal=o.base+(o.earn||0)+o.dep}
+  for(const o of Object.values(R)){const g=roi!=null?o.base*roi:null;o.fam=isFam(D,o.n);o.mfee=g!=null&&g>0&&!o.fam?g*FEE:0;o.earn=g!=null?g-o.mfee:null;o.bal=o.base+(o.earn||0)+o.dep}
   let pend=0;for(const o of Object.values(R))pend+=o.dep;
   return{rows:R,base,start,pend,work:base+pend};  // work = all the money invested this month (the return is measured on this)
 }
@@ -478,8 +482,8 @@ function monthState(D,roi){
 // residualStart = the fund's trading money at the close minus everyone else's new balances.
 function closeMonth(D,roi,gain,fundMoney){ // lock in the month and start the next one
   const cur=D.cur,MS=monthState(D,roi),nx=ymAdd(cur,1);
-  for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi);
-    if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
+  for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi)-o.mfee;  // the manager's fee stays in the fund and lands in the manager's account below
+    if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(o.mfee>0)row.push(Math.round(o.mfee));if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
     const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
   if(D.residual&&fundMoney!=null){let others=0;for(const[n,h]of Object.entries(D.hist))if(n!==D.residual){const r=h.find(x=>x[0]===nx);if(r)others+=r[1]}
     const h=D.hist[D.residual]||(D.hist[D.residual]=[]),i=h.findIndex(r=>r[0]===nx),v=Math.max(0,Math.round(fundMoney-others));if(i>=0)h[i][1]=v;else h.push([nx,v,null])}
@@ -498,7 +502,7 @@ function fundAgg(D){
   return{v:1,fam,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
 }
 // one investor's own records, for their secret link
-function personal(D,name){const o={v:1,name,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0};if(name==='39th'&&D.shells)o.shells=D.shells;return o}
+function personal(D,name){const o={v:1,name,fam:isFam(D,name),fee:FEE,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0};if(name==='39th'&&D.shells)o.shells=D.shells;return o}
 const C=globalThis.crypto,enc=new TextEncoder(),dec=new TextDecoder();
 const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -526,7 +530,7 @@ async function publishFiles(D,secret){
   for(const[n,tok]of Object.entries(D.tokens))files[`investors/p/${await fileId(tok)}.json`]=await lock(personal(D,n),tok);
   return files;
 }
-return{isFirst,ymAdd,feesCharged,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
+return{isFirst,isFam,FEE,ymAdd,feesCharged,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
 })();
 
 
@@ -562,13 +566,13 @@ function invModel(roi){ // roi = this month's return so far (null if not known)
   for(const n of names){
     const h=(DATA.hist[n]||[]).filter(r=>r[0]<cur),o=MS.rows[n];
     let earned=0,best=null,prevE=0,prevYm2=null,dep=0,wd=0,twr=1,cumIn=0;const months=[];
-    for(const[ym,s,e]of h){const gain=e>0?e-s:0,added=prevYm2&&ymDiff(prevYm2,ym)===1?s-prevE:s;
+    for(const[ym,s,e,mf]of h){const gain=e>0?e-s:0,added=prevYm2&&ymDiff(prevYm2,ym)===1?s-prevE:s;
       if(prevYm2&&ymDiff(prevYm2,ym)>1&&prevE>0){wd+=prevE;cumIn-=prevE}
       if(added>0)dep+=added;else wd-=added;cumIn+=added;earned+=gain;if(s>0)twr*=1+(e>0?e/s-1:(rmap[ym]||0));
-      if(best==null||gain>best[1])best=[ym,gain];months.push({ym,s,added,gain,e:e>0?e:0,cumIn});prevE=e>0?e:0;prevYm2=ym}
+      if(best==null||gain>best[1])best=[ym,gain];months.push({ym,s,added,gain,e:e>0?e:0,cumIn,mfee:mf||0});prevE=e>0?e:0;prevYm2=ym}
     if(o){const carried=prevYm2&&ymDiff(prevYm2,cur)===1?prevE:0,moved=o.start-carried,added=moved+o.dep1+o.dep-o.wd-o.fee;
       if(moved>0)dep+=moved;else wd-=moved;dep+=o.dep1+o.dep;wd+=o.wd+o.fee;cumIn+=added;if(roi!=null&&o.base>0)twr*=1+roi;
-      months.push({ym:cur,s:o.start,added,gain:o.earn,e:null,live:true,cumIn})}
+      months.push({ym:cur,s:o.start,added,gain:o.earn,e:null,live:true,cumIn,mfee:o.mfee||0})}
     else if(prevE>0&&prevYm2===prevYm)wd+=prevE;
     const active=!!o&&o.bal>0,mtdE=o?o.earn:null,lifetime=earned+(mtdE||0),bal=o?o.bal:0;
     const last=h.find(r=>r[0]===prevYm),lastE=last&&last[2]>0?last[2]-last[1]:(active?0:null);
@@ -626,7 +630,7 @@ function renderStatement(){
   const i=M.findIndex(m=>m.ym===stmtSel),m=M[i],life=M.slice(0,i+1).reduce((a,x)=>a+x.gain,0),roi=m.s?m.gain/m.s:0;
   el.innerHTML=`<div class="rc-h"><span class="rc-brand">39th Street <b>Stock</b> <b>Fund</b></span><span class="rc-who"><b>${esc(p.n)}</b><span>${esc(new Date(m.ym+'-01T00:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'}))} statement</span></span></div>
     <div class="rc-g"><div><span>Starting balance</span><strong class="cy">${esc(big(m.s))}</strong><small>${m.added>0?'Includes '+esc(big(m.added))+' added':m.added<0?esc(big(-m.added))+' withdrawn before':'No deposits this month'}</small></div>
-    <div><span>Earned</span><strong class="${cls(m.gain)}">${esc(sg(m.gain))}</strong><small>Fund return this month</small></div>
+    <div><span>Earned</span><strong class="${cls(m.gain)}">${esc(sg(m.gain))}</strong><small>${m.mfee>0?'After the 10% manager fee ('+esc(big(m.mfee))+')':'Fund return this month'}</small></div>
     <div><span>Net ROI</span><strong class="${cls(roi)}">${esc(pct(roi))}</strong><small>After fees</small></div>
     <div><span>Ending balance</span><strong class="cy">${esc(big(m.e))}</strong><small>Earned to date ${esc(sg(life))}</small></div></div>
     <div class="rc-f">Statement for ${esc(p.n)}, ${esc(ymL(m.ym))}. Returns are the fund’s net return for the month applied to the balance earning that month.</div>`}
@@ -691,7 +695,7 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   $('#invName').textContent=p.n;
   kpis('#invDK',[['Balance',big(p.bal),`${(fundTotal(IM.roi)?p.bal/fundTotal(IM.roi)*100:0).toFixed(2)}% of the fund`,'cy'],['Lifetime earned',sg(p.lifetime),'Fund returns only; deposits not counted','up'],
     ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}`,''],
-    ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb']]);
+    ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb'],...(DATA.fam===false?[['Manager fee','10% of gains',`Paid so far ${big((p.months||[]).reduce((a,m)=>a+(m.mfee||0),0))} · Only in months with a gain`,'amb']]:[])]);
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
   $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
     txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`).join('')+'</tbody></table></div>':'';
