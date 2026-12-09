@@ -276,6 +276,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <li><b>Fully transparent</b><span>Fund totals and every monthly return are public. Each investor gets a private link to their own account, updated every few minutes.</span></li>
     <li><b>Same return for everyone</b><span>Each month's return is applied to every balance by the same percentage.</span></li>
     <li><b>Deposit or withdraw money any time</b><span>Money deposited on the 1st (Torn time) earns that month. Deposits made after the 1st start earning on the 1st of the next month. Withdrawals can happen any time and cover Torn's 0.1% sell fee.</span></li>
+    <li id="joinLi"><b>How to join the fund</b><span>Contact Darkfire for more info.</span></li>
   </ul></div></section>
 <section class="band"><p class="msg bad" id="linkMsg" hidden></p><div class="panel" id="ikP"><div class="tools" id="ikH"><h2 style="margin:0">Total Fund Performance</h2></div><div class="kpis" id="ik"></div></div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-inv">
@@ -536,7 +537,7 @@ return{isFirst,isFam,FEE,ymAdd,feesCharged,monthState,closeMonth,fundAgg,persona
 
 const RAW='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/main/investors/',LIVE_URL='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/live/live.json';
 let LIVE=null,FUNDPUB=null,DATA={v:1,cur:'',months:[],hist:{},tx:[]},TOKEN=location.hash.slice(1);
-const markSecret=()=>{const sec=!!location.hash.slice(1),h=document.getElementById('howSec'),m=document.getElementById('v-investors');document.documentElement.classList.toggle('secret',sec);if(h&&m){if(sec){m.appendChild(h);h.style.paddingBottom=''}else{m.prepend(h);h.style.paddingBottom='0'}}};markSecret();window.addEventListener('hashchange',markSecret); // secret links skip the fund-wide monthly returns panel
+const markSecret=()=>{const sec=!!location.hash.slice(1),h=document.getElementById('howSec'),m=document.getElementById('v-investors');document.documentElement.classList.toggle('secret',sec);const jl=document.getElementById('joinLi');if(jl)jl.hidden=sec;if(h&&m){if(sec){m.appendChild(h);h.style.paddingBottom=''}else{m.prepend(h);h.style.paddingBottom='0'}}};markSecret();window.addEventListener('hashchange',markSecret); // secret links skip the fund-wide monthly returns panel
 const getJ=async u=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()};
 const monthState=roi=>FUNDCORE.monthState(DATA,roi),isFirst=FUNDCORE.isFirst;
 async function load(){
@@ -652,7 +653,6 @@ document.addEventListener('click',e=>{const mb=e.target.closest('#menuBtn'),m=do
 function renderInvestors(roi){setTimeout(()=>{for(const f of[renderTrillion,renderWrap])try{f()}catch(e){console.warn(e)}},0);
   const M=IM=invModel(roi),live=M.roi!=null,F=fundInfo();
   kpis('#ik',[
-    ...(TOKEN?[]:[['How to join the fund','Contact Darkfire','for more info','cy']]),
     ['Fund at start of '+ymL(F.cur),big(F.start),`39th fund + private investors · ${big(F.base)} earning this month`,'cy'],
     ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
     ['Yearly return',pct(M.yr,1),`Last 12 months compounded · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`,'up'],

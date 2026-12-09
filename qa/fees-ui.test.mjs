@@ -39,8 +39,10 @@ const p2=await ctx.newPage();p2.on('pageerror',e=>errs.push('link: '+e.message))
 const L=await p2.evaluate(()=>({k:[...document.querySelectorAll('#invDK .kpi')].map(k=>k.innerText.replace(/\s+/g,' ')).find(x=>/Management fee/.test(x)),stmt:document.querySelector('#stmt')?.innerText.replace(/\s+/g,' ')}));
 ok(/10% of gains/.test(L.k||'')&&/\$20\.0m/.test(L.k||''),'private link shows the fee and what was paid: '+L.k);
 ok(/After the 10% management fee \(\$20\.0m\)/.test(L.stmt||''),'statement shows the fee line: '+(L.stmt||'').slice(0,160));
-const join=async u=>{const q=await ctx.newPage();await q.goto(BASE+u);await q.waitForFunction(()=>document.querySelectorAll('#ik .kpi').length>=4,null,{timeout:60000});await q.waitForTimeout(800);const r=await q.evaluate(()=>[...document.querySelectorAll('#ik .kpi')].map(k=>k.innerText.replace(/\s+/g,' ')));await q.close();return r};
-const pub=await join('/repo/index.html');ok(/How to join the fund Contact Darkfire for more info/i.test(pub[0]||''),'public page: first card is How to join the fund: '+pub[0]);
-const sec=await join('/repo/index.html#'+tok);ok(!sec.some(x=>/How to join/i.test(x)),'private links leave the join card out');
+const join=async u=>{const q=await ctx.newPage();await q.goto(BASE+u);await q.waitForFunction(()=>document.querySelectorAll('#ik .kpi').length>=3,null,{timeout:60000});await q.waitForTimeout(800);const r=await q.evaluate(()=>({items:[...document.querySelectorAll('#howSec .intro-g li')].filter(l=>!l.hidden&&l.offsetParent).map(l=>l.innerText.replace(/\s+/g,' ').trim()),kpis:[...document.querySelectorAll('#ik .kpi')].map(k=>k.innerText)}));await q.close();return r};
+const pub=await join('/repo/index.html');const ji=pub.items.findIndex(x=>/^How to join the fund Contact Darkfire for more info/i.test(x));
+ok(ji>0&&/^Deposit or withdraw money any time/i.test(pub.items[ji-1]),'public page: How to join is in How the fund works, right after Deposit or withdraw: '+pub.items.map(x=>x.slice(0,25)).join(' | '));
+ok(!pub.kpis.some(x=>/How to join/i.test(x)),'public page: no join card in the top KPI row');
+const sec=await join('/repo/index.html#'+tok);ok(!sec.items.some(x=>/How to join/i.test(x))&&!sec.kpis.some(x=>/How to join/i.test(x)),'private links leave How to join out');
 ok(errs.length===0,'no page errors '+errs.slice(0,3).join(' | '));
 await br.close();srv.close();fs.rmSync(repo,{recursive:true,force:true});console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');process.exit(fails?1:0);
