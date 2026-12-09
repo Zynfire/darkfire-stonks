@@ -41,7 +41,21 @@ const panel=async()=>{await page.goto(BASE+'/repo/dashboard/index.html?'+Math.ra
   return page.evaluate(()=>({head:document.querySelector('#pvHead').textContent,rows:[...document.querySelectorAll('#pvT tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim())),order:[...document.querySelectorAll('#sg-picks>.panel')].map(p=>p.dataset.pid).slice(0,3)}))};
 let P=await panel();console.log('panel:',JSON.stringify(P.rows));
 ok(P.order[0]==='p-moves'&&P.order[1]==='p-preview','preview panel sits right below Moves');
-ok(P.rows.length===last.tr.length&&P.rows.every(r=>/Steady/.test(r[4])),'panel lists the same moves, marked Steady after 3+ hours');
+ok(P.rows.length===last.tr.length&&P.rows.every(r=>/Steady/.test(r[6])),'panel lists the same moves, marked Steady after 3+ hours');
+
+const netChk=(sel)=>page.evaluate(s=>{const T=document.querySelector(s);if(!T)return{err:'no table'};const H=[...T.querySelectorAll('thead th')].map(t=>t.innerText.trim()),gi=H.indexOf('Net gain'),ri=H.indexOf('Net ROI');
+  const num=t=>{const m=t.replace(/,/g,'').match(/([+-]?)\$?([0-9.]+)([kmbt]?)/);return m?(m[1]==='-'?-1:1)*+m[2]*({'':1,k:1e3,m:1e6,b:1e9,t:1e12}[m[3]]):null};
+  const HL=holdings(),out=[];let bad=[];
+  for(const r of T.querySelectorAll('tbody tr')){if(r.cells.length<3)continue;const act=r.cells[0].innerText.trim(),acr=r.cells[1].innerText.trim(),sh=+r.cells[2].innerText.replace(/,/g,''),g=r.cells[gi].innerText.trim(),ro=r.cells[ri].innerText.trim();
+    if(act==='BUY'){if(g||ro)bad.push('buy has net '+acr);continue}
+    const h=HL.find(y=>y.ac===acr),px=h.px,exp=sh*px*.999-sh*h.avg,got=num(g),er=exp/(sh*h.avg);
+    out.push({acr,got,exp,ro,er});if(got==null||Math.abs(got-exp)>Math.max(Math.abs(exp)*.02,2e6))bad.push(`${acr} net ${g} expected ${exp}`);
+    if(Math.abs(parseFloat(ro)-er*100)>0.06)bad.push(`${acr} roi ${ro} expected ${(er*100).toFixed(2)}%`)}
+  const f=T.querySelector('tfoot tr');const tot=f?num(f.cells[1].innerText):null,sum=out.reduce((a,x)=>a+x.exp,0);
+  if(out.length&&(tot==null||Math.abs(tot-sum)>Math.max(Math.abs(sum)*.02,2e6)))bad.push(`total ${f&&f.innerText} expected ${sum}`);
+  if(f&&f.cells.length+3!==T.querySelector('thead tr').cells.length)bad.push('total row cells '+f.cells.length);
+  return{gi,ri,sells:out.length,bad}},sel);
+{const n=await netChk('#pvT');ok(n.gi>0&&n.ri>0&&n.sells>0&&!n.bad.length,'preview: Net gain and Net ROI on each sell, matching cost basis, with a total: '+JSON.stringify(n))}
 const shown=Object.fromEntries(P.rows.map(r=>[r[0]+' '+r[1],+r[2].replace(/,/g,'')]));ok(last.tr.every(t=>Math.abs((shown[t.act+' '+t.acr]||0)-t.sh)<=Math.max(2,t.sh*.003)),'panel share counts match the preview job');
 await page.fill('#pvAmt','10b');await page.waitForTimeout(300);const split=await page.evaluate(()=>[...document.querySelectorAll('#pvSplit tbody tr')].map(r=>[r.cells[0].innerText,+(t=>{const m=t.match(/([0-9.]+)([kmb])/);return m?+m[1]*({k:1e-6,m:1e-3,b:1}[m[2]]):0})(r.cells[2].innerText)]));
 const buys=last.tr.filter(t=>t.act==='BUY').map(t=>t.acr),sells=last.tr.filter(t=>t.act==='SELL').map(t=>t.acr);

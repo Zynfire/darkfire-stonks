@@ -41,7 +41,21 @@ let nav=0;async function load(label){const seen=[];await page.goto(BASE+'/repo/d
 const same=(got,exp,label)=>{const g=got.rows||{},ks=new Set([...Object.keys(g),...Object.keys(exp)]);let good=true;for(const k of ks){if(!(k in g)||!(k in exp)||Math.abs(g[k]-exp[k])>Math.max(2,exp[k]*.002))good=false}
   ok(good,`${label}: shows ${JSON.stringify(g)} expected ${JSON.stringify(exp)}`)};
 // fresh day
+
+const netChk=(sel)=>page.evaluate(s=>{const T=document.querySelector(s);if(!T)return{err:'no table'};const H=[...T.querySelectorAll('thead th')].map(t=>t.innerText.trim()),gi=H.indexOf('Net gain'),ri=H.indexOf('Net ROI');
+  const num=t=>{const m=t.replace(/,/g,'').match(/([+-]?)\$?([0-9.]+)([kmbt]?)/);return m?(m[1]==='-'?-1:1)*+m[2]*({'':1,k:1e3,m:1e6,b:1e9,t:1e12}[m[3]]):null};
+  const HL=holdings(),out=[];let bad=[];
+  for(const r of T.querySelectorAll('tbody tr')){if(r.cells.length<3)continue;const act=r.cells[0].innerText.trim(),acr=r.cells[1].innerText.trim(),sh=+r.cells[2].innerText.replace(/,/g,''),g=r.cells[gi].innerText.trim(),ro=r.cells[ri].innerText.trim();
+    if(act==='BUY'){if(g||ro)bad.push('buy has net '+acr);continue}
+    const h=HL.find(y=>y.ac===acr),px=h.px,exp=sh*px*.999-sh*h.avg,got=num(g),er=exp/(sh*h.avg);
+    out.push({acr,got,exp,ro,er});if(got==null||Math.abs(got-exp)>Math.max(Math.abs(exp)*.02,2e6))bad.push(`${acr} net ${g} expected ${exp}`);
+    if(Math.abs(parseFloat(ro)-er*100)>0.06)bad.push(`${acr} roi ${ro} expected ${(er*100).toFixed(2)}%`)}
+  const f=T.querySelector('tfoot tr');const tot=f?num(f.cells[1].innerText):null,sum=out.reduce((a,x)=>a+x.exp,0);
+  if(out.length&&(tot==null||Math.abs(tot-sum)>Math.max(Math.abs(sum)*.02,2e6)))bad.push(`total ${f&&f.innerText} expected ${sum}`);
+  if(f&&f.cells.length+3!==T.querySelector('thead tr').cells.length)bad.push('total row cells '+f.cells.length);
+  return{gi,ri,sells:out.length,bad}},sel);
 let r=await load('fresh day');same(r,expected(),'fresh day');
+{const n=await netChk('#trades');ok(n.gi>0&&n.ri>0&&!n.bad.length,'moves: Net gain and Net ROI on each sell, matching cost basis, with a total: '+JSON.stringify(n))}
 const dot=()=>page.evaluate(()=>document.querySelector('nav a[data-v="picks"]')?.classList.contains('alert'));
 ok(await dot(),'fresh day: Terminal dot is on for new moves');
 // half the sells only
