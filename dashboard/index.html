@@ -883,7 +883,16 @@ function run(P,opt={}){
 function anchor(plan,px,pool){ // shares a logged daily plan told you to end up with (its holdings plus its buys minus its sells)
   if(!plan||plan.pol!=='p60'||!plan.hold||!pool)return null;const S={...plan.hold};for(const t of plan.tr||[])S[t.acr]=Math.max(0,(S[t.acr]||0)+(t.act==='BUY'?t.sh:-t.sh));
   for(const a of Object.keys(S))if(!(S[a]>0)||!(px[a]>0))delete S[a];return S}
-return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand,partial,anchor};
+// never trade against the plan's direction: a stock the plan is cutting is never bought, and one it's adding to is never sold.
+// (If you already sold more of a stock than the plan's cut, tonight doesn't buy it back; that cash goes to the stocks being added.)
+// w: where the last plan left you, tw: tonight's target, cur: what you actually hold (all as shares of the pool)
+function follow(w,tw,cur){const o=tw.slice(),n=o.length;let free=0;
+  for(let i=0;i<n;i++){const c=cur[i]||0;if(o[i]<w[i]-1e-9&&c<o[i]){free+=o[i]-c;o[i]=c}else if(o[i]>w[i]+1e-9&&c>o[i]){free-=c-o[i];o[i]=c}}
+  const buys=[];for(let i=0;i<n;i++)if(o[i]>w[i]+1e-9&&o[i]>(cur[i]||0))buys.push(i);
+  if(free>1e-9&&buys.length){const tot=buys.reduce((a,i)=>a+o[i],0);for(const i of buys)o[i]+=free*o[i]/tot}
+  else if(free<-1e-9&&buys.length){const room=buys.reduce((a,i)=>a+o[i]-(cur[i]||0),0),k=Math.min(1,-free/room);for(const i of buys)o[i]-=(o[i]-(cur[i]||0))*k}
+  return o}
+return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand,partial,anchor,follow};
 })();
 let engAt=0;
 let engDay=0;
@@ -1252,9 +1261,14 @@ function renderPicks(){try{setTimeout(renderPreview,0)}catch(e){}
   // so making some or all of the moves (or prices drifting) can't create new ones, and nothing is ever bought back or sold back.
   const plan=D0&&D0.pol==='p60'&&Array.isArray(D0.tr)?D0:null;let planNote='';
   if(plan){tr.length=0;fee=0;
-    for(const t of plan.tr){const x=L.find(y=>y.acr===t.acr),m=byAcr(t.acr);if(!x||!m)continue;const px=price(m.stock_id),h0=(plan.hold||{})[t.acr]||0,p=B.pos[t.acr],curSh=p?p.sh:0,cur=p?p.v:0,min=Math.max(5e7,Math.abs(t.v)*.01);
+    const Dd=MH.days,prev=Dd[Dd.indexOf(plan)-1],An=prev&&plan.tw&&plan.px?ENGINE.anchor(prev,plan.px,plan.pool):null,
+      cut=a=>!!An&&(An[a]||0)*(plan.px[a]||0)>((plan.tw||{})[a]||0)*plan.pool+1,grow=a=>!!An&&(An[a]||0)*(plan.px[a]||0)<((plan.tw||{})[a]||0)*plan.pool-1;
+    const bad=plan.tr.filter(t=>t.act==='BUY'?cut(t.acr):grow(t.acr)),good=plan.tr.filter(t=>t.act==='BUY'&&!cut(t.acr)),spare=bad.filter(t=>t.act==='BUY').reduce((a,t)=>a+t.v,0),gv=good.reduce((a,t)=>a+t.v,0),xtra={};
+    for(const t of good)xtra[t.acr]=gv&&plan.px[t.acr]?Math.floor(spare*t.v/gv/plan.px[t.acr]):0;
+    if(bad.length)planNote='Left out of today\'s list: '+bad.map(t=>(t.act==='BUY'?'buying ':'selling ')+t.acr).join(', ')+' (the plan is moving the other way on '+(bad.length>1?'those':'it')+'). Its cash goes to the other buys.';
+    for(const t of plan.tr){if(bad.includes(t))continue;const x=L.find(y=>y.acr===t.acr),m=byAcr(t.acr);if(!x||!m)continue;const px=price(m.stock_id),h0=(plan.hold||{})[t.acr]||0,p=B.pos[t.acr],curSh=p?p.sh:0,cur=p?p.v:0,min=Math.max(5e7,Math.abs(t.v)*.01);
       if(t.act==='SELL'){const goal=Math.max(0,h0-t.sh),left=curSh-goal;if(left>0&&left*px>=min){fee+=left*px*.001;tr.push({x,act:'SELL',sh:left,v:-left*px,cur,amt:goal*px})}}
-      else{const goal=h0+t.sh,left=goal-curSh;if(left>0&&left*px>=min)tr.push({x,act:'BUY',sh:left,v:left*px,cur,amt:goal*px})}}
+      else{const goal=h0+t.sh+(xtra[t.acr]||0),left=goal-curSh;if(left>0&&left*px>=min)tr.push({x,act:'BUY',sh:left,v:left*px,cur,amt:goal*px})}}
     if(+cash>0&&plan.tw)for(const[a,wt]of Object.entries(plan.tw)){const x=L.find(y=>y.acr===a),m=byAcr(a);if(!x||!m)continue;const px=price(m.stock_id),sh=Math.floor(+cash*wt/px);if(sh*px<5e7)continue;
       const ex=tr.find(t=>t.x.acr===a&&t.act==='BUY');if(ex){ex.sh+=sh;ex.v+=sh*px;ex.amt+=sh*px}else{const p=B.pos[a];tr.push({x,act:'BUY',sh,v:sh*px,cur:p?p.v:0,amt:(p?p.v:0)+sh*px})}}
   }else if(MH!==null&&Date.now()%864e5<30*6e4){tr.length=0;fee=0;planNote='Today\'s moves come out at 00:10 Torn time (6:10 PM CST), from the day\'s closing prices.'}
@@ -1507,7 +1521,7 @@ function renderPreview(){const T=$('#pvT');if(!T)return;
   // turn the latest targets into share counts against your holdings right now, so moves you make show up straight away
   const pool=B.pool||last.pool,rows=[];
   for(const[a,wt]of Object.entries(last.tw||{}).concat(Object.keys(B.pos||{}).filter(a=>!(a in (last.tw||{}))).map(a=>[a,0]))){const m=byAcr(a);if(!m)continue;const px=price(m.stock_id),p=B.pos[a],cur=p?p.v:0,d=wt*pool-cur;
-    if(Math.abs(d)<Math.max(5e7,pool*.002,px))continue;if(d<0){const sh=Math.min(p?p.sh:0,Math.ceil(-d/px));if(sh>0)rows.push({a,act:'SELL',sh,v:sh*px,cur,tgt:wt*pool})}else{const sh=Math.floor(d/px);if(sh>0)rows.push({a,act:'BUY',sh,v:sh*px,cur,tgt:wt*pool})}}
+    if(Math.abs(d)<Math.max(5e7,pool*.002,px))continue;if(d>0&&(last.cut||[]).includes(a)||d<0&&(last.grow||[]).includes(a))continue;if(d<0){const sh=Math.min(p?p.sh:0,Math.ceil(-d/px));if(sh>0)rows.push({a,act:'SELL',sh,v:sh*px,cur,tgt:wt*pool})}else{const sh=Math.floor(d/px);if(sh>0)rows.push({a,act:'BUY',sh,v:sh*px,cur,tgt:wt*pool})}}
   {const HL=holdings();for(const r of rows){const n=r.act==='SELL'?sellNet(r.a,r.sh,r.v/r.sh,HL):{net:null,roi:null,cost:0};Object.assign(r,n)}}
   rows.sort((x,y)=>(x.act==='SELL'?0:1)-(y.act==='SELL'?0:1)||y.v-x.v);
   // steady: the same move in every update for the last 3 hours

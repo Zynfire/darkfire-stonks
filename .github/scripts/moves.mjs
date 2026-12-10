@@ -31,7 +31,7 @@ async function tornsy(ac){for(let k=0;k<5;k++){try{const j=await (await fetch(`$
 // the forecast code and dividend list from the dashboard page in this repo
 const dir=['dashboard',...fs.readdirSync('.').filter(d=>d.startsWith('fund-'))].find(d=>fs.existsSync(d+'/index.html'));
 const html=fs.readFileSync(dir+'/index.html','utf8');
-const i=html.indexOf('const ENGINE=(()=>{'),j=html.indexOf('})();',html.indexOf('return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand,partial,anchor};',i))+5;
+const i=html.indexOf('const ENGINE=(()=>{'),j=html.indexOf('})();',html.indexOf('return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand,partial,anchor,follow};',i))+5;
 const ENGINE=new Function(html.slice(i,j)+'\nreturn ENGINE;')();
 let SET={};try{SET=(await FUNDCORE.unlock(JSON.parse(fs.readFileSync('investors/records.json','utf8')),KEY)).settings||{}}catch(e){}
 const RES0=(SET.tst_res&&SET.tst_res.v)||JSON.parse(html.match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":')),N=+((SET.tst_N&&SET.tst_N.v)||N0);
@@ -51,6 +51,7 @@ const w=new Array(P.N).fill(0),held=new Array(P.N).fill(false),sc=new Array(P.N)
 const A=ENGINE.anchor(last,px,pool);
 L.forEach(x=>{sc[x.i]=x.score;const s=A?A[x.acr]:(pos[x.acr]?pos[x.acr].sh:0);if(s>0&&pool>0){w[x.i]=s*px[x.acr]/pool;held[x.i]=true}});
 const pol=POLICY(N);let tw=ENGINE.weights(sc,held,pol);tw=ENGINE.applyBand(w,tw,pol.band);tw=ENGINE.partial(w,tw,pol.part,pol.band);
+const cw=new Array(P.N).fill(0);if(pool>0)L.forEach(x=>{if(pos[x.acr])cw[x.i]=pos[x.acr].v/pool});const tw0=tw;tw=ENGINE.follow(w,tw,cw);
 const tr=[],twm={};
 for(const x of L){if(tw[x.i]>0)twm[x.acr]=+tw[x.i].toFixed(5);const p0=px[x.acr],p=pos[x.acr],cur=p?p.v:0,d=tw[x.i]*pool-cur;
   if(!pool||!p0||Math.abs(d)<Math.max(5e7,pool*.002,p0))continue;  // skip crumbs under 0.2% of the pool

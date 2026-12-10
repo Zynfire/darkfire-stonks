@@ -21,7 +21,7 @@ async function api(q){
 async function tornsy(ac){for(let k=0;k<5;k++){try{const j=await (await fetch(`${TSY}${ac.toLowerCase()}?interval=d1&limit=2000`)).json();return(j.data||[]).map(x=>[+x[0],+x[4],+x[5]])}catch(e){await sleep(3000*(k+1))}}return[]}
 const dir=['dashboard',...fs.readdirSync('.').filter(d=>d.startsWith('fund-'))].find(d=>fs.existsSync(d+'/index.html'));
 const html=fs.readFileSync(dir+'/index.html','utf8');
-const i=html.indexOf('const ENGINE=(()=>{'),j=html.indexOf('})();',html.indexOf('return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand,partial,anchor};',i))+5;
+const i=html.indexOf('const ENGINE=(()=>{'),j=html.indexOf('})();',html.indexOf('return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand,partial,anchor,follow};',i))+5;
 const ENGINE=new Function(html.slice(i,j)+'\nreturn ENGINE;')();
 let SET={};try{SET=(await FUNDCORE.unlock(JSON.parse(fs.readFileSync('investors/records.json','utf8')),KEY)).settings||{}}catch(e){}
 const RES0=(SET.tst_res&&SET.tst_res.v)||JSON.parse(html.match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":')),N=+((SET.tst_N&&SET.tst_N.v)||3);
@@ -42,6 +42,7 @@ const sc0=Eg.sp[P.n-1]||[],L=[];P.acs.forEach((a,k)=>{const v=sc0[k];if(v==null|
 const A=ENGINE.anchor(plan,px,pool),w=new Array(P.N).fill(0),held=new Array(P.N).fill(false),sc=new Array(P.N).fill(NaN);
 L.forEach(x=>{sc[x.i]=x.score;const s=A?A[x.acr]:(pos[x.acr]?pos[x.acr].sh:0);if(s>0&&pool>0){w[x.i]=s*px[x.acr]/pool;held[x.i]=true}});
 const pol=POLICY(N),ideal=ENGINE.weights(sc,held,pol);let tw=ENGINE.applyBand(w,ideal,pol.band);tw=ENGINE.partial(w,tw,pol.part,pol.band);
+const cw=new Array(P.N).fill(0);if(pool>0)L.forEach(x=>{if(pos[x.acr])cw[x.i]=pos[x.acr].v/pool});const tw0=tw;tw=ENGINE.follow(w,tw,cw);
 const tr=[],twm={},idm={};
 for(const x of L){if(tw[x.i]>0)twm[x.acr]=+tw[x.i].toFixed(5);if(ideal[x.i]>0)idm[x.acr]=+ideal[x.i].toFixed(5);const p0=px[x.acr],p=pos[x.acr],cur=p?p.v:0,d=tw[x.i]*pool-cur;
   if(!pool||!p0||Math.abs(d)<Math.max(5e7,pool*.002,p0))continue;
@@ -50,7 +51,7 @@ tr.sort((a,b)=>(a.act==='SELL'?0:1)-(b.act==='SELL'?0:1)||b.v-a.v);
 {const avail=tr.filter(t=>t.act==='SELL').reduce((a,t)=>a+t.v*.999,0),want=tr.filter(t=>t.act==='BUY').reduce((a,t)=>a+t.v,0);
  if(want>avail&&want>0&&avail>0)for(const t of tr)if(t.act==='BUY'){const p0=t.v/Math.max(1,t.sh);t.sh=Math.floor(t.sh*avail/want);t.v=t.sh*p0}}
 const top=L.slice(0,6).map(x=>({acr:x.acr,exp:+x.exp.toFixed(5)}));
-ST.snaps=ST.snaps.filter(s=>now-s.at/1e3<36*3600);ST.snaps.push({at:Math.round(now*1e3),pool:Math.round(pool),hold,px,tw:twm,ideal:idm,top,tr:tr.filter(t=>t.sh>0),planDay:plan?plan.day:null});
+ST.snaps=ST.snaps.filter(s=>now-s.at/1e3<36*3600);ST.snaps.push({at:Math.round(now*1e3),pool:Math.round(pool),hold,px,tw:twm,ideal:idm,top,tr:tr.filter(t=>t.sh>0),planDay:plan?plan.day:null,cut:L.filter(x=>tw0[x.i]<w[x.i]-1e-9).map(x=>x.acr),grow:L.filter(x=>tw0[x.i]>w[x.i]+1e-9).map(x=>x.acr)});
 fs.writeFileSync('preview-state.json',JSON.stringify(ST));
 await out();
 console.log(`Preview: ${ST.snaps.at(-1).tr.map(t=>t.act+' '+t.acr).join(', ')||'no moves'}`);

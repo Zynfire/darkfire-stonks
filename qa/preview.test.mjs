@@ -10,7 +10,8 @@ const FUNDCORE=new Function(fs.readFileSync(path.join(SRC,'.github/scripts/fundc
 const RES0=JSON.parse(fs.readFileSync(path.join(SRC,'dashboard/index.html'),'utf8').match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));
 initPrices();STATE.holdings={...RES0};const add=(a,sh)=>STATE.holdings[a]=(STATE.holdings[a]||0)+sh;add('ELT',906046913);add('LSC',322509446);add('IIL',1403607224);
 const srv=await serve(PORT);let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
-const T0=Math.floor(Date.now()/864e5)*86400,NOW=Math.floor(Date.now()/1e3);
+// the test needs 4+ hours of today behind it; in the first hours after Torn's midnight it runs at 5:00 Torn time instead (the browser's clock is set to match)
+const T0=Math.floor(Date.now()/864e5)*86400,NOW=Math.max(Math.floor(Date.now()/1e3),T0+5*3600),SHIFT=NOW*1e3-Date.now()>60e3;
 const env=x=>({...process.env,TORN_KEY:KEY,TORN_BASE:BASE+'/',TORNSY_BASE:BASE+'/tornsy/',GITHUB_REPOSITORY:'x/none',...x});
 const job=async(f,x)=>{const o=await run('node',['.github/scripts/'+f],{cwd:repo,env:env(x),timeout:300000});return o.stdout.trim()};
 const unlock=async f=>FUNDCORE.unlock(JSON.parse(fs.readFileSync(path.join(repo,f),'utf8')),KEY);
@@ -36,6 +37,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.endsWith('/live/preview.json'))p='/repo/live/preview.json';
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
+if(SHIFT)await ctx.clock.install({time:NOW*1e3});
 const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
 const panel=async()=>{await page.goto(BASE+'/repo/dashboard/index.html?'+Math.random()+'#terminal');await page.waitForFunction(()=>/Updated|No moves|appears/.test(document.querySelector('#pvHead')?.textContent||'')&&document.querySelector('#pvT tbody')&&!/Loading/.test(document.querySelector('#pvT').innerText),null,{timeout:120000});await page.waitForTimeout(3000);
   return page.evaluate(()=>({head:document.querySelector('#pvHead').textContent,rows:[...document.querySelectorAll('#pvT tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim())),order:[...document.querySelectorAll('#sg-picks>.panel')].map(p=>p.dataset.pid).slice(0,3)}))};
