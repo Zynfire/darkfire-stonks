@@ -25,6 +25,7 @@ const now=Date.now()/1e3,exists=f=>fs.existsSync(f);
 fs.mkdirSync('out',{recursive:true});
 let F=exists('investors/fund.json')?JSON.parse(fs.readFileSync('investors/fund.json','utf8')):null;
 if(!F){console.log('No fund records published yet.');process.exit(0)}
+let SNAP=null,CASH=0;  // trading shares and prices from the last valuation (for the cash book below)
 // can this job open the locked records? (needed to close the month)
 let D=null,keyok=null;
 if(exists('investors/records.json')){try{D=await FUNDCORE.unlock(JSON.parse(fs.readFileSync('investors/records.json','utf8')),KEY);keyok=true}catch(e){keyok=false;console.log('TORN_KEY cannot open the locked records')}}
@@ -32,21 +33,29 @@ if(exists('investors/records.json')){try{D=await FUNDCORE.unlock(JSON.parse(fs.r
 async function tradingCost(){
   try{const dir=['dashboard',...fs.readdirSync('.').filter(d=>d.startsWith('fund-'))].find(d=>fs.existsSync(d+'/index.html'));
     const RES=(D&&D.settings&&D.settings.tst_res&&D.settings.tst_res.v)||JSON.parse(fs.readFileSync(dir+'/index.html','utf8').match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));  // the dividend list Evan keeps on the dashboard (synced), else the built-in one
-    const mk=(await api('torn/?selections=stocks')).stocks,mine=(await api('user/?selections=stocks')).stocks||{};let c=0;
+    const mk=(await api('torn/?selections=stocks')).stocks,mine=(await api('user/?selections=stocks')).stocks||{};let c=0;const hold={},px={};
+    for(const m of Object.values(mk))px[m.acronym]=+m.current_price||0;
     for(const s of Object.values(mine)){const m=mk[s.stock_id];if(!m)continue;const tot=+s.total_shares||0,trd=Math.max(0,tot-(RES[m.acronym]||0));
-      c+=trd*(+m.current_price||0)}
-    return c}catch(e){console.log('Could not read holdings: '+e.message);return null}
+      c+=trd*(+m.current_price||0);if(trd>0)hold[m.acronym]=trd}
+    SNAP={hold,px,res:JSON.stringify(RES)};return c}catch(e){console.log('Could not read holdings: '+e.message);return null}
 }
 async function savedValue(ym,after){ // value saved just before midnight: this runner's file, or the last published figures
   try{const st=JSON.parse(fs.readFileSync('nav-state.json','utf8'));if(st.ym===ym&&st.at>=after)return st.v}catch(e){}
   try{const j=await (await fetch('https://raw.githubusercontent.com/'+(process.env.GITHUB_REPOSITORY||'Zynfire/darkfire-stonks')+'/live/live.json?t='+Date.now())).json();if(j.cur===ym&&j.v&&j.at/1e3>=after)return j.v}catch(e){}
   return null}
+// the fund's cash book (see cashBook in fundcore.js): this runner's copy, else the one last published to the live branch.
+// If neither can be read, this round leaves it alone (a fresh one is started only when none has ever been published).
+const FLF='flows-state.json',LIVE_RAW=process.env.LIVE_RAW||'https://raw.githubusercontent.com/'+(process.env.GITHUB_REPOSITORY||'Zynfire/darkfire-stonks')+'/live/';
+let FL=null;
+if(D&&keyok){try{FL=JSON.parse(fs.readFileSync(FLF,'utf8'))}catch(e){}
+  if(!FL){try{const r=await fetch(LIVE_RAW+'flows.json?t='+Date.now());if(r.status===404)FL={start:Math.floor(now),cash0:0,flows:[],hold:null};else if(r.ok)FL=await FUNDCORE.unlock(await r.json(),KEY)}catch(e){console.log('cash book not readable this round: '+e.message)}}}
 // close any month that has ended (an hour's wait so Torn's end-of-month figures are final)
 if(D&&now>=monthTs(ymAdd(D.cur,1))+3600){
   while(now>=monthTs(ymAdd(D.cur,1))+3600){
     const s=monthTs(D.cur),e=monthTs(ymAdd(D.cur,1));
-    let V=await savedValue(D.cur,e-1800);
+    let V=await savedValue(D.cur,e-1800);const saved=V!=null;
     if(V==null)V=await tradingCost();if(V==null)throw new Error('Could not value the fund to close the month');
+    if(FL){const cb=FUNDCORE.cashBook(D,FL,e-1);D.autoTx=cb.tx;if(!saved)V+=cb.cash}  // the saved value already has the cash in it
     const b=FUNDCORE.monthState(D,null).work,g=V-b+xw(D.cur,e);
     console.log(`Closing ${D.cur}`);FUNDCORE.closeMonth(D,b?g/b:0,g,V);
   }
@@ -62,9 +71,19 @@ if(D&&now>=monthTs(ymAdd(D.cur,1))+3600){
 const mEnd=monthTs(ymAdd(F.cur,1)),ended=now>=mEnd,tS=ended?mEnd:now;
 let V=null;
 if(ended)V=await savedValue(F.cur,mEnd-1800);
-if(V==null){V=await tradingCost();if(V!=null&&!ended)fs.writeFileSync('nav-state.json',JSON.stringify({ym:F.cur,v:V,at:now}))}
+if(V==null){V=await tradingCost();
+  // the cash book: any change in the trading shares since last round is money moving (a buy takes cash, a sale brings it in after the 0.1% fee)
+  if(V!=null&&FL&&SNAP&&!ended){
+    if(FL.hold&&FL.res===SNAP.res){let a=0;const ks=new Set([...Object.keys(FL.hold),...Object.keys(SNAP.hold)]);
+      for(const k of ks){const d=(SNAP.hold[k]||0)-(FL.hold[k]||0),p=SNAP.px[k]||0;if(d>0)a-=d*p;else if(d<0)a+=-d*p*.999}
+      if(Math.abs(a)>=1){FL.flows.push([Math.floor(now),Math.round(a)]);console.log(`cash book: ${a>0?'sold':'bought'} ${Math.round(Math.abs(a)/1e6)}m net`)}}
+    FL.hold=SNAP.hold;FL.res=SNAP.res;fs.writeFileSync(FLF,JSON.stringify(FL))}
+  if(V!=null&&FL){const cb=FUNDCORE.cashBook(D,FL,now);D.autoTx=cb.tx;V+=cb.cash;CASH=cb.cash}
+  if(V!=null&&!ended)fs.writeFileSync('nav-state.json',JSON.stringify({ym:F.cur,v:V,at:now}))}
 if(V==null){console.log('Could not value the fund this round');process.exit(0)}
-const gain=V-F.base-(F.dep||0)+xw(F.cur,tS),base=F.base+(F.dep||0);  // F.dep = deposits waiting for next month (still invested)
+if(FL)fs.writeFileSync('out/flows.json',JSON.stringify(await FUNDCORE.lock(FL,KEY)));
+// the money the return is measured on: from the records when this job can open them (includes the spare-change top-ups), else the public totals
+const base=D&&keyok?FUNDCORE.monthState(D,null).work:F.base+(F.dep||0),gain=V-base+xw(F.cur,tS);  // F.dep = deposits waiting for next month (still invested)
 // other places to keep money in Torn, for the investor page's comparison card
 async function compare(){
   const out={cayman:{mo:.005,max:.00675},at:Date.now()};
@@ -79,7 +98,7 @@ async function compare(){
 }
 let cmp=null;try{const old=JSON.parse(fs.readFileSync('out-prev-compare.json','utf8'));if(Date.now()-old.at<15*60e3)cmp=old}catch(e){}
 if(!cmp){cmp=await compare();fs.writeFileSync('out-prev-compare.json',JSON.stringify(cmp))}
-const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),at:Date.now(),keyok,compare:cmp};
+const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),cash:Math.round(CASH),at:Date.now(),keyok,compare:cmp};
 fs.writeFileSync('out/live.json',JSON.stringify(live));
 console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);
 // keep the public totals current (includes 39th's family-fund numbers for the investor page)

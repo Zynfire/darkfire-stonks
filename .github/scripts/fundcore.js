@@ -8,10 +8,24 @@ const isFam=(D,n)=>!D.family||n===D.residual||!!D.family[n];
 const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 // This month's state. Deposits made on the 1st (Torn time) earn that month; from Jan 2027, deposits after the 1st wait and start earning on the
 // 1st of the next month (until then the fund's return on that money goes to the manager's account, D.residual). Withdrawals stop earning right away.
+// Evan's spare change (Dec 11). The fund keeps a cash book: money in (deposits, share sales after the 0.1% fee) minus money out (share buys,
+// payouts). It can't go below zero: if a Torn day ends short, Evan paid the difference from his own pocket, and it becomes a top-up to his
+// account (D.residual). Checked per day, so a deposit recorded after the buy it paid for, or a payout sent before the sale, isn't mistaken for
+// his money. Cash the fund still has (sold and not yet reinvested, a deposit not yet invested) belongs to the fund and counts in its value.
+// FL = {start, cash0, flows:[[ts, amount]]} from the live job; the top-ups are worked out fresh each time (D.autoTx), and locked into D.tx at month end.
+function cashBook(D,FL,nowTs){if(!FL||!FL.start)return{cash:0,tx:[]};
+  const ev=[];for(const t of D.tx||[])if(!t.auto&&t.ts>=FL.start&&t.amt>0)ev.push([t.ts,t.type==='dep'?t.amt:-t.amt]);
+  for(const[ts,a]of FL.flows||[])if(ts>=FL.start)ev.push([ts,a]);ev.sort((a,b)=>a[0]-b[0]);
+  let cash=FL.cash0||0,i=0;const tx=[];
+  for(let d=Math.floor(FL.start/86400);d*86400<=nowTs;d++){const end=(d+1)*86400;while(i<ev.length&&ev[i][0]<end){cash+=ev[i][1];i++}
+    if(cash<-1){const ts=Math.min(end-1,Math.floor(nowTs)),amt=Math.round(-cash);
+      tx.push({id:'auto'+d,ts,ym:new Date(ts*1e3).toISOString().slice(0,7),name:D.residual,type:'dep',amt,fee:0,kind:'topup',auto:true,desc:'Your own cash in that day\'s trades (worked out automatically)'});cash=0}}
+  return{cash:Math.max(0,cash),tx}}
+const allTx=D=>{const a=D.tx||[];if(!D.autoTx||!D.autoTx.length)return a;const ids=new Set(a.map(t=>t.id));return a.concat(D.autoTx.filter(t=>!ids.has(t.id)))};
 function monthState(D,roi){
   const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
   for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
-  for(const t of D.tx||[]){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
+  for(const t of allTx(D)){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
     if(t.type==='dep'){if(isFirst(t.ts)||(t.ym<LATE_FROM&&isFam(D,t.name)))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
   // a withdrawal bigger than the money earning this month comes out of money waiting to earn next month
   let base=0,start=0;for(const o of Object.values(R)){const out=o.wd+o.fee,earn=o.start+o.dep1;o.base=Math.max(0,earn-out);o.dep=Math.max(0,o.dep-Math.max(0,out-earn));base+=o.base;start+=o.start}
@@ -22,6 +36,7 @@ function monthState(D,roi){
 // The manager's own account (D.residual, e.g. 'DF') is whatever is left in the fund after every other investor:
 // residualStart = the fund's trading money at the close minus everyone else's new balances.
 function closeMonth(D,roi,gain,fundMoney){ // lock in the month and start the next one
+  if(D.autoTx){const ids=new Set((D.tx||[]).map(t=>t.id));for(const t of D.autoTx)if(t.ym===D.cur&&!ids.has(t.id))(D.tx=D.tx||[]).push({...t})}  // this month's spare-change top-ups become permanent
   const cur=D.cur,MS=monthState(D,roi),nx=ymAdd(cur,1);
   for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi)-o.mfee;  // the manager's fee stays in the fund and lands in the manager's account below
     if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(o.mfee>0)row.push(Math.round(o.mfee));if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
@@ -71,5 +86,5 @@ async function publishFiles(D,secret){
   for(const[n,tok]of Object.entries(D.tokens))files[`investors/p/${await fileId(tok)}.json`]=await lock(personal(D,n),tok);
   return files;
 }
-return{isFirst,isFam,FEE,ymAdd,feesCharged,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
+return{isFirst,isFam,FEE,ymAdd,feesCharged,cashBook,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
 })();

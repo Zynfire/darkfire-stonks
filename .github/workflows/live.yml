@@ -52,9 +52,9 @@ jobs:
             fi
             if [ -f out/live.json ] && [ -f alert-state/last.json ]; then node -e "const j=require('./alert-state/last.json');require('fs').writeFileSync('out/alert.json',JSON.stringify({day:j.day}))"; fi
             if [ -f out/live.json ]; then
-              now=$(node -e "const j=require('./out/live.json');console.log(j.cur+':'+j.gain)")
+              now=$(node -e "const j=require('./out/live.json');console.log(j.cur+':'+j.gain+':'+j.cash)")
               if [ "$now" != "$last" ] || [ $((SECONDS-pushed)) -ge 600 ]; then
-                (cd out && git init -q -b live && git add live.json $( [ -f alert.json ] && echo alert.json ) $( [ -f preview.json ] && echo preview.json ) && git -c user.name=fund-bot -c user.email=fund-bot@users.noreply.github.com commit -qm "Live figures" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live) && last="$now" && pushed=$SECONDS
+                (cd out && git init -q -b live && git add live.json $( [ -f alert.json ] && echo alert.json ) $( [ -f preview.json ] && echo preview.json ) $( [ -f flows.json ] && echo flows.json ) && git -c user.name=fund-bot -c user.email=fund-bot@users.noreply.github.com commit -qm "Live figures" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live) && last="$now" && pushed=$SECONDS
               fi
             fi
             if [ "$LOOP" != "true" ] || [ $SECONDS -ge $end ]; then break; fi
