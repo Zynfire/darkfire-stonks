@@ -1270,6 +1270,12 @@ function renderPicks(){try{setTimeout(renderPreview,0)}catch(e){}
     for(const t of plan.tr){if(bad.includes(t))continue;const x=L.find(y=>y.acr===t.acr),m=byAcr(t.acr);if(!x||!m)continue;const px=price(m.stock_id),h0=(plan.hold||{})[t.acr]||0,p=B.pos[t.acr],curSh=p?p.sh:0,cur=p?p.v:0,min=Math.max(5e7,Math.abs(t.v)*.01);
       if(t.act==='SELL'){const goal=Math.max(0,h0-t.sh),left=curSh-goal;if(left>0&&left*px>=min){fee+=left*px*.001;tr.push({x,act:'SELL',sh:left,v:-left*px,cur,amt:goal*px})}}
       else{const goal=h0+t.sh+(xtra[t.acr]||0),left=goal-curSh;if(left>0&&left*px>=min)tr.push({x,act:'BUY',sh:left,v:left*px,cur,amt:goal*px})}}
+    // a sell is only worth its fee if the money goes into a buy: if some of today's buys were paid for another way (new cash, or selling a
+    // different stock), the sells shrink to what the remaining buys still need, and go away when nothing is left to buy (Dec 11 bug)
+    {const need=tr.filter(t=>t.act==='BUY').reduce((a,t)=>a+t.v,0),S=tr.filter(t=>t.act==='SELL').reduce((a,t)=>a-t.v*.999,0);
+      if(S>need+1){const k=need/S;for(const t of tr.filter(t=>t.act==='SELL')){const px=-t.v/t.sh,goal0=t.amt/px+t.sh;t.sh=Math.floor(t.sh*k);t.v=-t.sh*px;t.amt=(goal0-t.sh)*px}
+        fee=0;for(let i=tr.length-1;i>=0;i--){const t=tr[i];if(t.act==='SELL'&&(t.sh<=0||-t.v<5e7))tr.splice(i,1);else if(t.act==='SELL')fee+=-t.v*.001}
+        if(!need)planNote='Nothing left to buy today, so nothing needs selling. (Selling would only leave the cash idle and cost the 0.1% fee.)'}}
     if(+cash>0&&plan.tw)for(const[a,wt]of Object.entries(plan.tw)){const x=L.find(y=>y.acr===a),m=byAcr(a);if(!x||!m)continue;const px=price(m.stock_id),sh=Math.floor(+cash*wt/px);if(sh*px<5e7)continue;
       const ex=tr.find(t=>t.x.acr===a&&t.act==='BUY');if(ex){ex.sh+=sh;ex.v+=sh*px;ex.amt+=sh*px}else{const p=B.pos[a];tr.push({x,act:'BUY',sh,v:sh*px,cur:p?p.v:0,amt:(p?p.v:0)+sh*px})}}
   }else if(MH!==null&&Date.now()%864e5<30*6e4){tr.length=0;fee=0;planNote='Today\'s moves come out at 00:10 Torn time (6:10 PM CST), from the day\'s closing prices.'}

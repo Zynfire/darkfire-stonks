@@ -20,7 +20,11 @@ console.log('plan:',plan.tr.map(t=>`${t.act} ${t.acr} ${t.sh}`).join(', ')||'non
 ok(plan.pol==='p60'&&plan.day===new Date(Math.floor(Date.now()/864e5)*864e5).toISOString().slice(0,10),'daily job logged today\'s plan with the new model');
 const trading=a=>Math.max(0,(STATE.holdings[a]||0)-(RES0[a]||0));
 const expected=()=>{const out={};for(const t of plan.tr){const h0=plan.hold[t.acr]||0,cur=trading(t.acr),px=STATE.prices[t.acr],min=Math.max(5e7,t.v*.01);
-  if(t.act==='SELL'){const left=cur-Math.max(0,h0-t.sh);if(left>0&&left*px>=min)out['SELL '+t.acr]=left}else{const left=h0+t.sh-cur;if(left>0&&left*px>=min)out['BUY '+t.acr]=left}}return out};
+  if(t.act==='SELL'){const left=cur-Math.max(0,h0-t.sh);if(left>0&&left*px>=min)out['SELL '+t.acr]=left}else{const left=h0+t.sh-cur;if(left>0&&left*px>=min)out['BUY '+t.acr]=left}}
+  // sells only fund the buys that are left
+  const P=k=>STATE.prices[k.split(' ')[1]],need=Object.entries(out).filter(([k])=>k.startsWith('BUY')).reduce((a,[k,v])=>a+v*P(k),0),S=Object.entries(out).filter(([k])=>k.startsWith('SELL')).reduce((a,[k,v])=>a+v*P(k)*.999,0);
+  if(S>need+1)for(const k of Object.keys(out))if(k.startsWith('SELL')){out[k]=Math.floor(out[k]*need/S);if(out[k]<=0||out[k]*P(k)<5e7)delete out[k]}
+  return out};
 const exec=(act,a,sh)=>{STATE.holdings[a]=(STATE.holdings[a]||0)+(act==='BUY'?sh:-sh)};
 // 2. the browser
 const br=await chromium.launch();const ctx=await br.newContext();
@@ -58,6 +62,17 @@ let r=await load('fresh day');same(r,expected(),'fresh day');
 {const n=await netChk('#trades');ok(n.gi>0&&n.ri>0&&!n.bad.length,'moves: Net gain and Net ROI on each sell, matching cost basis, with a total: '+JSON.stringify(n))}
 const dot=()=>page.evaluate(()=>document.querySelector('nav a[data-v="picks"]')?.classList.contains('alert'));
 ok(await dot(),'fresh day: Terminal dot is on for new moves');
+// Dec 11: the buys get paid for another way (Evan sold a stock that wasn't in the plan, or new cash came in) before the plan's sells
+{const snap={...STATE.holdings};const buys=plan.tr.filter(t=>t.act==='BUY'),sells=plan.tr.filter(t=>t.act==='SELL');
+  if(buys.length&&sells.length){
+    for(const t of buys)exec('BUY',t.acr,Math.floor(t.sh/2));
+    r=await load('half the buys paid another way');same(r,expected(),'half the buys paid another way: sells shrink to what the buys still need');
+    const sv=Object.entries(r.rows||{}).filter(([k])=>k.startsWith('SELL')).reduce((a,[k,v])=>a+v*STATE.prices[k.split(' ')[1]],0),bv=Object.entries(r.rows||{}).filter(([k])=>k.startsWith('BUY')).reduce((a,[k,v])=>a+v*STATE.prices[k.split(' ')[1]],0);
+    ok(sv*.999<=bv*1.01,`  sells ${(sv/1e9).toFixed(1)}b only fund the buys left ${(bv/1e9).toFixed(1)}b`);
+    for(const t of buys)exec('BUY',t.acr,t.sh-Math.floor(t.sh/2));
+    r=await load('all buys paid another way');ok(!r.rows,`all buys paid another way: no sells left to do (${r.msg||JSON.stringify(r.rows)})`);
+  }else ok(false,'plan needs a buy and a sell for this check: '+plan.tr.map(t=>t.act+' '+t.acr).join(', '));
+  STATE.holdings=snap}
 // half the sells only
 for(const t of plan.tr)if(t.act==='SELL')exec('SELL',t.acr,Math.floor(t.sh/2));
 r=await load('half the sells done');same(r,expected(),'half the sells done (buys still listed in full)');
