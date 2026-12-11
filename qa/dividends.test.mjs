@@ -21,7 +21,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());if(u.host===
     if(u.search.includes('selections=items'))return J({items:Object.fromEntries(Object.entries(FX.items).map(([n,v],i)=>[i+1,{name:n,market_value:v}]))});if(u.search.includes('pointsmarket'))return J({pointsmarket:{1:{cost:FX.points-1},2:{cost:FX.points},3:{cost:FX.points},4:{cost:FX.points+5}}});return J({})}
   if(u.host==='tornsy.com'){const[st,b,t]=handle(new URL('/tornsy/'+u.pathname.split('/').pop()+u.search,'http://x'));return r.fulfill({status:st,body:b,contentType:t})}
   return r.abort()});
-const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
+const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text()+' @'+(m.location().lineNumber||''))});
 await page.goto(BASE+'/repo/dashboard/index.html#terminal');await page.waitForFunction(()=>document.querySelectorAll('#divT tbody tr').length>5,null,{timeout:120000});await page.waitForTimeout(4000);
 const K=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('#divK .kpi')].map(k=>[k.querySelector('span').textContent,k.querySelector('strong').textContent])));
 const R=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('#divT tbody tr')].map(r=>[r.cells[0].innerText.split('\n')[0].trim(),[...r.cells].map(c=>c.innerText.trim())])));

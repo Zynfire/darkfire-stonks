@@ -77,7 +77,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
   if(u.host==='raw.githubusercontent.com'&&u.pathname.endsWith('/live/flows.json'))return r.fulfill({status:200,contentType:'application/json',body:flowsBody});
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
-const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
+const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text())});
 await page.goto(BASE+'/repo/dashboard/index.html#investors');await page.waitForFunction(()=>__qa.IM&&__qa.mtd&&document.querySelector('tr[data-inv="Darkfire"]'),null,{timeout:60000}).catch(async e=>{console.log('dash state:',JSON.stringify(await page.evaluate(()=>({IM:!!__qa.IM,mtd:__qa.mtd,rows:[...document.querySelectorAll('tr[data-inv]')].map(r=>r.dataset.inv)}))),errs);throw e});await page.waitForTimeout(4000);
 const d=await page.evaluate(()=>({auto:(__qa.DATA.autoTx||[]).map(t=>t.amt),saved:Object.keys(JSON.parse(JSON.stringify(__qa.DATA))).includes('autoTx'),roi:__qa.mtd.roi,
   rec:[...document.querySelectorAll('#recList tr, #recT tr, [data-pid="inv-rec"] table tbody tr')].map(r=>({t:r.innerText.replace(/\s+/g,' '),del:!!r.querySelector('[data-txdel]')})).filter(r=>/TOP-UP/.test(r.t))}));

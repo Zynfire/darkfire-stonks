@@ -4,7 +4,7 @@ const SRC=process.env.SRC||'/home/claude/darkfire-stonks';let fails=0;const ok=(
 const srv=http.createServer((q,r)=>{const p=SRC+decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html');if(fs.existsSync(p)){r.writeHead(200,{'Content-Type':p.endsWith('.html')?'text/html':'application/octet-stream'});r.end(fs.readFileSync(p))}else{r.writeHead(404);r.end()}}).listen(8788);
 const br=await chromium.launch();
 for(const touch of [false,true]){
-  const ctx=await br.newContext(touch?{hasTouch:true,isMobile:true,viewport:{width:390,height:844}}:{viewport:{width:1300,height:900}});const page=await ctx.newPage();const cdp=touch?await ctx.newCDPSession(page):null;const T=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});const errs=[];page.on('pageerror',e=>errs.push(e.message));
+  const ctx=await br.newContext(touch?{hasTouch:true,isMobile:true,viewport:{width:390,height:844}}:{viewport:{width:1300,height:900}});const page=await ctx.newPage();const cdp=touch?await ctx.newCDPSession(page):null;const T=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text()+' @'+(m.location().lineNumber||''))});
   await page.goto('http://127.0.0.1:8788/');await page.waitForFunction(()=>document.querySelectorAll('#ik>.kpi').length>=4,null,{timeout:60000});await page.waitForTimeout(1500);
   const order=()=>page.evaluate(()=>[...document.querySelectorAll('#ik>.kpi span')].map(s=>s.textContent.trim()));
   const before=await order();

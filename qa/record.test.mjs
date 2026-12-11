@@ -16,7 +16,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
   if(u.host==='api.torn.com')p=u.pathname+u.search;else if(u.host==='tornsy.com')p='/tornsy/'+u.pathname.split('/').pop().split('?')[0]+u.search;
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
-const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message+' @ '+(e.stack||'').split('\n').slice(1,3).join(' ')));
+const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message+' @ '+(e.stack||'').split('\n').slice(1,3).join(' ')));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text()+' @'+(m.location().lineNumber||''))});
 await page.goto(BASE+'/repo/dashboard/index.html#investors');try{await page.waitForFunction(()=>document.querySelectorAll('#recInv option').length>=2,null,{timeout:60000})}catch(e){console.log('DEBUG',errs,await page.evaluate(()=>({opts:document.querySelector('#recInv')?.outerHTML.slice(0,200),msg:document.body.innerText.slice(0,300)})));throw e}await page.waitForTimeout(2000);
 const rows=()=>page.evaluate(()=>[...document.querySelectorAll('#recPrev tbody tr')].map(r=>(r.innerText+' '+[...r.querySelectorAll('input,select')].map(i=>i.type==='checkbox'?(i.checked?'on':'off'):i.value).join(' ')).replace(/\s+/g,' ').trim()));
 // paste the exact line from the Torn log

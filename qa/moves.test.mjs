@@ -35,7 +35,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;
   else if(u.host==='tornsy.com')p='/tornsy/'+u.pathname.split('/').pop().split('?')[0]+u.search;
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
-const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
+const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text()+' @'+(m.location().lineNumber||''))});
 const rows=()=>page.evaluate(()=>{const t=document.querySelector('#trades');if(!t)return null;const tr=[...t.querySelectorAll('tbody tr')];if(tr.length===1&&tr[0].cells.length===1)return{msg:tr[0].innerText.trim()};return{rows:Object.fromEntries(tr.map(r=>[r.cells[0].innerText.trim()+' '+r.cells[1].innerText.trim(),+r.cells[2].innerText.replace(/,/g,'')]))}});
 let nav=0;async function load(label){const seen=[];await page.goto(BASE+'/repo/dashboard/index.html?n='+(++nav)+'#picks');
   const t0=Date.now();let last=null;while(Date.now()-t0<120000){const r=await rows();const s=JSON.stringify(r);if(s!==JSON.stringify(seen.at(-1)))seen.push(r);last=r;

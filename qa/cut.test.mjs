@@ -40,7 +40,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
   if(u.host==='api.torn.com')p=u.pathname+u.search;else if(u.host==='tornsy.com')p='/tornsy/'+u.pathname.split('/').pop().split('?')[0]+u.search;
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
-const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
+const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text()+' @'+(m.location().lineNumber||''))});
 await page.goto(BASE+'/repo/dashboard/index.html#picks');
 await page.waitForFunction(()=>typeof MH!=='undefined'&&MH!==null&&!!document.querySelector('#targets .card')&&document.querySelector('#trades tbody')&&!/Loading/.test(document.querySelector('#trades').innerText),null,{timeout:120000});await page.waitForTimeout(2000);
 const T=await page.evaluate(()=>({rows:[...document.querySelectorAll('#trades tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim())),cap:document.querySelector('#trades caption')?.innerText||''}));

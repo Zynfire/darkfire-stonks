@@ -17,7 +17,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
   if(u.host==='raw.githubusercontent.com'&&u.pathname.endsWith('/live/live.json'))return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({cur:ym,roi:ROI,gain:0,base:1,v:1,at:Date.now(),keyok:true})});
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
-const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
+const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text())});
 await page.goto(BASE+'/repo/dashboard/index.html#investors');await page.waitForFunction(()=>document.querySelector('tr[data-inv="NDG"]')&&__qa.IM,null,{timeout:120000});await page.waitForTimeout(2000);
 const open=async n=>{await page.evaluate(n=>document.querySelector(`tr[data-inv="${n}"]`).click(),n);await page.waitForTimeout(500)};
 await open('Darkfire');ok(await page.isHidden('#invWdAll'),'no Withdraw everything button on your own Darkfire account');

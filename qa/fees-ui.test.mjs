@@ -21,7 +21,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
   if(u.host==='raw.githubusercontent.com'&&u.pathname.endsWith('/live/live.json'))return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({cur:'2026-12',roi:0.012,gain:0,base:1,v:1,at:Date.now(),keyok:true})});
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
-const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message+' @ '+(e.stack||'').split('\n').slice(1,3).join(' ')));
+const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message+' @ '+(e.stack||'').split('\n').slice(1,3).join(' ')));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text()+' @'+JSON.stringify(m.location()))});
 await page.goto(BASE+'/repo/dashboard/index.html#investors');await page.waitForFunction(()=>document.querySelectorAll('#recInv option').length>=2,null,{timeout:120000});await page.waitForTimeout(2500);
 let fam=await page.evaluate(()=>__qa.DATA.family);ok(fam&&fam['39th']===true&&fam.NDG===true,'everyone already in the fund is marked 39th family: '+JSON.stringify(fam));
 // record a new private investor
