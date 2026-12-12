@@ -661,7 +661,7 @@ async function api(path){
 async function tornsy(ac,iv,limit){
   if(demo)return DEMO.tornsy(ac,iv);
   const r=await fetch(`https://tornsy.com/api/${encodeURIComponent(ac.toLowerCase())}?interval=${iv}${limit?'&limit='+limit:''}`);
-  const j=await r.json();return(j.data||[]).map(x=>[+x[0],+x[4],+x[5]]);
+  const j=await r.json();return(j.data||[]).map(x=>x.length>=6?[+x[0],+x[4],+x[5]]:[+x[0],+x[1],+x[2]]).filter(x=>isFinite(x[1]));  // m1 rows are [time, price, shares]; the rest are [time, open, high, low, close, shares]
 }
 function readStats(j){ // v1 object or v2 array
   const p=j.personalstats;if(!p)return null;const o={};
