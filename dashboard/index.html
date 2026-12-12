@@ -708,7 +708,7 @@ async function loadHistory(){
   if(!engP||engDay!==dayNow){setStatus('Updating forecast…');await sleep(30);buildEngine()}  // once a day, after Torn's midnight
   await loadIntra();
 }
-const WINS={'1D':['m1',1440],  // 1D: every minute, like Torn's own charts
+const WINS={'1H':['m1',60],'1D':['m5',288],  // 1H: every minute, like Torn's own charts
 '1W':['h1',168],'1M':['h4',180],'1Y':['d1',365],'All':['w1',400]};
 async function loadIntra(){
   if(sel==='fund'){

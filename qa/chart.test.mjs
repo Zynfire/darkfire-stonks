@@ -1,4 +1,4 @@
-// 1D chart: one point per minute (like Torn's own charts), for the whole fund and for one stock. Run: node qa/chart.test.mjs
+// 1H chart: one point per minute (like Torn's own charts), for the whole fund and for one stock; 1D stays every 5 minutes. Run: node qa/chart.test.mjs
 import pw from '/opt/npm-tools/node_modules/playwright/index.js';const {chromium}=pw;import fs from 'fs';import os from 'os';import path from 'path';
 import {STATE,initPrices,serve,handle} from './fake.mjs';
 const SRC=process.env.SRC||'/home/claude/darkfire-stonks',KEY='FAKEKEYFAKEKEY12',PORT=8803,BASE=`http://127.0.0.1:${PORT}`;
@@ -20,14 +20,16 @@ const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.
 const pts=()=>page.evaluate(()=>{const ps=[...document.querySelectorAll('#chart path')].map(p=>(p.getAttribute('d')||'').split(/[ML]/).length-1);return Math.max(0,...ps)});
 await page.goto(BASE+'/repo/dashboard/index.html#fund');
 await page.waitForFunction(()=>document.querySelector('#win button')&&document.querySelectorAll('#chart path').length,null,{timeout:120000});
-await page.evaluate(()=>[...document.querySelectorAll('#win button')].find(b=>b.textContent.trim()==='1D').click());await page.waitForTimeout(2500);
-ok(asked.some(a=>a==='m1:1440'),'1D asks tornsy for one-minute points, 24 hours of them ('+[...new Set(asked)].join(', ')+')');
-let n=await pts();ok(n>=1440,`whole fund, 1D: ${n} points drawn (one a minute)`);
+await page.evaluate(()=>[...document.querySelectorAll('#win button')].find(b=>b.textContent.trim()==='1H').click());await page.waitForTimeout(2500);
+ok(asked.some(a=>a==='m1:60'),'1H asks tornsy for one-minute points, the last 60 ('+[...new Set(asked)].join(', ')+')');
+ok((await page.$$eval('#win button',b=>b.map(x=>x.textContent.trim()))).join(' ')==='1H 1D 1W 1M 1Y All','range buttons: 1H 1D 1W 1M 1Y All');
+let n=await pts();ok(n>=60&&n<70,`whole fund, 1H: ${n} points drawn (one a minute)`);
 await page.evaluate(()=>document.querySelector('tbody tr.click[data-id]').click());await page.waitForTimeout(2500);
-n=await pts();const title=await page.textContent('#cTitle');ok(n>=1440&&!/Pick/.test(title),`one stock (${title.trim()}), 1D: ${n} points drawn`);
+n=await pts();const title=await page.textContent('#cTitle');ok(n>=60&&n<70&&!/Pick/.test(title),`one stock (${title.trim()}), 1H: ${n} points drawn`);
 const box=await page.locator('#chart').boundingBox();await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.waitForTimeout(300);
 const tip=await page.evaluate(()=>{const t=document.querySelector('.tip, #tip, [class*=tip]');return t?t.innerText.replace(/\s+/g,' '):''});
 ok(/\d{1,2}:\d{2}/.test(tip),'hover shows the minute: '+tip.slice(0,60));
+await page.evaluate(()=>[...document.querySelectorAll('#win button')].find(b=>b.textContent.trim()==='1D').click());await page.waitForTimeout(1500);n=await pts();ok(asked.some(a=>a==='m5:288')&&n>=288&&n<300,`1D stays every 5 minutes (${n} points)`);
 for(const w of ['1W','1M']){await page.evaluate(w=>[...document.querySelectorAll('#win button')].find(b=>b.textContent.trim()===w).click(),w);await page.waitForTimeout(1500);n=await pts();ok(n>=100,`${w} still draws (${n} points)`)}
 ok(errs.length===0,'no page errors '+errs.join(' | '));
 await br.close();srv.close();console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
