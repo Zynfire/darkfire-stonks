@@ -708,19 +708,20 @@ async function loadHistory(){
   if(!engP||engDay!==dayNow){setStatus('Updating forecast…');await sleep(30);buildEngine()}  // once a day, after Torn's midnight
   await loadIntra();
 }
-const WINS={'1D':['m5',288],'1W':['h1',168],'1M':['h4',180],'1Y':['d1',365],'All':['w1',400]};
+const WINS={'1D':['m1',1440],  // 1D: every minute, like Torn's own charts
+'1W':['h1',168],'1M':['h4',180],'1Y':['d1',365],'All':['w1',400]};
 async function loadIntra(){
   if(sel==='fund'){
     const[iv,n]=WINS[win];if(iv==='d1'||iv==='w1'){intra={ac:'fund',w:win,d:[]};return}
     const H=holdings(),ser={};
-    await Promise.all(H.map(async h=>{try{ser[h.ac]=(await tornsy(h.ac,iv)).slice(-n)}catch(e){ser[h.ac]=[]}}));
+    await Promise.all(H.map(async h=>{try{ser[h.ac]=(await tornsy(h.ac,iv,n)).slice(-n)}catch(e){ser[h.ac]=[]}}));
     const ts=[...new Set(Object.values(ser).flatMap(r=>r.map(x=>x[0])))].sort((a,b)=>a-b),idx={},last={};
     const d=[];for(const t of ts){let v=0,ok=true;for(const h of H){const r=ser[h.ac]||[];let i=idx[h.ac]||0;while(i<r.length&&r[i][0]<=t){last[h.ac]=r[i][1];i++}idx[h.ac]=i;if(last[h.ac]==null){ok=false;break}v+=h.sh*last[h.ac]}if(ok)d.push([t,v])}
     intra={ac:'fund',w:win,d};return;
   }
   const m=market[sel];if(!m){intra=null;return}
   const[iv,n]=WINS[win];
-  try{const d=iv==='d1'?(d1.d[m.acronym]||[]):await tornsy(m.acronym,iv);intra={ac:m.acronym,w:win,d:d.slice(-n)}}catch(e){intra={ac:m.acronym,w:win,d:[]}}
+  try{const d=iv==='d1'?(d1.d[m.acronym]||[]):await tornsy(m.acronym,iv,n);intra={ac:m.acronym,w:win,d:d.slice(-n)}}catch(e){intra={ac:m.acronym,w:win,d:[]}}
 }
 function pickDefault(){
   const h=holdings();if(h[0])return h[0].id+'';

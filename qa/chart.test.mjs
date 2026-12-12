@@ -1,0 +1,33 @@
+// 1D chart: one point per minute (like Torn's own charts), for the whole fund and for one stock. Run: node qa/chart.test.mjs
+import pw from '/opt/npm-tools/node_modules/playwright/index.js';const {chromium}=pw;import fs from 'fs';import os from 'os';import path from 'path';
+import {STATE,initPrices,serve,handle} from './fake.mjs';
+const SRC=process.env.SRC||'/home/claude/darkfire-stonks',KEY='FAKEKEYFAKEKEY12',PORT=8803,BASE=`http://127.0.0.1:${PORT}`;
+const repo=fs.mkdtempSync(path.join(os.tmpdir(),'qa-'));for(const f of ['dashboard/index.html','.github/scripts/fundcore.js'])fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true}),fs.copyFileSync(path.join(SRC,f),path.join(repo,f));
+fs.mkdirSync(path.join(repo,'investors'),{recursive:true});STATE.repo=repo;initPrices();STATE.holdings={ELT:9e8,IIL:1.4e9,PTS:3e9};
+const srv=await serve(PORT);let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
+const NOWM=Math.floor(Date.now()/6e4)*60,asked=[];
+const minuteFeed=(ac,iv,limit)=>{const step={m1:60,m5:300,h1:3600,h4:14400,w1:604800}[iv]||86400,n=Math.min(+limit||1000,2000),p=STATE.prices[ac.toUpperCase()]||100;
+  return{data:Array.from({length:n},(_,i)=>{const t=NOWM-(n-1-i)*step,v=p*(1+0.002*Math.sin(i/37)+0.001*Math.sin(i/5));return[t,v,v,v,v,1e6]})}};
+const br=await chromium.launch();const ctx=await br.newContext({viewport:{width:1300,height:900}});
+await ctx.addInitScript(k=>{try{if(!localStorage.getItem('tst_key'))localStorage.setItem('tst_key',JSON.stringify(k))}catch(e){}},KEY);
+await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;if(u.host==='127.0.0.1:'+PORT)return r.continue();
+  if(u.host==='tornsy.com'){const iv=u.searchParams.get('interval');if(iv&&iv!=='d1'){asked.push(iv+':'+u.searchParams.get('limit'));return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(minuteFeed(u.pathname.split('/').pop(),iv,u.searchParams.get('limit')))})}
+    p='/tornsy/'+u.pathname.split('/').pop()+u.search}
+  else if(u.host==='api.torn.com')p=u.pathname+u.search;
+  else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
+  if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
+const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text())});
+const pts=()=>page.evaluate(()=>{const ps=[...document.querySelectorAll('#chart path')].map(p=>(p.getAttribute('d')||'').split(/[ML]/).length-1);return Math.max(0,...ps)});
+await page.goto(BASE+'/repo/dashboard/index.html#fund');
+await page.waitForFunction(()=>document.querySelector('#win button')&&document.querySelectorAll('#chart path').length,null,{timeout:120000});
+await page.evaluate(()=>[...document.querySelectorAll('#win button')].find(b=>b.textContent.trim()==='1D').click());await page.waitForTimeout(2500);
+ok(asked.some(a=>a==='m1:1440'),'1D asks tornsy for one-minute points, 24 hours of them ('+[...new Set(asked)].join(', ')+')');
+let n=await pts();ok(n>=1440,`whole fund, 1D: ${n} points drawn (one a minute)`);
+await page.evaluate(()=>document.querySelector('tbody tr.click[data-id]').click());await page.waitForTimeout(2500);
+n=await pts();const title=await page.textContent('#cTitle');ok(n>=1440&&!/Pick/.test(title),`one stock (${title.trim()}), 1D: ${n} points drawn`);
+const box=await page.locator('#chart').boundingBox();await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.waitForTimeout(300);
+const tip=await page.evaluate(()=>{const t=document.querySelector('.tip, #tip, [class*=tip]');return t?t.innerText.replace(/\s+/g,' '):''});
+ok(/\d{1,2}:\d{2}/.test(tip),'hover shows the minute: '+tip.slice(0,60));
+for(const w of ['1W','1M']){await page.evaluate(w=>[...document.querySelectorAll('#win button')].find(b=>b.textContent.trim()===w).click(),w);await page.waitForTimeout(1500);n=await pts();ok(n>=100,`${w} still draws (${n} points)`)}
+ok(errs.length===0,'no page errors '+errs.join(' | '));
+await br.close();srv.close();console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);

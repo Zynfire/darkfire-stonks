@@ -4,6 +4,6 @@
 cd "$(dirname "$0")";fail=0;mkdir -p /tmp/qa-logs
 run(){ for t in "$@"; do (timeout 1500 node $t.test.mjs > /tmp/qa-logs/$t.log 2>&1; echo $? > /tmp/qa-logs/$t.rc) & done; wait; }
 run fees fees-ui moves preview record
-run dividends drag-dash drag cut wdall spare
-for t in fees fees-ui moves preview record dividends drag-dash drag cut wdall spare; do rc=$(cat /tmp/qa-logs/$t.rc);if [ "$rc" = "0" ];then echo "PASS $t";else echo "FAIL $t";grep FAIL /tmp/qa-logs/$t.log|head -5;fail=1;fi;done
+run dividends drag-dash drag cut wdall spare chart
+for t in fees fees-ui moves preview record dividends drag-dash drag cut wdall spare chart; do rc=$(cat /tmp/qa-logs/$t.rc);if [ "$rc" = "0" ];then echo "PASS $t";else echo "FAIL $t";grep FAIL /tmp/qa-logs/$t.log|head -5;fail=1;fi;done
 exit $fail
