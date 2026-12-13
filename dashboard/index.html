@@ -500,6 +500,11 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <label for="keyIn" class="note">Key</label>
   <input id="keyIn" type="password" autocomplete="off" spellcheck="false" maxlength="32">
   <div class="row"><button class="btn pri" id="save">Save and connect</button><button class="btn" id="demoBtn">Try sample data</button><button class="btn" id="clear">Forget key</button><span class="sp"></span><button class="btn" id="close">Close</button></div>
+  <h2 style="margin-top:18px">Trade log key</h2>
+  <p class="note" style="margin-top:0">A second key, only for reading your stock trades from your Torn log (a Custom key with User: log, stocks and Torn: stocks). The key above stays as it is: your locked records depend on it. Saved only in this browser and sent only to api.torn.com.</p>
+  <label for="logKeyIn" class="note">Key</label>
+  <input id="logKeyIn" type="password" autocomplete="off" spellcheck="false" maxlength="32">
+  <div class="row"><button class="btn pri" id="logSave">Save and check</button><button class="btn" id="logClear">Forget it</button><span class="note" id="logMsg" role="status"></span></div>
 </dialog>
 <textarea class="copy" id="clip" aria-hidden="true"></textarea>
 
@@ -1988,7 +1993,16 @@ function route(){const was=typeof view==='undefined'?null:view;
 $('#custBtn').onclick=openCustom;$('#custClose').onclick=()=>$('#custDlg').close();$('#custReset').onclick=resetLayout;
 $('#shareCopy').onclick=()=>showMsg(copyText($('#shareUrl').textContent)?'Investor page link copied.':'Copy was blocked by the browser.',false);
 const dlg=$('#dlg');
-$('#keyBtn').onclick=()=>{$('#keyIn').value=key;dlg.showModal()};
+$('#keyBtn').onclick=()=>{$('#keyIn').value=key;$('#logKeyIn').value=logKey?'••••••••••••••••':'';$('#logMsg').textContent=logKey?'Saved.':'';dlg.showModal()};
+// trade log key: a separate key that can read the Torn log (stock buys and sells). Never replaces the main key, which unlocks the records.
+let logKey=LS.get('tst_logkey','');
+async function checkLogKey(k){const r=await fetch(`https://api.torn.com/v2/user/log?limit=100&key=${encodeURIComponent(k)}`).then(r=>r.json());
+  if(r.error)return{ok:false,msg:'Torn says: '+(r.error.error||r.error.code)};
+  const L=r.log||[],st=L.filter(l=>/stock/i.test((l.details&&(l.details.title+' '+l.details.category))||''));
+  return{ok:true,msg:`Works. Read ${L.length} recent log entries${st.length?`, ${st.length} of them stock trades`:''}.`}}
+$('#logSave').onclick=async()=>{const v=$('#logKeyIn').value.trim();if(!v||v.startsWith('•'))return;$('#logMsg').textContent='Checking…';
+  try{const c=await checkLogKey(v);if(c.ok){logKey=v;LS.set('tst_logkey',v);$('#logKeyIn').value='••••••••••••••••'}$('#logMsg').textContent=c.msg}catch(e){$('#logMsg').textContent='Could not reach Torn: '+e.message}};
+$('#logClear').onclick=()=>{logKey='';LS.set('tst_logkey','');$('#logKeyIn').value='';$('#logMsg').textContent='Forgotten.'};
 $('#close').onclick=()=>dlg.close();
 $('#save').onclick=()=>{key=$('#keyIn').value.trim();LS.set('tst_key',key);demo=false;d1=LS.get('tst_d1v5',{t:0,d:{}});engP=null;psCache=LS.get('tst_ps',{});dlg.close();refresh().then(route)};
 $('#clear').onclick=()=>{key='';LS.set('tst_key','');$('#keyIn').value='';demo=false;market={};mine=null;render();setStatus('Add your API key to start','off');dlg.close()};
