@@ -20,6 +20,7 @@ export function handle(u){ // u: URL object; returns [status, body, type]
   if(p.startsWith('/torn/'))return[200,'{}','application/json'];
   if(p.startsWith('/user/')&&u.search.includes('selections=stocks'))return[200,JSON.stringify(user()),'application/json'];
   if(p==='/v2/user/log'&&STATE.logDown)return[200,JSON.stringify({error:{code:17,error:'Backend error occurred, please try again'}}),'application/json'];
+  if(p==='/v2/user/log'&&(u.searchParams.get('log')||'').split(',').filter(Boolean).length>10)return[200,JSON.stringify({log:[],_metadata:{links:{prev:null,next:null}}}),'application/json'];  // like Torn: more than 10 types silently returns nothing
   if(p==='/v2/user/log'){const types=(u.searchParams.get('log')||'').split(',').filter(Boolean).map(Number),from=+u.searchParams.get('from')||0;
     const L=STATE.log.filter(l=>(!types.length||types.includes(l.details.id))&&l.timestamp>=from).sort((a,b)=>b.timestamp-a.timestamp).slice(0,100);return[200,JSON.stringify({log:L,_metadata:{links:{prev:null,next:null}}}),'application/json']}
   if(p.startsWith('/user/')&&u.search.includes('selections=basic')){const id=p.split('/')[2];return[200,JSON.stringify({player_id:+id,name:STATE.names[id]||('Player'+id)}),'application/json']}

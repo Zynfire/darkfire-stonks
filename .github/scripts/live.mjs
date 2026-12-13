@@ -3,7 +3,9 @@
 import fs from 'fs';
 const KEY=process.env.TORN_KEY,BASE=process.env.TORN_BASE||'https://api.torn.com/',LOGKEY=process.env.TORN_LOG_KEY||'';
 // Torn log reader (needs a Full Access key, TORN_LOG_KEY). Newest first; follows "prev" links back to `from`. null if the log can't be read.
-async function logSince(types,from){if(!LOGKEY)return null;const out=[];let url=`${BASE}v2/user/log?log=${types}&from=${Math.floor(from)}&limit=100&key=${LOGKEY}`;
+// Torn reads at most 10 log types per request, and silently returns nothing for more, so longer lists are read in groups of 10
+async function logSince(types,from){const T=String(types).split(',');if(T.length>10){const out=[];for(let i=0;i<T.length;i+=10){const r=await logSince1(T.slice(i,i+10).join(','),from);if(!r)return null;out.push(...r)}return out.sort((a,b)=>b.timestamp-a.timestamp)}return logSince1(types,from)}
+async function logSince1(types,from){if(!LOGKEY)return null;const out=[];let url=`${BASE}v2/user/log?log=${types}&from=${Math.floor(from)}&limit=100&key=${LOGKEY}`;
   for(let i=0;i<80&&url;i++){let j;try{j=await (await fetch(url)).json()}catch(e){return null}if(j.error){console.log('log: Torn error '+j.error.code);return null}
     const L=j.log||[];out.push(...L);if(L.length<100||L.at(-1).timestamp<from)return out.filter(l=>l.timestamp>=from);const p=j._metadata&&j._metadata.links&&j._metadata.links.prev;url=p?p+'&key='+LOGKEY:null}
   if(url){console.log('log: more pages than one round can read; trying again next round');return null}  // never treat a partial read as complete
@@ -104,14 +106,17 @@ if(V==null){V=await tradingCost();
           booked.push(...use)}
         if(Math.abs(a)>=1)console.log(`cash book: ${a>0?'sold':'bought'} ${Math.round(Math.abs(a)/1e6)}m net${LG?' (exact, from the log)':''}`)}
       else if(LG)booked.push(...T.filter(x=>x.ts<=cut));  // first round or dividend list changed: start from here
+      if(LG&&!FL.filled){const m0=Math.floor(Date.UTC(+F.cur.slice(0,4),+F.cur.slice(5)-1,1)/1e3),cut0=(FL.at||cut)-120,H=await logSince('5510,5511',m0);
+        if(H){const have=new Set((FL.trades||[]).map(t=>t[0]+'|'+t[3]+'|'+t[4])),old=H.filter(l=>l.timestamp<cut0&&!booked.some(x=>x.id===l.id)&&!have.has(l.timestamp+'|'+(+l.data.amount||0)+'|'+(+l.data.worth||0))).map(l=>[l.timestamp,SNAP.acr[l.data.stock],l.details.id===5510?1:-1,+l.data.amount||0,+l.data.worth||0,+l.data.fees||0,null]);
+          FL.trades=(FL.trades||[]).concat(old).sort((a,b)=>a[0]-b[0]);console.log(`log: filled in ${old.length} earlier trades this month (shown on Trades and fees; their cash was already counted)`);FL.filled=1}}
       if(LG){FL.trades=(FL.trades||[]).concat(booked.map(x=>[x.ts,x.ac,x.buy?1:-1,x.n,x.w,x.fee,x.fund]));FL.seenT=[...(FL.seenT||[]),...booked.map(x=>[x.id,x.ts])].filter(x=>x[1]>=Math.min(pend??Infinity,cut)-900);FL.logOk=Math.floor(now)}
       FL.pend=pend;FL.hold=nHold;FL.tot=nTot;FL.res=SNAP.res;FL.at=cut}
     // money in and out of your Torn account (for the dashboard to offer as deposits/payouts to confirm) and dividends paid by your stocks
-    if(LOGKEY){const m0=FL.mAt?FL.mAt-120:Math.floor(now)-35*86400,M=await logSince('4810,4800,4441,4440,5530,5531,5532,5533,5534,5535,5536,5537',m0-5);
-      if(M){const sm=new Set((FL.seenM||[]).map(x=>Array.isArray(x)?x[0]:x)),add=M.filter(l=>!sm.has(l.id));
+    if(LOGKEY){const m0=FL.mAt&&FL.mFilled?FL.mAt-120:Math.floor(now)-35*86400,M=await logSince('4810,4800,4441,4440,5530,5531,5532,5533,5534,5535,5536,5537',m0-5);
+      if(M){const sm=new Set([...(FL.mFilled?(FL.seenM||[]).map(x=>Array.isArray(x)?x[0]:x):[]),...(FL.money||[]).map(m=>m.id)]),sd=new Set((FL.divs||[]).map(d=>d.ts+'|'+d.ac+'|'+d.what)),add=M.filter(l=>!sm.has(l.id)&&!(l.details.id>=5530&&sd.has(l.timestamp+'|'+SNAP.acr[l.data.stock]+'|'+l.details.title.replace('Stock special ',''))));
         FL.money=(FL.money||[]).concat(add.filter(l=>l.details.id<5000&&(+l.data.money||0)>0).map(l=>({id:l.id,ts:l.timestamp,dir:l.details.id===4810||l.details.id===4441?1:-1,via:l.details.id>=4440&&l.details.id<=4441?'trade':'send',amt:+l.data.money,who:+(l.data.sender||l.data.receiver||l.data.user)||0,msg:l.data.message||'',tid:l.data.parsed_trade_id||null})));
         FL.divs=(FL.divs||[]).concat(add.filter(l=>l.details.id>=5530).map(l=>({ts:l.timestamp,ac:SNAP.acr[l.data.stock],what:l.details.title.replace('Stock special ',''),money:+l.data.money||0,items:l.data.item||null,points:+l.data.points||0})));
-        FL.seenM=[...(FL.seenM||[]).filter(Array.isArray),...add.map(l=>[l.id,l.timestamp])].filter(x=>x[1]>=Math.floor(now)-900);FL.mAt=Math.floor(now)}}
+        FL.seenM=[...(FL.seenM||[]).filter(Array.isArray),...add.map(l=>[l.id,l.timestamp])].filter(x=>x[1]>=Math.floor(now)-900);FL.mAt=Math.floor(now);FL.mFilled=1}}
     // names for the players in the money list (looked up once each)
     if(LOGKEY&&FL.money){FL.names=FL.names||{};for(const w of [...new Set(FL.money.map(m=>m.who))].filter(w=>w&&!FL.names[w]).slice(0,5)){try{const j=await api(`user/${w}?selections=basic`);if(j.name)FL.names[w]=j.name}catch(e){}}}
     const keep=Math.floor(now)-62*86400;if(FL.trades)FL.trades=FL.trades.filter(t=>t[0]>=keep);if(FL.money)FL.money=FL.money.filter(t=>t.ts>=keep);if(FL.divs)FL.divs=FL.divs.filter(t=>t.ts>=keep);

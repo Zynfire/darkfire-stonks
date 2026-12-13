@@ -19,6 +19,8 @@ const srv=await serve(PORT);
 const job=async(logKey=true)=>{const o=await run('node',['.github/scripts/live.mjs'],{cwd:repo,env:{...process.env,TORN_KEY:KEY,TORN_LOG_KEY:logKey?'LOGKEYLOGKEYLOG1':'',TORN_BASE:BASE+'/',LIVE_RAW:BASE+'/nolive/',GITHUB_REPOSITORY:'x/y'},timeout:120000}).catch(e=>{console.log('JOB FAILED',e.stdout,e.stderr);throw e});if(!fs.existsSync(path.join(repo,'out/flows.json')))console.log('JOB OUT:',o.stdout,o.stderr);
   const FL=await FC.unlock(JSON.parse(fs.readFileSync(path.join(repo,'out/flows.json'),'utf8')),KEY),D=await FC.unlock(JSON.parse(fs.readFileSync(path.join(repo,'investors/records.json'),'utf8')),KEY);
   const cb=FC.cashBook(D,FL,Date.now()/1e3);return{FL,tops:cb.tx.reduce((a,t)=>a+t.amt,0),cash:cb.cash,L:JSON.parse(fs.readFileSync(path.join(repo,'out/live.json'),'utf8')),out:o.stdout}};
+// a trade earlier this month, before the job had the log key: shown on Trades and fees once the key is there, but its cash isn't counted again
+const early=Math.floor(Date.now()/1e3)-6*3600;trade(true,'IIL',1000,early);
 let J=await job();ok(J.FL.start>0&&J.tops===0,'first round: starts the cash book');
 // 1. a switch at the trade's real prices; by the job's next round the market has moved 2%: the cash book must use the log's prices, not the minute's
 const now=Math.floor(Date.now()/1e3),se=Math.round(50e9/STATE.prices.ELT);
@@ -26,7 +28,7 @@ const got=trade(false,'ELT',se,now),feeE=Math.ceil(got*.001),nb=Math.round((got-
 const exact=cost-(got-feeE);STATE.prices.ELT*=1.02;STATE.prices.IIL*=0.98;J=await job();
 ok(Math.abs(J.tops-exact)<2,`switch with ~3b of his own: top-up ${B(J.tops)} = exactly what the log says (${B(exact)}), not the moved prices`);
 ok(/exact, from the log/.test(J.out),'  the job says it used the log');
-ok(J.FL.trades&&J.FL.trades.length===2&&J.FL.trades.some(t=>t[1]==='ELT'&&t[2]===-1&&t[5]===feeE)&&J.FL.trades.some(t=>t[1]==='IIL'&&t[2]===1),'  both trades kept, with the exact sell fee: '+JSON.stringify(J.FL.trades&&J.FL.trades.map(t=>t.slice(1))));
+ok(J.FL.trades&&J.FL.trades.length===3&&J.FL.trades.some(x=>x[0]===early&&x[6]===null)&&J.FL.trades.some(t=>t[1]==='ELT'&&t[2]===-1&&t[5]===feeE)&&J.FL.trades.some(t=>t[1]==='IIL'&&t[2]===1),'  both trades kept, with the exact sell fee, plus the earlier trade filled in for the fees panel only: '+JSON.stringify(J.FL.trades&&J.FL.trades.map(t=>t.slice(1))));
 // 2. buying dividend shares up to the kept amount isn't fund money
 const dv=Object.keys(RES0).find(a=>RES0[a]>1e5&&STATE.prices[a]);trade(false,dv,100000,Math.floor(Date.now()/1e3));let t0=J.tops;J=await job();
 trade(true,dv,100000,Math.floor(Date.now()/1e3));J=await job();ok(Math.abs(J.tops-t0)<1&&Math.abs(J.cash-(J.cash))<1,`selling and buying back ${dv} dividend shares (below the kept amount) is not fund money: top-ups still ${B(J.tops)}`);
@@ -50,8 +52,14 @@ J=await job();
 ok(J.FL.money&&J.FL.money.length===5&&J.FL.money.filter(m=>m.dir>0).length===4,`money in/out kept: ${J.FL.money&&J.FL.money.map(m=>(m.dir>0?'+':'-')+B(m.amt)+' '+m.via).join(', ')}`);
 ok(J.FL.names&&J.FL.names[2029519]==='JDWV'&&J.FL.names[2199593]==='NDG','  player names looked up: '+JSON.stringify(J.FL.names));
 ok(J.FL.divs&&J.FL.divs.length===2&&J.FL.divs.some(d=>d.money===12000000),'  dividends kept: '+JSON.stringify(J.FL.divs));
-J=await job();ok(J.FL.money.length===5&&J.FL.trades.length===8&&J.FL.divs.length===2,`a second round doesn't count anything twice (${J.FL.money.length} money, ${J.FL.trades.length} trades, ${J.FL.divs.length} dividends)`);
+J=await job();ok(J.FL.money.length===5&&J.FL.trades.length===9&&J.FL.divs.length===2,`a second round doesn't count anything twice (${J.FL.money.length} money, ${J.FL.trades.length} trades, ${J.FL.divs.length} dividends)`);
 // 4. without the log key the job still works (minute prices)
+// upgrade from the first version: logOk and mAt already set but nothing filled in. The fix fills in the month once, without duplicates
+{const FF=path.join(repo,'flows-state.json');if(fs.existsSync(FF)){const S=JSON.parse(fs.readFileSync(FF,'utf8'));const nT=J.FL.trades.length,nM=J.FL.money.length,nD=J.FL.divs.length;
+  delete S.filled;delete S.mFilled;S.money=S.money.slice(0,1);S.divs=[];S.trades=S.trades.filter(x=>x[0]!==early);fs.writeFileSync(FF,JSON.stringify(S));
+  J=await job();ok(J.FL.trades.length===nT&&J.FL.money.length===nM&&J.FL.divs.length===nD,`upgrade: the month is filled in once, nothing twice (${J.FL.trades.length}/${nT} trades, ${J.FL.money.length}/${nM} money, ${J.FL.divs.length}/${nD} dividends)`);
+  const t0=J.tops;J=await job();ok(J.FL.trades.length===nT&&J.FL.money.length===nM&&J.tops===t0,'  and the next round adds nothing and books no cash')}
+ else ok(false,'flows-state.json not where expected')}
 const J2=await job(false);ok(J2.L&&J2.L.roi!=null,'no log key: the job still runs and publishes');
 // ---- the dashboard ----
 fs.writeFileSync(path.join(repo,'investors/records.json'),fs.readFileSync(path.join(repo,'investors/records.json')));
