@@ -1,7 +1,12 @@
 // Works out the fund's return so far this month from Torn's live stock stats, every few minutes.
 // Writes out/live.json (published to the "live" branch). When a month has ended, closes it in investors/data.json.
 import fs from 'fs';
-const KEY=process.env.TORN_KEY,BASE=process.env.TORN_BASE||'https://api.torn.com/';
+const KEY=process.env.TORN_KEY,BASE=process.env.TORN_BASE||'https://api.torn.com/',LOGKEY=process.env.TORN_LOG_KEY||'';
+// Torn log reader (needs a Full Access key, TORN_LOG_KEY). Newest first; follows "prev" links back to `from`. null if the log can't be read.
+async function logSince(types,from){if(!LOGKEY)return null;const out=[];let url=`${BASE}v2/user/log?log=${types}&from=${Math.floor(from)}&limit=100&key=${LOGKEY}`;
+  for(let i=0;i<20&&url;i++){let j;try{j=await (await fetch(url)).json()}catch(e){return null}if(j.error){console.log('log: Torn error '+j.error.code);return null}
+    const L=j.log||[];out.push(...L);if(L.length<100)break;const p=j._metadata&&j._metadata.links&&j._metadata.links.prev;url=p?p+'&key='+LOGKEY:null}
+  return out.filter(l=>l.timestamp>=from)}
 if(!KEY){console.log('No TORN_KEY secret set yet; nothing to do.');process.exit(0)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function api(q){
@@ -34,10 +39,10 @@ async function tradingCost(){
   try{const dir=['dashboard',...fs.readdirSync('.').filter(d=>d.startsWith('fund-'))].find(d=>fs.existsSync(d+'/index.html'));
     const RES=(D&&D.settings&&D.settings.tst_res&&D.settings.tst_res.v)||JSON.parse(fs.readFileSync(dir+'/index.html','utf8').match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));  // the dividend list Evan keeps on the dashboard (synced), else the built-in one
     const mk=(await api('torn/?selections=stocks')).stocks,mine=(await api('user/?selections=stocks')).stocks||{};let c=0;const hold={},px={};
-    for(const m of Object.values(mk))px[m.acronym]=+m.current_price||0;
+    const acr={};for(const m of Object.values(mk)){px[m.acronym]=+m.current_price||0;acr[m.stock_id]=m.acronym}
     for(const s of Object.values(mine)){const m=mk[s.stock_id];if(!m)continue;const tot=+s.total_shares||0,trd=Math.max(0,tot-(RES[m.acronym]||0));
       c+=trd*(+m.current_price||0);if(trd>0)hold[m.acronym]=trd}
-    SNAP={hold,px,res:JSON.stringify(RES)};return c}catch(e){console.log('Could not read holdings: '+e.message);return null}
+    SNAP={hold,px,acr,res:JSON.stringify(RES)};return c}catch(e){console.log('Could not read holdings: '+e.message);return null}
 }
 async function savedValue(ym,after){ // value saved just before midnight: this runner's file, or the last published figures
   try{const st=JSON.parse(fs.readFileSync('nav-state.json','utf8'));if(st.ym===ym&&st.at>=after)return st.v}catch(e){}
@@ -73,11 +78,27 @@ let V=null;
 if(ended)V=await savedValue(F.cur,mEnd-1800);
 if(V==null){V=await tradingCost();
   // the cash book: any change in the trading shares since last round is money moving (a buy takes cash, a sale brings it in after the 0.1% fee)
+  // With the log key, each share change is priced at what the trades in the log really cost or paid (after Torn's actual fee); without it, at this minute's price.
   if(V!=null&&FL&&SNAP&&!ended){
+    const from=FL.at||Math.floor(now)-120,LG=FL.hold?await logSince('5510,5511',from-120):null,seen=new Set(FL.seenT||[]);
+    const T=(LG||[]).filter(l=>!seen.has(l.id)).map(l=>({id:l.id,ts:l.timestamp,ac:SNAP.acr[l.data.stock],buy:l.details.id===5510,n:+l.data.amount||0,w:+l.data.worth||0,fee:+l.data.fees||0}));
     if(FL.hold&&FL.res===SNAP.res){let a=0;const ks=new Set([...Object.keys(FL.hold),...Object.keys(SNAP.hold)]);
-      for(const k of ks){const d=(SNAP.hold[k]||0)-(FL.hold[k]||0),p=SNAP.px[k]||0;if(d>0)a-=d*p;else if(d<0)a+=-d*p*.999}
-      if(Math.abs(a)>=1){FL.flows.push([Math.floor(now),Math.round(a)]);console.log(`cash book: ${a>0?'sold':'bought'} ${Math.round(Math.abs(a)/1e6)}m net`)}}
-    FL.hold=SNAP.hold;FL.res=SNAP.res;fs.writeFileSync(FLF,JSON.stringify(FL))}
+      for(const k of ks){const d=(SNAP.hold[k]||0)-(FL.hold[k]||0);if(!d)continue;const t=T.filter(x=>x.ac===k&&x.buy===(d>0)),N=t.reduce((s,x)=>s+x.n,0);
+        if(d>0)a-=d*(N?t.reduce((s,x)=>s+x.w,0)/N:SNAP.px[k]||0);
+        else a+=-d*(N?t.reduce((s,x)=>s+x.w-x.fee,0)/N:(SNAP.px[k]||0)*.999)}
+      if(Math.abs(a)>=1){FL.flows.push([Math.floor(now),Math.round(a)]);console.log(`cash book: ${a>0?'sold':'bought'} ${Math.round(Math.abs(a)/1e6)}m net${LG?' (exact, from the log)':''}`)}}
+    if(LG){FL.trades=(FL.trades||[]).concat(T.map(x=>[x.ts,x.ac,x.buy?1:-1,x.n,x.w,x.fee]));FL.seenT=[...T.map(x=>x.id),...(FL.seenT||[])].slice(0,300);FL.logOk=Math.floor(now)}
+    FL.hold=SNAP.hold;FL.res=SNAP.res;FL.at=Math.floor(now);
+    // money in and out of your Torn account (for the dashboard to offer as deposits/payouts to confirm) and dividends paid by your stocks
+    if(LOGKEY){const m0=FL.mAt?FL.mAt-120:Math.floor(now)-35*86400,M=await logSince('4810,4800,4441,4440,5530,5531,5532,5533,5534,5535,5536,5537',m0-5);
+      if(M){const sm=new Set(FL.seenM||[]),add=M.filter(l=>!sm.has(l.id));
+        FL.money=(FL.money||[]).concat(add.filter(l=>l.details.id<5000&&(+l.data.money||0)>0).map(l=>({id:l.id,ts:l.timestamp,dir:l.details.id===4810||l.details.id===4441?1:-1,via:l.details.id>=4440&&l.details.id<=4441?'trade':'send',amt:+l.data.money,who:+(l.data.sender||l.data.receiver||l.data.user)||0,msg:l.data.message||''})));
+        FL.divs=(FL.divs||[]).concat(add.filter(l=>l.details.id>=5530).map(l=>({ts:l.timestamp,ac:SNAP.acr[l.data.stock],what:l.details.title.replace('Stock special ',''),money:+l.data.money||0,items:l.data.item||null,points:+l.data.points||0})));
+        FL.seenM=[...add.map(l=>l.id),...(FL.seenM||[])].slice(0,500);FL.mAt=Math.floor(now)}}
+    // names for the players in the money list (looked up once each)
+    if(LOGKEY&&FL.money){FL.names=FL.names||{};for(const w of [...new Set(FL.money.map(m=>m.who))].filter(w=>w&&!FL.names[w]).slice(0,5)){try{const j=await api(`user/${w}?selections=basic`);if(j.name)FL.names[w]=j.name}catch(e){}}}
+    const keep=Math.floor(now)-62*86400;if(FL.trades)FL.trades=FL.trades.filter(t=>t[0]>=keep);if(FL.money)FL.money=FL.money.filter(t=>t.ts>=keep);if(FL.divs)FL.divs=FL.divs.filter(t=>t.ts>=keep);
+    fs.writeFileSync(FLF,JSON.stringify(FL))}
   if(V!=null&&FL){const cb=FUNDCORE.cashBook(D,FL,now);D.autoTx=cb.tx;V+=cb.cash;CASH=cb.cash}
   if(V!=null&&!ended)fs.writeFileSync('nav-state.json',JSON.stringify({ym:F.cur,v:V,at:now}))}
 if(V==null){console.log('Could not value the fund this round');process.exit(0)}

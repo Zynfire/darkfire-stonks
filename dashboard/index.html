@@ -343,15 +343,19 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
       <div id="pvSplit" style="margin-top:12px"></div></div>
     <p class="note" id="pvNote">Worked out every 20 minutes with the same forecast and rules as tonight's real moves, as if today closed at the current prices. <b>Steady</b> moves have pointed the same way for 3 hours or more, so they're safe to make early: tonight's real moves are measured from today's plan, so anything you do early just comes off tonight's list (nothing is done twice). Moves that aren't steady may change before tonight; leave them for the real list.</p>
   </div>
-  <div class="panel" data-pid="p-trades" data-title="What to do today">
-    <div class="tools"><h2 style="margin:0">What to do today</h2><span class="sp"></span>
-      <label class="note" style="margin:0" for="cash" title="Money set aside for this strategy that isn't in stocks yet, for example new deposits sitting in your vault">Cash to invest (not in stocks yet)</label><input id="cash" inputmode="numeric" style="width:180px;text-align:right" placeholder="0"></div>
-    <ol class="steps"><li><b>Sell</b> the red rows in Moves above (only shares above your dividend chunks are ever sold).</li><li><b>Buy</b> the green rows with the money that frees up, plus any cash you entered.</li><li><b>Check once a day.</b> A new set of moves comes out shortly after Torn's midnight (TCT), based on the day's closing prices, and stays the same all day.</li></ol>
-    <p class="note" style="margin:-4px 0 12px">"Cash to invest" is money set aside for this strategy that isn't in stocks yet, like new deposits sitting in your vault. Leave it at 0 if everything is already invested.</p>
+  <div class="panel" data-pid="p-trades" data-title="Today's targets">
+    <h2>Today's targets</h2>
+    <p class="note" style="margin-top:0">Where the model wants the trading pool, stock by stock. The pool is your shares above the dividend chunks plus any fund cash not in stocks yet (from the cash book, so nothing to type in).</p>
     <div class="kpis" id="poolK" style="margin-bottom:12px"></div>
     <div class="cards" id="targets"></div>
   </div>
   <div class="panel" data-pid="m-hold" data-title="Your trading holdings" id="holdP" hidden><h2>Your trading holdings</h2><div class="scroll"><table id="hold"></table></div></div>
+  <div class="panel" data-pid="p-costs" data-title="Trades and fees">
+    <h2>Trades and fees</h2>
+    <div class="kpis" id="costK" style="margin-bottom:12px"></div>
+    <div class="scroll"><table id="costT"></table></div>
+    <p class="note" id="costNote">From your Torn log: every stock sale and purchase, with the exact sell fee Torn charged.</p>
+  </div>
   <div class="panel" data-pid="p-hist" data-title="Move history">
     <h2>Move history</h2>
     <div class="kpis" id="mhK" style="margin-bottom:12px"></div>
@@ -426,7 +430,8 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   </div>
   <div class="panel" data-pid="inv-rec" data-title="Record deposits and withdrawals">
     <h2>Record deposits and withdrawals</h2>
-    <p class="note" style="margin-top:0">Paste lines from your Torn log, or add a screenshot of a trade, any time during the month. Buys count as deposits and sells as withdrawals, with the sell fee taken from that investor's balance. Money sent to you counts as a deposit; money you send counts as a withdrawal, and the 0.1% sell fee on the shares sold to pay it is added to it automatically (so send the investor the amount they asked for minus 0.1%). Deposits made on the 1st (Torn time) earn that month; deposits made after the 1st start earning on the 1st of the next month, and the fund's return on that money until then goes to Darkfire.</p>
+    <div id="logInbox"></div>
+    <p class="note" style="margin-top:0">Or paste lines from your Torn log, or add a screenshot of a trade. Money in is a deposit; money out is a withdrawal, and the 0.1% sell fee on the shares sold to pay it is added automatically (so send the amount asked for minus 0.1%). Money added after the 1st starts earning next month. Your own spare change in trades is counted automatically.</p>
     <div class="inputs"><label>Investor<select id="recInv"></select></label><label id="recShellW" hidden>39th shell<select id="recShell"><option value="">None</option><option value="X">Killers X</option><option value="OG">Killers</option><option value="H">Healers</option><option value="W">Warriors</option><option value="R">Reapers</option></select></label><label>Or a new investor<input id="recNew" placeholder="Name"><span class="note" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="recFam" style="width:auto"> 39th family (no fee)</span></label></div>
     <textarea id="recText" rows="5" placeholder="Paste Torn log lines here, one per line"></textarea>
     <div class="shot" id="recShot"><button class="btn" id="recShotBtn">Add a screenshot</button><input type="file" id="recShotFile" accept="image/*" hidden><span class="note" style="margin:0" id="recShotMsg">For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.</span><img id="recShotImg" hidden alt="Screenshot"></div>
@@ -648,8 +653,7 @@ function resetLayout(){const keep={theme:LAY.theme||'neon',compact:false};Object
 /* ---------- state ---------- */
 let key=LS.get('tst_key',''),ivl=60,win=LS.get('tst_win','1M'),sel=LS.get('tst_sel2','fund');
 const RES0={LOS:7500000,PTS:10000000,IOU:3000000,TCM:1000000,EWM:1000000,GRN:500000,IIL:1000000,TCT:100000,WLT:9000000,FHG:6000000,BAG:9000000,MCS:5250000,MUN:5000000,PRN:3000000,TCI:1500000,TMI:6000000,SYM:1500000};
-let opt={N:LS.get('tst_N',3)},eng=null,engP=null,reserve=LS.get('tst_res',null)||{...RES0},cash=LS.get('tst_cash',0);
-{const at=LS.get('tst_cashAt',0),d0=Math.floor(Date.now()/864e5)*864e5+600e3,set=Date.now()>=d0?d0:d0-864e5;if(cash&&at<set){cash=0;LS.set('tst_cash',0)}}  // cash typed in counts until the next set of moves
+let opt={N:LS.get('tst_N',3)},eng=null,engP=null,reserve=LS.get('tst_res',null)||{...RES0},cash=0;
 const HZ=10,POLICY=(N=opt.N)=>({N,power:N>1?2:0,bonus:0,ema:5,band:.12,part:.6});
 let watch=new Set(LS.get('tst_watch',[])),sortK=LS.get('tst_sort','cap'),sortD=LS.get('tst_sortd',-1),q='',pickSort='exp';
 let psCache=LS.get('tst_ps',{});
@@ -1053,7 +1057,8 @@ function renderDiv(){
     rows.push({ac:m.acronym,name:m.name,blocks,freq,prog:+dv.progress||0,ready:!!dv.ready,desc:bn.description||'',passive:false,per,yr:per!=null&&freq?per*365/freq:null,worth:0,trading:true})}
   rows.sort((a,b)=>(b.yr||0)-(a.yr||0));
   const D=rows.filter(r=>!r.trading),yr=D.reduce((a,r)=>a+(r.yr||0),0),tyr=rows.filter(r=>r.trading).reduce((a,r)=>a+(r.yr||0),0),worth=D.reduce((a,r)=>a+r.worth,0),rd=rows.filter(r=>r.ready).length;
-  kpis('#divK',[['Dividends a month',big(yr/12),'Estimated at today’s prices','up'],['Ready to collect',String(rd),rd?'Collect them on the Torn stocks page':'Nothing waiting',rd?'amb':''],['Dividend shares worth',big(worth),'Your shares in these stocks',''],['Yield',worth?pct(yr/worth):'–','A year, on the shares’ value','cy'],['From trading shares',big(tyr/12)+' a month','Payouts from stocks you hold for trading, while you hold them','']]);
+  const got=FLW&&FLW.divs?FLW.divs.filter(d=>d.ts>=ymTs(DATA&&DATA.cur||new Date().toISOString().slice(0,7))):null,gotM=got?got.reduce((a,d)=>a+d.money,0):0,gotO=got?got.filter(d=>!d.money).length:0;
+  kpis('#divK',[['Dividends a month',big(yr/12),'Estimated at today’s prices','up'],...(got?[['Received this month',big(gotM),(gotO?`plus ${gotO} item or point payout${gotO>1?'s':''} · `:'')+'From your Torn log','up']]:[]),['Ready to collect',String(rd),rd?'Collect them on the Torn stocks page':'Nothing waiting',rd?'amb':''],['Dividend shares worth',big(worth),'Your shares in these stocks',''],['Yield',worth?pct(yr/worth):'–','A year, on the shares’ value','cy'],['From trading shares',big(tyr/12)+' a month','Payouts from stocks you hold for trading, while you hold them','']]);
   T.innerHTML=`<thead><tr><th class="l">Stock</th><th>Blocks</th><th class="l">Pays</th><th>Every</th><th>Next</th><th>Per payout</th><th>Per month</th></tr></thead><tbody>`+
     rows.map(r=>`<tr><td class="l"><b>${esc(r.ac)}</b>${r.trading?' <span class="pill">TRADING</span>':''}<span class="sub">${esc(r.name)}</span></td><td>${r.blocks||'–'}</td><td class="l">${esc(r.passive?r.desc+' (always on)':r.desc)}</td><td>${r.freq?r.freq+' days':'–'}</td><td class="${r.ready?'amb':''}">${r.passive?'–':r.ready?'Ready now':r.freq?Math.max(0,r.freq-r.prog)+' days':'–'}</td><td>${r.per!=null?esc(big(r.per)):'–'}</td><td class="up">${r.yr!=null?esc(big(r.yr/12)):'–'}</td></tr>`).join('')+'</tbody>';
   $('#divNote').textContent='Item payouts are valued at Torn’s market value and points at the points market price; perks without a cash value show a dash. Blocks are how many payouts each stock gives at once. Shares worth and yield count only the shares you keep for dividends; stocks marked TRADING pay while the fund holds them and aren’t in those totals.';loadItems().then(()=>{if(itemVals&&itemVals.pt&&!renderDiv._pt){renderDiv._pt=1;renderDiv()}})}
@@ -1225,9 +1230,9 @@ function copyText(t){const c=$('#clip');c.value=t;c.select();let ok=false;try{ok
 
 /* ---------- render: picks ---------- */
 function renderPicks(){try{setTimeout(renderPreview,0)}catch(e){}
+  try{cash=Math.max(0,fundCash()||0)}catch(e){cash=0}  // the fund's own cash, from the cash book
   document.querySelectorAll('#optN button').forEach(b=>b.classList.toggle('on',+b.dataset.n===opt.N));
   
-  if(document.activeElement!==$('#cash'))$('#cash').value=cash?Math.round(cash).toLocaleString('en-US'):'';
   renderReserve();
   const E=getEng();
   if(!E){kpis('#pk',[['Forecast',demo||key?'Loading':'Needs data','Uses tornsy.com price history from November 2021 on']]);['#targets','#trades','#picks','#modelCard','#poolK'].forEach(x=>$(x).innerHTML='');return}
@@ -1292,12 +1297,12 @@ function renderPicks(){try{setTimeout(renderPreview,0)}catch(e){}
   {const sig=tr.length?(D0?D0.day+'|':'')+tr.map(t=>t.act+':'+t.x.acr).sort().join(','):'',show=!!sig&&sig!==LS.get('tst_moveAck','')&&MH!==null;moveSig=sig; // wait for the daily move log, so a stale guess doesn't flash the alert on load
    $('#moveBand').hidden=!show;document.querySelector('nav a[data-v="picks"]')?.classList.toggle('alert',show);
    if(show)$('#moveTxt').textContent=new Date(Math.floor(Date.now()/864e5)*864e5+600e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+': '+tr.map(t=>`${t.act==='SELL'?'Sell':'Buy'} ${t.x.acr} (${big(Math.abs(t.v))})`).join(', ')+'. Sell first, then buy.';}
-  $('#trades').innerHTML=!B.pool?'<tbody><tr><td class="l note">Connect your key, or enter cash above, to turn the targets into share counts.</td></tr></tbody>':MH===null?'<tbody><tr><td class="l note">Loading today\'s moves…</td></tr></tbody>':
+  $('#trades').innerHTML=!B.pool?'<tbody><tr><td class="l note">Connect your key to turn the targets into share counts.</td></tr></tbody>':MH===null?'<tbody><tr><td class="l note">Loading today\'s moves…</td></tr></tbody>':
     tr.length?`<thead><tr><th class="l">Do</th><th class="l">Stock</th><th>Shares</th><th>Amount</th><th>Net gain</th><th>Net ROI</th><th class="hide-s">Now</th><th class="hide-s">Target</th><th>Forecast ${HZ}d</th></tr></thead><tbody>`+
     tr.map(t=>{const r=t.act==='SELL'?sellNet(t.x.acr,t.sh,Math.abs(t.v)/Math.max(1,t.sh),HL):{net:null,roi:null,cost:0};t.net=r.net;t.roi=r.roi;t.cost=r.cost;return t}).map(t=>`<tr><td class="l"><span class="pill ${t.act==='BUY'?'g':'r'}">${t.act}</span></td><td class="l"><span class="ac">${esc(t.x.acr)}</span></td><td>${esc(t.sh.toLocaleString())}</td><td>${esc(big(Math.abs(t.v)))}</td><td class="${t.net==null?'':cls(t.net)}">${t.net==null?'':esc((t.net>=0?'+':'')+big(t.net))}</td><td class="${t.roi==null?'':cls(t.roi)}">${t.roi==null?'':'<b>'+esc(pct(t.roi))+'</b>'}</td><td class="hide-s">${esc(big(t.cur))}</td><td class="hide-s">${esc(big(t.amt))}</td><td class="${cls(t.x.exp)}">${esc(pct(t.x.exp))}</td></tr>`).join('')+'</tbody>'+netFoot(tr,'<td class="hide-s"></td><td class="hide-s"></td><td></td>',4)
     :`<tbody><tr><td class="l">${planNote&&!plan?esc(planNote):'Nothing to trade today. You\'ve made all of today\'s moves.'}</td></tr></tbody>`;
   if(planNote&&tr.length){$('#trades').insertAdjacentHTML('beforeend',`<caption class="note" style="caption-side:bottom;text-align:left">${esc(planNote)}</caption>`)}
-  $('#tradeNote').innerHTML=(cash>0?`<b style="color:var(--amb)">These moves include ${esc(big(cash))} of cash to invest you typed in.</b> Once it’s invested, <a href="#" id="cashClear">clear it</a> (it also clears itself when the next moves come out). `:'')+esc(`Sells first, then buys. Selling fees today: ${big(fee)}. Net gain on a sell is what those shares made over what you paid for them, after the sell fee. Check once a day; the targets change slowly because scores are averaged over 5 days, small reweights under 12% are skipped, and each day moves 60% of the way to the model's ideal mix (a stock leaving the picks is sold over a few days, not all at once).`);
+  $('#tradeNote').innerHTML=(cash>0?`<b style="color:var(--amb)">These moves include ${esc(big(cash))} of fund cash that isn't in stocks yet (from the cash book: money sold or deposited and not reinvested, or a payout not recorded yet).</b> `:'')+esc(`Sells first, then buys. Selling fees today: ${big(fee)}. Net gain on a sell is what those shares made over what you paid for them, after the sell fee. Check once a day; the targets change slowly because scores are averaged over 5 days, small reweights under 12% are skipped, and each day moves 60% of the way to the model's ideal mix (a stock leaving the picks is sold over a few days, not all at once).`);
   // ranking table
   $('#picks').innerHTML=`<thead><tr><th>#</th><th class="l">Stock</th><th>Price</th><th class="hide-s">Today</th><th class="l">Score</th><th>Expected ${HZ}d</th><th>vs. 30-day avg</th><th class="hide-s">10 days</th><th class="hide-s">60 days</th><th class="l"></th></tr></thead><tbody>`+
     L.map((x,j)=>{const m=byAcr(x.acr),p=B.pos[x.acr];return`<tr class="click" data-id="${esc(m?.stock_id??'')}"><td>${j+1}</td><td class="l"><span class="ac">${esc(x.acr)}</span>${p&&p.sh>0?' <span class="pill g">owned</span>':''}<span class="sub">${esc(m?.name||'')}</span></td><td>${m?esc(money(price(m.stock_id))):''}</td><td class="hide-s ${m?cls(dayChange(x.acr,m.stock_id)):''}">${m?esc(pct(dayChange(x.acr,m.stock_id))):''}</td><td class="l"><span class="bar"><i style="width:${(x.pct*100).toFixed(0)}%"></i></span></td><td class="${cls(x.exp)}"><b>${esc(pct(x.exp))}</b></td><td class="${cls(x.sma30)}">${esc(pct(x.sma30,1))}</td><td class="hide-s ${cls(x.ret10)}">${esc(pct(x.ret10,1))}</td><td class="hide-s ${cls(x.ret60)}">${esc(pct(x.ret60,1))}</td><td class="l">${tw[x.i]>0?`<span class="pill c">TARGET ${Math.round(tw[x.i]*100)}%</span>`:''}</td></tr>`}).join('')+'</tbody>';
@@ -1542,7 +1547,37 @@ function ensureAuto(){if(!FLW||!DATA||DATA.empty)return 0;const r=FUNDCORE.cashB
   Object.defineProperty(DATA,'autoTx',{value:r.tx,writable:true,configurable:true,enumerable:false});return r.cash}  // never saved: worked out fresh each time
 const fundCash=()=>ensureAuto();
 async function pullFlows(){if(!key)return;try{const r=gh?await fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/flows.json?ref=live',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'}):await fetch(LIVE_URL.replace('live.json','flows.json')+'?t='+Date.now(),{cache:'no-store'});
-  if(r.ok){const f=await FUNDCORE.unlock(await r.json(),key),ch=JSON.stringify(f.flows)!==JSON.stringify(FLW&&FLW.flows);FLW=f;if(ch){ensureAuto();await updateMtd();try{renderRecords()}catch(e){}}}}catch(e){}}
+  if(r.ok){const f=await FUNDCORE.unlock(await r.json(),key),ch=JSON.stringify([f.flows,f.trades,f.money,f.divs,f.names])!==JSON.stringify(FLW&&[FLW.flows,FLW.trades,FLW.money,FLW.divs,FLW.names]);FLW=f;if(ch){ensureAuto();await updateMtd();for(const fn of [renderRecords,renderCosts,renderDiv])try{fn()}catch(e){}}}}catch(e){}}
+// ---------- from the Torn log (read by the live job with the Full Access key): trades and fees, money to confirm ----------
+const ymTs=ym=>{const[y,m]=ym.split('-').map(Number);return Date.UTC(y,m-1,1)/1e3};
+const dayLabel=ts=>new Date(ts*1e3).toLocaleDateString([],{month:'short',day:'numeric'});
+function renderCosts(){const K=$('#costK'),T=$('#costT'),N=$('#costNote');if(!K)return;
+  const tr=FLW&&FLW.trades;
+  if(!tr||!tr.length){kpis('#costK',[]);T.innerHTML='';N.textContent=FLW&&FLW.logOk?'No stock trades in your log yet this month.':'Needs your Full Access key on the live job (the TORN_LOG_KEY secret on GitHub). Once it is there, every trade and its exact fee shows up here within a minute.';return}
+  const m0=ymTs(DATA&&DATA.cur||new Date().toISOString().slice(0,7)),M=tr.filter(t=>t[0]>=m0),S=M.filter(t=>t[2]<0),Bu=M.filter(t=>t[2]>0);
+  const sold=S.reduce((a,t)=>a+t[4],0),bought=Bu.reduce((a,t)=>a+t[4],0),fees=S.reduce((a,t)=>a+t[5],0),pool=(typeof tradingCost==='function'&&tradingCost())||0;
+  kpis('#costK',[['Sell fees this month',big(fees),`${S.length} sale${S.length===1?'':'s'}`,fees?'dn':''],['Fees as a share of the fund',pool?pct(-fees/pool):'–','So far this month',''],['Sold this month',big(sold),pool?`${(sold/pool).toFixed(1)}× the trading pool`:'',''],['Bought this month',big(bought),`${Bu.length} purchase${Bu.length===1?'':'s'}`,'']]);
+  const by={};for(const t of M){const d=new Date(t[0]*1e3).toISOString().slice(0,10);const o=by[d]||(by[d]={s:0,b:0,f:0,n:0,st:new Set()});if(t[2]<0){o.s+=t[4];o.f+=t[5]}else o.b+=t[4];o.n++;o.st.add((t[2]<0?'Sell ':'Buy ')+t[1])}
+  const days=Object.keys(by).sort().reverse();
+  T.innerHTML=days.length?'<thead><tr><th class="l">Day</th><th class="l">Trades</th><th>Sold</th><th>Bought</th><th>Sell fees</th></tr></thead><tbody>'+days.map(d=>{const o=by[d];return`<tr><td class="l">${esc(dayLabel(Date.parse(d)/1e3+43200))}</td><td class="l">${esc([...o.st].join(', '))}</td><td>${o.s?esc(big(o.s)):''}</td><td>${o.b?esc(big(o.b)):''}</td><td class="${o.f?'dn':''}">${o.f?esc(big(o.f)):''}</td></tr>`}).join('')+'</tbody>':'';
+  N.textContent='From your Torn log: every stock sale and purchase this month, with the exact sell fee Torn charged.'+(FLW.logOk?` Checked ${agoTs(FLW.logOk)}.`:'')}
+const agoTs=ts=>{const m=Math.round((Date.now()/1e3-ts)/60);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
+// money that came in or went out of your Torn account this month and isn't recorded yet: one tap to add it (you check it, then Add to ledger)
+const logIgnore=()=>Object.assign({ids:[],who:[]},LS.get('tst_logIgnore',{}));
+function logUnrecorded(){if(!FLW||!FLW.money||!DATA||DATA.empty)return[];const m0=ymTs(DATA.cur),ig=logIgnore(),tx=DATA.tx||[];
+  return FLW.money.filter(m=>m.ts>=m0&&m.amt>=5e7&&!ig.ids.includes(m.id)&&!ig.who.includes(m.who)&&!tx.some(t=>!t.auto&&t.type===(m.dir>0?'dep':'wd')&&Math.abs(t.amt-m.amt)<=1&&Math.abs(t.ts-m.ts)<3*86400)).sort((a,b)=>b.ts-a.ts)}
+const logName=m=>(FLW&&FLW.names&&FLW.names[m.who])||('player '+m.who);
+function logLine(m){const d=new Date(m.ts*1e3),p=n=>String(n).padStart(2,'0'),t=`${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} - ${p(d.getUTCDate())}/${p(d.getUTCMonth()+1)}/${String(d.getUTCFullYear()).slice(2)} `,a='$'+m.amt.toLocaleString('en-US'),n=logName(m);
+  return t+(m.via==='trade'?(m.dir>0?`${n} traded ${a} to you`:`You traded ${a} to ${n}`):(m.dir>0?`You were sent ${a} from ${n}${m.msg?' with the message: '+m.msg:''}`:`You sent ${a} to ${n}${m.msg?' with the message: '+m.msg:''}`))}
+function renderLogInbox(){const el=$('#logInbox');if(!el)return;const L=logUnrecorded();
+  if(!FLW||!FLW.money){el.innerHTML='';return}
+  if(!L.length){el.innerHTML='<p class="note" style="margin-top:0">Everything in your Torn log this month is recorded.</p>';return}
+  el.innerHTML=`<h2 style="margin:4px 0 6px;font-size:16px">From your Torn log</h2><p class="note" style="margin-top:0">Money in or out of your account this month that isn't recorded. Add the fund ones; ignore the rest.</p><div class="scroll"><table><thead><tr><th class="l">When</th><th class="l">Who</th><th>Amount</th><th class="l">Message</th><th></th></tr></thead><tbody>`+
+    L.slice(0,25).map(m=>`<tr><td class="l">${esc(dayLabel(m.ts))}</td><td class="l">${m.dir>0?'From':'To'} <b>${esc(logName(m))}</b>${m.via==='trade'?' (trade)':''}</td><td class="${m.dir>0?'up':'dn'}">${m.dir>0?'+':'−'}${esc(big(m.amt))}</td><td class="l">${esc(m.msg)}</td><td class="l" style="white-space:nowrap"><button class="btn" data-logadd="${esc(m.id)}">${m.dir>0?'Add deposit':'Add withdrawal'}</button> <button class="btn" data-logign="${esc(m.id)}">Ignore</button> <button class="btn" data-logignwho="${m.who}" title="Never list money from or to this player">Ignore ${esc(logName(m))}</button></td></tr>`).join('')+'</tbody></table></div>'}
+document.addEventListener('click',e=>{const t=e.target,ad=t.dataset&&t.dataset.logadd,ig=t.dataset&&t.dataset.logign,iw=t.dataset&&t.dataset.logignwho;if(!ad&&!ig&&!iw)return;
+  const m=FLW&&FLW.money&&FLW.money.find(x=>x.id===(ad||ig));
+  if(ad&&m){$('#recText').value=logLine(m);$('#recParse').click();$('#recText').scrollIntoView({block:'center'});return}
+  const g=logIgnore();if(ig)g.ids=[...g.ids,ig].slice(-500);if(iw)g.who=[...new Set([...g.who,+iw])];LS.set('tst_logIgnore',g);renderLogInbox()});
 // ---------- tonight's moves preview (from the live job, every 20 minutes) ----------
 let PV=null,pvAt=0;
 async function pullPreview(){if(!key)return;try{const r=gh?await fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/preview.json?ref=live',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'}):await fetch(LIVE_URL.replace('live.json','preview.json')+'?t='+Date.now(),{cache:'no-store'});
@@ -1581,7 +1616,7 @@ const curYmNow=()=>{const d=new Date();return d.getUTCFullYear()+'-'+String(d.ge
 let DATA=(()=>{const l=LS.get('tst_data',null);return l&&l.v?l:{v:1,cur:curYmNow(),hist:{},months:[],tx:[],updated:0,empty:true}})();
 const saveData=()=>{if(DATA.empty)return;DATA.updated=Date.now();LS.set('tst_data',DATA)};
 /* ---------- synced settings: stored (locked) inside the records, newest change wins per setting ---------- */
-const SYNC_KEYS=['tst_N','tst_cash','tst_cashAt','tst_res','tst_int','tst_win','tst_layout','tst_moveAck','tst_dropAck','tst_proj','tst_invSel','tst_invSort'];
+const SYNC_KEYS=['tst_N','tst_logIgnore','tst_res','tst_int','tst_win','tst_layout','tst_moveAck','tst_dropAck','tst_proj','tst_invSel','tst_invSort'];
 let syncT=LS.get('tst_syncT',{}),setTimer=null;
 let userAt=0;['pointerdown','keydown','change','input','dragend','drop'].forEach(ev=>document.addEventListener(ev,()=>{userAt=Date.now()},true));
 const sameV=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -1603,7 +1638,6 @@ function applySettings(){ // bring this browser in line with the synced settings
     if(!sameV(LS.get(k,undefined),x.v)){LS.setLocal(k,x.v);ch.add(k)}syncT[k]=x.t}
   LS.setLocal('tst_syncT',syncT);if(!ch.size)return false;
   if(ch.has('tst_N'))opt.N=LS.get('tst_N',3);
-  if(ch.has('tst_cash')||ch.has('tst_cashAt')){cash=LS.get('tst_cash',0);const at=LS.get('tst_cashAt',0),d0=Math.floor(Date.now()/864e5)*864e5+600e3,st=Date.now()>=d0?d0:d0-864e5;if(cash&&at<st){cash=0;LS.set('tst_cash',0)}}
   if(ch.has('tst_res'))reserve=LS.get('tst_res',null)||{...RES0};
   if(ch.has('tst_win'))win=LS.get('tst_win','1M');
   if(ch.has('tst_invSel'))invSel=LS.get('tst_invSel',null);
@@ -1679,7 +1713,7 @@ function invModel(roi){ // roi = this month's return so far (null if not known)
     else if(prevE>0&&prevYm2===prevYm)wd+=prevE;
     const active=!!o&&o.bal>0,mtdE=o?o.earn:null,lifetime=earned+(mtdE||0),bal=o?o.bal:0;
     const last=h.find(r=>r[0]===prevYm),lastE=last&&last[2]>0?last[2]-last[1]:(active?0:null);
-    people.push({n,active,o,start:o?o.start:0,bal,mtdE,lastE,earned,lifetime,netIn:active?bal-lifetime:null,dep,wd,twr:twr-1,first:months[0]?.ym||null,
+    people.push({n,active,o,start:o?o.start:0,bal,mtdE,lastE,earned,lifetime,netIn:active?dep-wd:null,adj:active?bal-lifetime-(dep-wd):0,dep,wd,twr:twr-1,first:months[0]?.ym||null,
       since:months.length?ymDiff(months[0].ym,active?cur:months.at(-1).ym)+1:0,months,best,lastYm:months.at(-1)?.ym});
   }
   const act=people.filter(p=>p.active),total=act.reduce((a,p)=>a+p.bal,0);act.forEach(p=>p.share=total?p.bal/total:0);
@@ -1729,7 +1763,7 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   const p=IM&&IM.people.find(x=>x.n===invSel),P=$('#invDetailP');if(P&&!$('#invT'))P.hidden=!p;if(!p)return;
   $('#invName').textContent=p.n;
   kpis('#invDK',[['Balance',big(p.bal),`${(fundTotal(IM.roi)?p.bal/fundTotal(IM.roi)*100:0).toFixed(2)}% of the fund`,'cy'],['Lifetime earned',sg(p.lifetime),'Fund returns only; deposits not counted','up'],
-    ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}`,''],
+    ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}`,''],...(p.n===DATA.residual&&Math.abs(p.adj)>1e6?[['Fund adjustments',sg(p.adj),'Your balance is the fund minus everyone else, so it also carries what isn’t anyone’s deposit or return: your own cash moved before spare change was tracked (Dec 11), and the Dec 1 switch to counting gains at today’s value',p.adj<0?'dn':'up']]:[]),
     ['In the fund',dur(p.since),`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb'],(()=>{const f=FUNDCORE.isFam(DATA,p.n),mf=(p.months||[]).reduce((a,m)=>a+(m.mfee||0),0);return['Management fee',f?'None':'10% of gains',f?'39th family':`Paid so far ${big(mf)} · Only in months with a gain`,f?'':'amb']})()]);
   {const c=$('#invFam');if(c){c.checked=FUNDCORE.isFam(DATA,p.n);c.disabled=p.n===DATA.residual}}
   renderWdAll(p);
@@ -1875,7 +1909,7 @@ function renderCompare(){
 let recRows=[],gh=LS.get('tst_gh',''),pubAt=LS.get('tst_pubAt',0),pubDirty=LS.get('tst_pubDirty',false),pubMsg='';
 const markDirty=()=>{pubDirty=true;LS.set('tst_pubDirty',true)};
 function invNames(){return[...new Set([...Object.keys(monthState(null).rows),...Object.keys(DATA.hist)])].sort((a,b)=>a.localeCompare(b))}
-function renderRecords(){
+function renderRecords(){try{renderLogInbox()}catch(e){}
   const names=invNames(),act=IM?IM.act.map(p=>p.n):[],cur=$('#recInv').value;
   $('#recInv').innerHTML=act.concat(names.filter(n=>!act.includes(n))).map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
   const opts=sel=>names.concat($('#recNew').value.trim()&&!names.includes($('#recNew').value.trim())?[$('#recNew').value.trim()]:[]).map(n=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join('');
@@ -2022,15 +2056,14 @@ $('#toFund').onclick=async()=>{termChart=false;sel='fund';LS.set('tst_sel2',sel)
 $('#win').onclick=async e=>{const b=e.target.closest('button');if(!b)return;win=b.dataset.w;LS.set('tst_win',win);await loadIntra();renderMarket()};
 $('#optN').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.N=+b.dataset.n;LS.set('tst_N',opt.N);renderPicks()};
 document.addEventListener('click',e=>{const r=e.target.closest('tr[data-pickn]');if(r){opt.N=+r.dataset.pickn;LS.set('tst_N',opt.N);renderPicks()}});
-document.addEventListener('click',e=>{if(e.target.id==='cashClear'){e.preventDefault();cash=0;LS.set('tst_cash',0);renderPicks()}});
-$('#cash').onchange=e=>{const v=+e.target.value.replace(/[^0-9.]/g,'');cash=isFinite(v)?v:0;LS.set('tst_cash',cash);LS.set('tst_cashAt',Date.now());renderPicks()};
+
+
 $('#resAdd').onclick=()=>{let k='NEW',j=1;while(reserve[k])k='NEW'+(++j);reserve[k]=0;LS.set('tst_res',reserve);renderPicks()};
 $('#resReset').onclick=()=>{reserve={...RES0};LS.set('tst_res',reserve);render()};
 $('#closeMonth').onclick=async()=>{
   if(!mtd||!mtd.ended)return;const prev=DATA.cur;closeMonthData(mtd.roi,mtd.gain);mtd=null;markDirty();await updateMtd();
   showMsg(`Closed ${ymL(prev)} at ${pct(DATA.months.at(-1)[3]/100)} and started ${ymL(DATA.cur)}.`,false);
 };
-if($('#recMode'))$('#recMode').onchange=()=>{const t=$('#recMode').value==='trade';$('#recModeNote').hidden=!t;if(t){const df=invNames().find(n=>/^(df|darkfire)$/i.test(n));if(df)$('#recInv').value=df}};
 $('#recInv').addEventListener('change',()=>{$('#recShellW').hidden=$('#recInv').value!=='39th'});
 const shellFix=()=>{$('#recShellW').hidden=$('#recInv').value!=='39th'};setTimeout(shellFix,0);
 /* ---------- trade screenshots ---------- */
@@ -2106,14 +2139,6 @@ function alertBox(t){const m=$('#recMsg');if(m)m.textContent=t}
 $('#recParse').onclick=()=>{
   shotData=null;$('#recShotImg').hidden=true;
   const nm=$('#recNew').value.trim()||$('#recInv').value,names=invNames();
-  if($('#recMode')&&$('#recMode').value==='trade'){
-    const L=parseLogs($('#recText').value),buy=L.filter(r=>r.type==='dep'&&/^Bought/.test(r.desc)),sell=L.filter(r=>r.type==='wd'&&/^Sold/.test(r.desc));
-    const B=buy.reduce((a,r)=>a+r.amt,0),S=sell.reduce((a,r)=>a+r.amt,0),extra=B-S,ts=Math.max(0,...L.map(r=>r.ts));
-    if(!buy.length){recRows=[];$('#recMsg').textContent='No buy lines found. Paste the sells and the buys of one switch.';renderRecords();return}
-    if(extra<=0){recRows=[];$('#recMsg').textContent=`No extra cash went in: the sales brought in ${big(S)} and the buys cost ${big(B)}${extra<0?`, leaving ${big(-extra)} in the fund`:''}.`;renderRecords();return}
-    recRows=[{ts,type:'dep',amt:Math.round(extra),fee:0,name:nm,kind:'topup',on:true,desc:`Cash added to a trade, not a gain: buys ${big(B)}, sales ${big(S)}`}];
-    $('#recMsg').textContent=`You added ${big(extra)} of your own cash. Check it, then add to the ledger.`;renderRecords();return;
-  }
   recRows=parseLogs($('#recText').value).map(r=>{const w=r.who?names.find(n=>n.toLowerCase()===r.who.toLowerCase())||names.find(n=>r.who.toLowerCase().includes(n.toLowerCase())):null,ks=!w&&r.who&&(DATA.shellPlayers||{})[r.who.toLowerCase()];return{...r,name:w||(ks?'39th':nm),...(ks?{shell:ks}:{}),on:!r.skip&&r.amt>0}});
   if(recRows.some(r=>r.shell)){const r=recRows.find(r=>r.shell);if($('#recShell'))$('#recShell').value=r.shell;$('#recInv').value='39th';try{shellFix()}catch(e){}}
   // a withdrawal pasted as both the share sale and the payment: count the payment (it carries the fee), not the sale too

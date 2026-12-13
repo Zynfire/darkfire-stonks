@@ -20,6 +20,7 @@ jobs:
     timeout-minutes: 355
     env:
       TORN_KEY: ${{ secrets.TORN_KEY }}
+      TORN_LOG_KEY: ${{ secrets.TORN_LOG_KEY }}
       DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
       LOOP: ${{ github.event_name != 'workflow_dispatch' || inputs.loop }}
       GH_TOKEN: ${{ github.token }}
