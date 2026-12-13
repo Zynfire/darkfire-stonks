@@ -1229,7 +1229,7 @@ function drawRoi(){
 function copyText(t){const c=$('#clip');c.value=t;c.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>{},()=>{});return ok||!!navigator.clipboard}
 
 /* ---------- render: picks ---------- */
-function renderPicks(){try{setTimeout(renderPreview,0)}catch(e){}
+function renderPicks(){try{setTimeout(renderPreview,0);setTimeout(renderCosts,0)}catch(e){}  // the fees panel needs the holdings too
   try{cash=Math.max(0,fundCash()||0)}catch(e){cash=0}  // the fund's own cash, from the cash book
   document.querySelectorAll('#optN button').forEach(b=>b.classList.toggle('on',+b.dataset.n===opt.N));
   
