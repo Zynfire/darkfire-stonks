@@ -501,7 +501,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <input id="keyIn" type="password" autocomplete="off" spellcheck="false" maxlength="32">
   <div class="row"><button class="btn pri" id="save">Save and connect</button><button class="btn" id="demoBtn">Try sample data</button><button class="btn" id="clear">Forget key</button><span class="sp"></span><button class="btn" id="close">Close</button></div>
   <h2 style="margin-top:18px">Trade log key</h2>
-  <p class="note" style="margin-top:0">A second key, only for reading your stock trades from your Torn log (a Custom key with User: log, stocks and Torn: stocks). The key above stays as it is: your locked records depend on it. Saved only in this browser and sent only to api.torn.com.</p>
+  <p class="note" style="margin-top:0">A second key, for reading your stock trades from your Torn log. Torn only lets a <b>Full Access</b> key read the log (it can still only read, never act). The key above stays as it is: your locked records depend on it. Saved only in this browser and sent only to api.torn.com.</p>
   <label for="logKeyIn" class="note">Key</label>
   <input id="logKeyIn" type="password" autocomplete="off" spellcheck="false" maxlength="32">
   <div class="row"><button class="btn pri" id="logSave">Save and check</button><button class="btn" id="logClear">Forget it</button><span class="note" id="logMsg" role="status"></span></div>
