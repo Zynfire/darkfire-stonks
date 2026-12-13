@@ -16,20 +16,28 @@ const ym=new Date().toISOString().slice(0,7),pm=FC.ymAdd(ym,-1),V0=val(),dfS=Mat
 const rec={v:1,cur:ym,months:[[pm,445e9,4.4e9,1]],residual:'Darkfire',family:{'39th':true,NDG:true,Darkfire:true},hist:{'39th':[[pm,396e9,400e9],[ym,400e9,null]],NDG:[[pm,49.5e9,50e9],[ym,50e9,null]],Darkfire:[[pm,dfS/1.01,dfS],[ym,dfS,null]]},tx:[],updated:Date.now()-3600e3,settings:{},shellPlayers:{zentiq:'R'}};
 fs.writeFileSync(path.join(repo,'investors/records.json'),JSON.stringify(await FC.lock(rec,KEY)));fs.writeFileSync(path.join(repo,'investors/fund.json'),JSON.stringify(FC.fundAgg(rec)));
 const srv=await serve(PORT);
-const job=async(logKey=true)=>{const o=await run('node',['.github/scripts/live.mjs'],{cwd:repo,env:{...process.env,TORN_KEY:KEY,TORN_LOG_KEY:logKey?'LOGKEYLOGKEYLOG1':'',TORN_BASE:BASE+'/',LIVE_RAW:BASE+'/nolive/',GITHUB_REPOSITORY:'x/y'},timeout:120000});
+const job=async(logKey=true)=>{const o=await run('node',['.github/scripts/live.mjs'],{cwd:repo,env:{...process.env,TORN_KEY:KEY,TORN_LOG_KEY:logKey?'LOGKEYLOGKEYLOG1':'',TORN_BASE:BASE+'/',LIVE_RAW:BASE+'/nolive/',GITHUB_REPOSITORY:'x/y'},timeout:120000}).catch(e=>{console.log('JOB FAILED',e.stdout,e.stderr);throw e});if(!fs.existsSync(path.join(repo,'out/flows.json')))console.log('JOB OUT:',o.stdout,o.stderr);
   const FL=await FC.unlock(JSON.parse(fs.readFileSync(path.join(repo,'out/flows.json'),'utf8')),KEY),D=await FC.unlock(JSON.parse(fs.readFileSync(path.join(repo,'investors/records.json'),'utf8')),KEY);
   const cb=FC.cashBook(D,FL,Date.now()/1e3);return{FL,tops:cb.tx.reduce((a,t)=>a+t.amt,0),cash:cb.cash,L:JSON.parse(fs.readFileSync(path.join(repo,'out/live.json'),'utf8')),out:o.stdout}};
 let J=await job();ok(J.FL.start>0&&J.tops===0,'first round: starts the cash book');
 // 1. a switch at the trade's real prices; by the job's next round the market has moved 2%: the cash book must use the log's prices, not the minute's
 const now=Math.floor(Date.now()/1e3),se=Math.round(50e9/STATE.prices.ELT);
-const got=trade(false,'ELT',se,now),feeE=Math.round(got*.001),nb=Math.round((got-feeE+3e9)/STATE.prices.IIL),cost=trade(true,'IIL',nb,now+1);
+const got=trade(false,'ELT',se,now),feeE=Math.ceil(got*.001),nb=Math.round((got-feeE+3e9)/STATE.prices.IIL),cost=trade(true,'IIL',nb,now+120);  // IIL's log time is ahead of the job's clock
 const exact=cost-(got-feeE);STATE.prices.ELT*=1.02;STATE.prices.IIL*=0.98;J=await job();
 ok(Math.abs(J.tops-exact)<2,`switch with ~3b of his own: top-up ${B(J.tops)} = exactly what the log says (${B(exact)}), not the moved prices`);
 ok(/exact, from the log/.test(J.out),'  the job says it used the log');
 ok(J.FL.trades&&J.FL.trades.length===2&&J.FL.trades.some(t=>t[1]==='ELT'&&t[2]===-1&&t[5]===feeE)&&J.FL.trades.some(t=>t[1]==='IIL'&&t[2]===1),'  both trades kept, with the exact sell fee: '+JSON.stringify(J.FL.trades&&J.FL.trades.map(t=>t.slice(1))));
 // 2. buying dividend shares up to the kept amount isn't fund money
-const dv=Object.keys(RES0).find(a=>RES0[a]>1e5&&STATE.prices[a]);STATE.holdings[dv]-=100000;let t0=J.tops;J=await job();
-trade(true,dv,100000,Math.floor(Date.now()/1e3)-5);J=await job();ok(Math.abs(J.tops-t0)<1,`buying back ${dv} dividend shares (up to the kept amount) is not fund money: top-ups still ${B(J.tops)}`);
+const dv=Object.keys(RES0).find(a=>RES0[a]>1e5&&STATE.prices[a]);trade(false,dv,100000,Math.floor(Date.now()/1e3));let t0=J.tops;J=await job();
+trade(true,dv,100000,Math.floor(Date.now()/1e3));J=await job();ok(Math.abs(J.tops-t0)<1&&Math.abs(J.cash-(J.cash))<1,`selling and buying back ${dv} dividend shares (below the kept amount) is not fund money: top-ups still ${B(J.tops)}`);
+// 2b. a stock sold and bought back in the same minute (no change in holdings): the price difference and fee still count
+{const t0=J.tops,c0=J.cash,ts2=Math.floor(Date.now()/1e3),n=Math.round(10e9/STATE.prices.IIL),g=trade(false,'IIL',n,ts2),fe=Math.ceil(g*.001);STATE.prices.IIL*=1.01;const cst=trade(true,'IIL',n,ts2);
+ J=await job();const moved=(J.cash-c0)-(J.tops-t0);ok(Math.abs(moved-(g-fe-cst))<2,`sold and bought back the same IIL shares in one minute: cash moved ${B(moved)} = proceeds minus cost (${B(g-fe-cst)})`)}
+// 2c. the log is down while trades happen: nothing is guessed, and everything is booked exactly once when it's back
+{const t0=J.tops;STATE.logDown=true;const ts3=Math.floor(Date.now()/1e3),g=trade(false,'ELT',Math.round(5e9/STATE.prices.ELT),ts3),fe=Math.ceil(g*.001),cst=trade(true,'IIL',Math.round((g-fe+1e9)/STATE.prices.IIL),ts3);
+ J=await job();ok(J.tops===t0&&/waiting/.test(J.out),'log down: the job waits instead of guessing');
+ STATE.logDown=false;STATE.prices.ELT*=0.97;J=await job();ok(Math.abs(J.tops-t0-(cst-(g-fe)))<2,`log back: the switch is booked once, at the log's prices: +${B(J.tops-t0)} (exact ${B(cst-(g-fe))})`);
+ J=await job();ok(Math.abs(J.tops-t0-(cst-(g-fe)))<2,'  and not again on the next round')}
 // 3. money in and out, and dividends
 const ts=Math.floor(Date.now()/1e3);STATE.names={2029519:'JDWV',2199593:'NDG',3426956:'Busy',777:'Zentiq'};
 logAdd(4441,'Trade money incoming',{money:1000000000,parsed_trade_id:1,trade_id:'[view]',user:2029519},ts-40);
@@ -42,7 +50,7 @@ J=await job();
 ok(J.FL.money&&J.FL.money.length===5&&J.FL.money.filter(m=>m.dir>0).length===4,`money in/out kept: ${J.FL.money&&J.FL.money.map(m=>(m.dir>0?'+':'-')+B(m.amt)+' '+m.via).join(', ')}`);
 ok(J.FL.names&&J.FL.names[2029519]==='JDWV'&&J.FL.names[2199593]==='NDG','  player names looked up: '+JSON.stringify(J.FL.names));
 ok(J.FL.divs&&J.FL.divs.length===2&&J.FL.divs.some(d=>d.money===12000000),'  dividends kept: '+JSON.stringify(J.FL.divs));
-J=await job();ok(J.FL.money.length===5&&J.FL.trades.length===3&&J.FL.divs.length===2,`a second round doesn't count anything twice (${J.FL.money.length} money, ${J.FL.trades.length} trades, ${J.FL.divs.length} dividends)`);
+J=await job();ok(J.FL.money.length===5&&J.FL.trades.length===8&&J.FL.divs.length===2,`a second round doesn't count anything twice (${J.FL.money.length} money, ${J.FL.trades.length} trades, ${J.FL.divs.length} dividends)`);
 // 4. without the log key the job still works (minute prices)
 const J2=await job(false);ok(J2.L&&J2.L.roi!=null,'no log key: the job still runs and publishes');
 // ---- the dashboard ----
@@ -58,8 +66,8 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
 const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text())});
 await page.goto(BASE+'/repo/dashboard/index.html#picks');await page.waitForFunction(()=>window.__qa&&__qa.IM&&document.querySelector('#costK .kpi'),null,{timeout:60000}).catch(e=>{console.log('page errors:',errs.join(' | '));throw e});await page.waitForTimeout(1500);
 const c=await page.evaluate(()=>({k:[...document.querySelectorAll('#costK .kpi')].map(x=>x.innerText.replace(/\s+/g,' ')),rows:document.querySelectorAll('#costT tbody tr').length,note:document.querySelector('#costNote').textContent}));
-ok(c.k[0]&&c.k[0].includes(B(feeE).replace(/0+b$/,'').slice(0,4))||c.k[0]&&/Sell fees this month \$[\d.]+m 1 sale/.test(c.k[0]),'Trades and fees: '+c.k.join(' | '));
-{const f=c.k[0].match(/\$([\d.]+)([mb])/),fv=f?+f[1]*(f[2]==='b'?1e9:1e6):0;ok(Math.abs(fv-feeE)/feeE<0.01,`  shows the exact sell fee from the log (${(feeE/1e6).toFixed(1)}m)`)}
+ok(c.k[0]&&c.k[0].includes(B(feeE).replace(/0+b$/,'').slice(0,4))||c.k[0]&&/Sell fees this month \$[\d.]+m \d+ sales?/.test(c.k[0]),'Trades and fees: '+c.k.join(' | '));
+{const f=c.k[0].match(/\$([\d.]+)([mb])/),fv=f?+f[1]*(f[2]==='b'?1e9:1e6):0;const all=J.FL.trades.filter(x=>x[2]<0).reduce((s,x)=>s+x[5],0);ok(Math.abs(fv-all)/all<0.01,`  shows the exact sell fees from the log (${(all/1e6).toFixed(1)}m)`)}
 ok(c.rows>=1&&/exact sell fee/.test(c.note),'  by-day table and note: '+c.note.slice(0,80));
 const tg=await page.evaluate(()=>({cashBox:!!document.querySelector('#cash'),h:document.querySelector('[data-pid="p-trades"] h2').textContent}));
 ok(!tg.cashBox&&tg.h==="Today's targets",'Today\'s targets: no "Cash to invest" box to fill in');
@@ -78,6 +86,24 @@ await page.evaluate(()=>[...document.querySelectorAll('#logInbox tr')].find(r=>/
 ib=await page.evaluate(()=>[...document.querySelectorAll('#logInbox tbody tr')].map(r=>r.innerText.replace(/\s+/g,' ')));
 ok(ib.length===2&&!ib.some(r=>/Busy/.test(r)),'Ignore a player hides their money: '+ib.join(' || '));
 const ign=await page.evaluate(()=>JSON.parse(localStorage.getItem('tst_logIgnore')));ok(ign&&ign.who.includes(3426956),'  and that choice is saved (synced like other settings)');
+// one-to-one matching: two same-size payments the same day from different players; only the one recorded by hand is hidden
+{const r=await page.evaluate(()=>{const {FLW,DATA,logUnrecorded,logName}=__qa,keepM=FLW.money,keepN=FLW.names,keepT=DATA.tx,ts=Math.floor(Date.now()/1e3)-3600;
+   FLW.names={...keepN,9001:'Alice',9002:'Bob',9003:'Charlie'};
+   FLW.money=[{id:'qa1',ts,dir:1,via:'send',amt:2e9,who:9001,msg:''},{id:'qa2',ts:ts+60,dir:1,via:'send',amt:2e9,who:9002,msg:''},{id:'qa3',ts:ts+120,dir:1,via:'send',amt:2e9,who:9003,msg:''}];
+   DATA.tx=[...keepT,{id:'h1',ts,ym:DATA.cur,name:'Alice',type:'dep',amt:2e9,fee:0,desc:'You were sent $2,000,000,000 from Alice'}];
+   const out=logUnrecorded().map(m=>logName(m));FLW.money=keepM;FLW.names=keepN;DATA.tx=keepT;return out});
+ ok(r.length===2&&r.includes('Bob')&&r.includes('Charlie')&&!r.includes('Alice'),'inbox: a hand-recorded 2b from Alice hides only Alice\'s 2b, not Bob\'s or Charlie\'s: '+r.join(', '))}
+// a withdrawal pasted as the share sale plus the payment: only the payment counts
+{await page.fill('#recText',['12:00:00 - 10/12/26 You sold 1,000,000x ELT shares at $1,000.00 each for a total of $999,000,000 after $1,000,000 in fees','12:01:00 - 10/12/26 You sent $999,000,000 to NDG'].join('\n'));await page.click('#recParse');await page.waitForTimeout(300);
+ const r=await page.evaluate(()=>__qa.recRows.map(x=>({on:x.on,type:x.type,amt:x.amt,stock:!!x.stock})));
+ ok(r.length===2&&r.filter(x=>x.on).length===1&&r.find(x=>x.on).type==='wd'&&r.some(x=>x.stock&&!x.on),'pasted sale + payment: only the payment is checked (no double withdrawal): '+JSON.stringify(r));
+ await page.fill('#recText','');await page.click('#recParse')}
+// rounding: a cash shortfall of a fraction of a dollar still tops up a whole dollar, never leaving cash below zero
+{const cur=new Date().toISOString().slice(0,7),m0=Math.floor(Date.UTC(+cur.slice(0,4),+cur.slice(5)-1,1)/1e3),c=FC.cashBook({cur,tx:[],months:[]},{start:m0,cash0:0,flows:[[m0+3600,-1000.4]]},m0+86400*2+60),r={amt:c.tx.reduce((s,x)=>s+x.amt,0),cash:c.cash};
+ ok(r.amt===1001&&r.cash>=0&&r.cash<1,'cash book rounding: a 1,000.40 shortfall tops up 1,001 and leaves cash between 0 and 1: '+JSON.stringify(r))}
+// Today's targets: with the nightly plan in, fund cash is not spent a second time (buys never exceed what the sells bring in), and the note says so
+{const r=await page.evaluate(()=>{const rows=[...document.querySelectorAll('#trades tbody tr')].map(tr=>tr.innerText);return{rows,note:document.querySelector('#tradeNote').innerText}});
+ ok(!/These moves include .* of fund cash/.test(r.note),'Today\'s targets note doesn\'t claim the moves spend fund cash: '+r.note.slice(0,140))}
 // Money in = net deposits, the same on the table and the detail
 const mi=await page.evaluate(()=>{const p=__qa.IM.people.find(p=>p.n==='NDG');return{netIn:p.netIn,dep:p.dep,wd:p.wd}});ok(Math.abs(mi.netIn-(mi.dep-mi.wd))<1,'investors table Money in = net deposits');
 // dividends received

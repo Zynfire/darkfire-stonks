@@ -6,7 +6,7 @@ export const STATE={prices:{},holdings:{},repo:null,extraDay:null,log:[],names:{
 // the Torn log, in the real v2 shape: {id, timestamp, details:{id,title,category}, data:{...}}; newest first, filtered by log= and from=
 let logN=0;
 export function logAdd(type,title,data,ts=Math.floor(Date.now()/1e3)){STATE.log.push({id:'L'+(++logN),timestamp:ts,details:{id:type,title,category:'x'},data,params:{}})}
-export const trade=(buy,ac,n,ts)=>{const p=STATE.prices[ac],w=Math.round(n*p);STATE.holdings[ac]=(STATE.holdings[ac]||0)+(buy?n:-n);logAdd(buy?5510:5511,buy?'Stock buy':'Stock sell',buy?{amount:n,price:p.toFixed(2),stock:ids[ac],worth:w}:{amount:n,fees:Math.round(w*.001),price:p.toFixed(2),profit:0,stock:ids[ac],worth:w},ts);return w};
+export const trade=(buy,ac,n,ts)=>{const p=STATE.prices[ac],w=Math.round(n*p);STATE.holdings[ac]=(STATE.holdings[ac]||0)+(buy?n:-n);logAdd(buy?5510:5511,buy?'Stock buy':'Stock sell',buy?{amount:n,price:p.toFixed(2),stock:ids[ac],worth:w}:{amount:n,fees:Math.ceil(w*.001),price:p.toFixed(2),profit:0,stock:ids[ac],worth:w-Math.ceil(w*.001)},ts);return w};  // like Torn: a sale's worth is after the fee
 const ids={};list.forEach((s,i)=>{ids[s.stock]=i+1});
 export function initPrices(){for(const s of list){const d=JSON.parse(fs.readFileSync(R+s.stock+'_d1.json','utf8')).filter(r=>r[0]<today);STATE.prices[s.stock]=+d.at(-1)[4]}}
 export const idOf=a=>ids[a];
@@ -19,6 +19,7 @@ export function handle(u){ // u: URL object; returns [status, body, type]
   if(p.startsWith('/torn/')&&u.search.includes('selections=stocks'))return[200,JSON.stringify(market()),'application/json'];
   if(p.startsWith('/torn/'))return[200,'{}','application/json'];
   if(p.startsWith('/user/')&&u.search.includes('selections=stocks'))return[200,JSON.stringify(user()),'application/json'];
+  if(p==='/v2/user/log'&&STATE.logDown)return[200,JSON.stringify({error:{code:17,error:'Backend error occurred, please try again'}}),'application/json'];
   if(p==='/v2/user/log'){const types=(u.searchParams.get('log')||'').split(',').filter(Boolean).map(Number),from=+u.searchParams.get('from')||0;
     const L=STATE.log.filter(l=>(!types.length||types.includes(l.details.id))&&l.timestamp>=from).sort((a,b)=>b.timestamp-a.timestamp).slice(0,100);return[200,JSON.stringify({log:L,_metadata:{links:{prev:null,next:null}}}),'application/json']}
   if(p.startsWith('/user/')&&u.search.includes('selections=basic')){const id=p.split('/')[2];return[200,JSON.stringify({player_id:+id,name:STATE.names[id]||('Player'+id)}),'application/json']}

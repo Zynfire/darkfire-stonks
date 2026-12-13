@@ -1287,8 +1287,7 @@ function renderPicks(){try{setTimeout(renderPreview,0)}catch(e){}
       if(S>need+1){const k=need/S;for(const t of tr.filter(t=>t.act==='SELL')){const px=-t.v/t.sh,goal0=t.amt/px+t.sh;t.sh=Math.floor(t.sh*k);t.v=-t.sh*px;t.amt=(goal0-t.sh)*px}
         fee=0;for(let i=tr.length-1;i>=0;i--){const t=tr[i];if(t.act==='SELL'&&(t.sh<=0||-t.v<5e7))tr.splice(i,1);else if(t.act==='SELL')fee+=-t.v*.001}
         if(!need)planNote='Nothing left to buy today, so nothing needs selling. (Selling would only leave the cash idle and cost the 0.1% fee.)'}}
-    if(+cash>0&&plan.tw)for(const[a,wt]of Object.entries(plan.tw)){const x=L.find(y=>y.acr===a),m=byAcr(a);if(!x||!m)continue;const px=price(m.stock_id),sh=Math.floor(+cash*wt/px);if(sh*px<5e7)continue;
-      const ex=tr.find(t=>t.x.acr===a&&t.act==='BUY');if(ex){ex.sh+=sh;ex.v+=sh*px;ex.amt+=sh*px}else{const p=B.pos[a];tr.push({x,act:'BUY',sh,v:sh*px,cur:p?p.v:0,amt:(p?p.v:0)+sh*px})}}
+    // (no extra buys from fund cash here: the plan's buys are already paid for by its sells. New money goes where "Got new cash?" says.)
   }else if(MH!==null&&Date.now()%864e5<30*6e4){tr.length=0;fee=0;planNote='Today\'s moves come out at 00:10 Torn time (6:10 PM CST), from the day\'s closing prices.'}
   else if(MH!==null)planNote='Today\'s logged moves aren\'t in yet, so these are worked out live from your holdings right now.';
   tr.sort((a,b)=>(a.act==='SELL'?0:1)-(b.act==='SELL'?0:1)||Math.abs(b.v)-Math.abs(a.v));
@@ -1302,7 +1301,7 @@ function renderPicks(){try{setTimeout(renderPreview,0)}catch(e){}
     tr.map(t=>{const r=t.act==='SELL'?sellNet(t.x.acr,t.sh,Math.abs(t.v)/Math.max(1,t.sh),HL):{net:null,roi:null,cost:0};t.net=r.net;t.roi=r.roi;t.cost=r.cost;return t}).map(t=>`<tr><td class="l"><span class="pill ${t.act==='BUY'?'g':'r'}">${t.act}</span></td><td class="l"><span class="ac">${esc(t.x.acr)}</span></td><td>${esc(t.sh.toLocaleString())}</td><td>${esc(big(Math.abs(t.v)))}</td><td class="${t.net==null?'':cls(t.net)}">${t.net==null?'':esc((t.net>=0?'+':'')+big(t.net))}</td><td class="${t.roi==null?'':cls(t.roi)}">${t.roi==null?'':'<b>'+esc(pct(t.roi))+'</b>'}</td><td class="hide-s">${esc(big(t.cur))}</td><td class="hide-s">${esc(big(t.amt))}</td><td class="${cls(t.x.exp)}">${esc(pct(t.x.exp))}</td></tr>`).join('')+'</tbody>'+netFoot(tr,'<td class="hide-s"></td><td class="hide-s"></td><td></td>',4)
     :`<tbody><tr><td class="l">${planNote&&!plan?esc(planNote):'Nothing to trade today. You\'ve made all of today\'s moves.'}</td></tr></tbody>`;
   if(planNote&&tr.length){$('#trades').insertAdjacentHTML('beforeend',`<caption class="note" style="caption-side:bottom;text-align:left">${esc(planNote)}</caption>`)}
-  $('#tradeNote').innerHTML=(cash>0?`<b style="color:var(--amb)">These moves include ${esc(big(cash))} of fund cash that isn't in stocks yet (from the cash book: money sold or deposited and not reinvested, or a payout not recorded yet).</b> `:'')+esc(`Sells first, then buys. Selling fees today: ${big(fee)}. Net gain on a sell is what those shares made over what you paid for them, after the sell fee. Check once a day; the targets change slowly because scores are averaged over 5 days, small reweights under 12% are skipped, and each day moves 60% of the way to the model's ideal mix (a stock leaving the picks is sold over a few days, not all at once).`);
+  $('#tradeNote').innerHTML=(cash>0?`<b style="color:var(--amb)">${esc(big(cash))} of fund cash isn't in stocks yet (money sold or deposited and not reinvested, or a payout not recorded yet). ${plan?'These moves don\'t spend it: "Got new cash?" on the Preview shows where it goes.':'These moves include it.'}</b> `:'')+esc(`Sells first, then buys. Selling fees today: ${big(fee)}. Net gain on a sell is what those shares made over what you paid for them, after the sell fee. Check once a day; the targets change slowly because scores are averaged over 5 days, small reweights under 12% are skipped, and each day moves 60% of the way to the model's ideal mix (a stock leaving the picks is sold over a few days, not all at once).`);
   // ranking table
   $('#picks').innerHTML=`<thead><tr><th>#</th><th class="l">Stock</th><th>Price</th><th class="hide-s">Today</th><th class="l">Score</th><th>Expected ${HZ}d</th><th>vs. 30-day avg</th><th class="hide-s">10 days</th><th class="hide-s">60 days</th><th class="l"></th></tr></thead><tbody>`+
     L.map((x,j)=>{const m=byAcr(x.acr),p=B.pos[x.acr];return`<tr class="click" data-id="${esc(m?.stock_id??'')}"><td>${j+1}</td><td class="l"><span class="ac">${esc(x.acr)}</span>${p&&p.sh>0?' <span class="pill g">owned</span>':''}<span class="sub">${esc(m?.name||'')}</span></td><td>${m?esc(money(price(m.stock_id))):''}</td><td class="hide-s ${m?cls(dayChange(x.acr,m.stock_id)):''}">${m?esc(pct(dayChange(x.acr,m.stock_id))):''}</td><td class="l"><span class="bar"><i style="width:${(x.pct*100).toFixed(0)}%"></i></span></td><td class="${cls(x.exp)}"><b>${esc(pct(x.exp))}</b></td><td class="${cls(x.sma30)}">${esc(pct(x.sma30,1))}</td><td class="hide-s ${cls(x.ret10)}">${esc(pct(x.ret10,1))}</td><td class="hide-s ${cls(x.ret60)}">${esc(pct(x.ret60,1))}</td><td class="l">${tw[x.i]>0?`<span class="pill c">TARGET ${Math.round(tw[x.i]*100)}%</span>`:''}</td></tr>`}).join('')+'</tbody>';
@@ -1465,8 +1464,8 @@ function cashBook(D,FL,nowTs){if(!FL||!FL.start)return{cash:0,tx:[]};
   for(const[ts,a]of FL.flows||[])if(ts>=FL.start)ev.push([ts,a]);ev.sort((a,b)=>a[0]-b[0]);
   let cash=FL.cash0||0,i=0;const tx=[];
   for(let d=Math.floor(FL.start/86400);d*86400<=nowTs;d++){const end=(d+1)*86400;while(i<ev.length&&ev[i][0]<end){cash+=ev[i][1];i++}
-    if(cash<-1){const ts=Math.min(end-1,Math.floor(nowTs)),amt=Math.round(-cash);
-      tx.push({id:'auto'+d,ts,ym:new Date(ts*1e3).toISOString().slice(0,7),name:D.residual,type:'dep',amt,fee:0,kind:'topup',auto:true,desc:'Your own cash in that day\'s trades (worked out automatically)'});cash=0}}
+    if(cash<0){const ts=Math.min(end-1,Math.floor(nowTs)),amt=Math.ceil(-cash);
+      tx.push({id:'auto'+d,ts,ym:new Date(ts*1e3).toISOString().slice(0,7),name:D.residual,type:'dep',amt,fee:0,kind:'topup',auto:true,desc:'Your own cash in that day\'s trades (worked out automatically)'});cash+=amt}}  // whole dollars; the cent left over stays as cash
   return{cash:Math.max(0,cash),tx}}
 const allTx=D=>{const a=D.tx||[];if(!D.autoTx||!D.autoTx.length)return a;const ids=new Set(a.map(t=>t.id));return a.concat(D.autoTx.filter(t=>!ids.has(t.id)))};
 function monthState(D,roi){
@@ -1547,17 +1546,17 @@ function ensureAuto(){if(!FLW||!DATA||DATA.empty)return 0;const r=FUNDCORE.cashB
   Object.defineProperty(DATA,'autoTx',{value:r.tx,writable:true,configurable:true,enumerable:false});return r.cash}  // never saved: worked out fresh each time
 const fundCash=()=>ensureAuto();
 async function pullFlows(){if(!key)return;try{const r=gh?await fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/flows.json?ref=live',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'}):await fetch(LIVE_URL.replace('live.json','flows.json')+'?t='+Date.now(),{cache:'no-store'});
-  if(r.ok){const f=await FUNDCORE.unlock(await r.json(),key),ch=JSON.stringify([f.flows,f.trades,f.money,f.divs,f.names])!==JSON.stringify(FLW&&[FLW.flows,FLW.trades,FLW.money,FLW.divs,FLW.names]);FLW=f;if(ch){ensureAuto();await updateMtd();for(const fn of [renderRecords,renderCosts,renderDiv])try{fn()}catch(e){}}}}catch(e){}}
+  if(r.ok){const f=await FUNDCORE.unlock(await r.json(),key),ch=JSON.stringify([f.flows,f.trades,f.money,f.divs,f.names])!==JSON.stringify(FLW&&[FLW.flows,FLW.trades,FLW.money,FLW.divs,FLW.names]);FLW=f;if(ch){ensureAuto();await updateMtd();for(const fn of [renderRecords,renderCosts,renderDiv,renderPicks])try{fn()}catch(e){}}}}catch(e){}}  // Today's targets and the preview use the fund's cash too
 // ---------- from the Torn log (read by the live job with the Full Access key): trades and fees, money to confirm ----------
 const ymTs=ym=>{const[y,m]=ym.split('-').map(Number);return Date.UTC(y,m-1,1)/1e3};
-const dayLabel=ts=>new Date(ts*1e3).toLocaleDateString([],{month:'short',day:'numeric'});
+const dayLabel=ts=>new Date(ts*1e3).toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'});  // Torn time
 function renderCosts(){const K=$('#costK'),T=$('#costT'),N=$('#costNote');if(!K)return;
   const tr=FLW&&FLW.trades;
   if(!tr||!tr.length){kpis('#costK',[]);T.innerHTML='';N.textContent=FLW&&FLW.logOk?'No stock trades in your log yet this month.':'Needs your Full Access key on the live job (the TORN_LOG_KEY secret on GitHub). Once it is there, every trade and its exact fee shows up here within a minute.';return}
   const m0=ymTs(DATA&&DATA.cur||new Date().toISOString().slice(0,7)),M=tr.filter(t=>t[0]>=m0),S=M.filter(t=>t[2]<0),Bu=M.filter(t=>t[2]>0);
-  const sold=S.reduce((a,t)=>a+t[4],0),bought=Bu.reduce((a,t)=>a+t[4],0),fees=S.reduce((a,t)=>a+t[5],0),pool=(typeof tradingCost==='function'&&tradingCost())||0;
-  kpis('#costK',[['Sell fees this month',big(fees),`${S.length} sale${S.length===1?'':'s'}`,fees?'dn':''],['Fees as a share of the fund',pool?pct(-fees/pool):'–','So far this month',''],['Sold this month',big(sold),pool?`${(sold/pool).toFixed(1)}× the trading pool`:'',''],['Bought this month',big(bought),`${Bu.length} purchase${Bu.length===1?'':'s'}`,'']]);
-  const by={};for(const t of M){const d=new Date(t[0]*1e3).toISOString().slice(0,10);const o=by[d]||(by[d]={s:0,b:0,f:0,n:0,st:new Set()});if(t[2]<0){o.s+=t[4];o.f+=t[5]}else o.b+=t[4];o.n++;o.st.add((t[2]<0?'Sell ':'Buy ')+t[1])}
+  const fw=t=>t[6]==null?1:t[6],sold=S.reduce((a,t)=>a+t[4]+t[5],0),bought=Bu.reduce((a,t)=>a+t[4],0),fees=S.reduce((a,t)=>a+t[5],0),ffees=S.reduce((a,t)=>a+t[5]*fw(t),0),pool=(typeof tradingCost==='function'&&tradingCost())||0;
+  kpis('#costK',[['Sell fees this month',big(fees),`${S.length} sale${S.length===1?'':'s'}`,fees?'dn':''],['Fund fees as a share of the fund',pool?pct(-ffees/pool):'–',ffees<fees-1?`So far this month · ${big(fees-ffees)} of the fees were on your dividend shares`:'So far this month',''],['Sold this month',big(sold),pool?`${(sold/pool).toFixed(1)}× the trading pool`:'',''],['Bought this month',big(bought),`${Bu.length} purchase${Bu.length===1?'':'s'}`,'']]);
+  const by={};for(const t of M){const d=new Date(t[0]*1e3).toISOString().slice(0,10);const o=by[d]||(by[d]={s:0,b:0,f:0,n:0,st:new Set()});if(t[2]<0){o.s+=t[4]+t[5];o.f+=t[5]}else o.b+=t[4];o.n++;o.st.add((t[2]<0?'Sell ':'Buy ')+t[1])}
   const days=Object.keys(by).sort().reverse();
   T.innerHTML=days.length?'<thead><tr><th class="l">Day</th><th class="l">Trades</th><th>Sold</th><th>Bought</th><th>Sell fees</th></tr></thead><tbody>'+days.map(d=>{const o=by[d];return`<tr><td class="l">${esc(dayLabel(Date.parse(d)/1e3+43200))}</td><td class="l">${esc([...o.st].join(', '))}</td><td>${o.s?esc(big(o.s)):''}</td><td>${o.b?esc(big(o.b)):''}</td><td class="${o.f?'dn':''}">${o.f?esc(big(o.f)):''}</td></tr>`}).join('')+'</tbody>':'';
   N.textContent='From your Torn log: every stock sale and purchase this month, with the exact sell fee Torn charged.'+(FLW.logOk?` Checked ${agoTs(FLW.logOk)}.`:'')}
@@ -1565,7 +1564,13 @@ const agoTs=ts=>{const m=Math.round((Date.now()/1e3-ts)/60);return m<1?'just now
 // money that came in or went out of your Torn account this month and isn't recorded yet: one tap to add it (you check it, then Add to ledger)
 const logIgnore=()=>Object.assign({ids:[],who:[]},LS.get('tst_logIgnore',{}));
 function logUnrecorded(){if(!FLW||!FLW.money||!DATA||DATA.empty)return[];const m0=ymTs(DATA.cur),ig=logIgnore(),tx=DATA.tx||[];
-  return FLW.money.filter(m=>m.ts>=m0&&m.amt>=5e7&&!ig.ids.includes(m.id)&&!ig.who.includes(m.who)&&!tx.some(t=>!t.auto&&t.type===(m.dir>0?'dep':'wd')&&Math.abs(t.amt-m.amt)<=1&&Math.abs(t.ts-m.ts)<3*86400)).sort((a,b)=>b.ts-a.ts)}
+  const used=new Set(),byId=new Set(tx.filter(t=>t.logId).map(t=>t.logId)),out=[];
+  for(const m of FLW.money.filter(m=>m.ts>=m0&&m.amt>=1e7&&!ig.ids.includes(m.id)&&!ig.who.includes(m.who)).sort((a,b)=>a.ts-b.ts)){
+    if(byId.has(m.id))continue;
+    // an entry recorded by hand (pasted or a screenshot): same direction, same amount, same player named, within 3 days; each counts once
+    const nm=(logName(m)||'').toLowerCase(),hit=tx.find(t=>!t.auto&&!t.logId&&!used.has(t.id)&&t.type===(m.dir>0?'dep':'wd')&&Math.abs(t.amt-m.amt)<=1&&Math.abs(t.ts-m.ts)<3*86400&&(!t.desc||!nm||String(t.desc).toLowerCase().includes(nm)||!/(from|to|by) /i.test(t.desc)));
+    if(hit){used.add(hit.id);continue}out.push(m)}
+  return out.sort((a,b)=>b.ts-a.ts)}
 const logName=m=>(FLW&&FLW.names&&FLW.names[m.who])||('player '+m.who);
 function logLine(m){const d=new Date(m.ts*1e3),p=n=>String(n).padStart(2,'0'),t=`${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} - ${p(d.getUTCDate())}/${p(d.getUTCMonth()+1)}/${String(d.getUTCFullYear()).slice(2)} `,a='$'+m.amt.toLocaleString('en-US'),n=logName(m);
   return t+(m.via==='trade'?(m.dir>0?`${n} traded ${a} to you`:`You traded ${a} to ${n}`):(m.dir>0?`You were sent ${a} from ${n}${m.msg?' with the message: '+m.msg:''}`:`You sent ${a} to ${n}${m.msg?' with the message: '+m.msg:''}`))}
@@ -1576,7 +1581,7 @@ function renderLogInbox(){const el=$('#logInbox');if(!el)return;const L=logUnrec
     L.slice(0,25).map(m=>`<tr><td class="l">${esc(dayLabel(m.ts))}</td><td class="l">${m.dir>0?'From':'To'} <b>${esc(logName(m))}</b>${m.via==='trade'?' (trade)':''}</td><td class="${m.dir>0?'up':'dn'}">${m.dir>0?'+':'−'}${esc(big(m.amt))}</td><td class="l">${esc(m.msg)}</td><td class="l" style="white-space:nowrap"><button class="btn" data-logadd="${esc(m.id)}">${m.dir>0?'Add deposit':'Add withdrawal'}</button> <button class="btn" data-logign="${esc(m.id)}">Ignore</button> <button class="btn" data-logignwho="${m.who}" title="Never list money from or to this player">Ignore ${esc(logName(m))}</button></td></tr>`).join('')+'</tbody></table></div>'}
 document.addEventListener('click',e=>{const t=e.target,ad=t.dataset&&t.dataset.logadd,ig=t.dataset&&t.dataset.logign,iw=t.dataset&&t.dataset.logignwho;if(!ad&&!ig&&!iw)return;
   const m=FLW&&FLW.money&&FLW.money.find(x=>x.id===(ad||ig));
-  if(ad&&m){$('#recText').value=logLine(m);$('#recParse').click();$('#recText').scrollIntoView({block:'center'});return}
+  if(ad&&m){$('#recText').value=logLine(m);$('#recParse').click();for(const r of recRows)if(r.on&&Math.abs(r.amt-m.amt)<=1)r.logId=m.id;$('#recText').scrollIntoView({block:'center'});return}
   const g=logIgnore();if(ig)g.ids=[...g.ids,ig].slice(-500);if(iw)g.who=[...new Set([...g.who,+iw])];LS.set('tst_logIgnore',g);renderLogInbox()});
 // ---------- tonight's moves preview (from the live job, every 20 minutes) ----------
 let PV=null,pvAt=0;
@@ -1748,7 +1753,7 @@ function renderInvestors(roi){
 // they had in at the start (plus anything added since), not this month's gains so far; those stay in the fund. The 0.1% sell fee on the
 // shares sold to pay it comes out of their money, so you send 99.9% of it. Pasting the trade line then records exactly that much.
 let wdOpen=null;
-function wdAllAmt(p){const o=p&&p.o;if(!o)return null;const own=o.start+o.dep1+o.dep-o.wd-o.fee;return own>=1e6?{own,send:Math.floor(own*.999),gain:o.earn||0}:null}
+function wdAllAmt(p){const o=p&&p.o;if(!o)return null;const own=o.base+o.dep;return own>=1e6?{own,send:Math.floor(own*.999),gain:o.earn||0}:null}
 function renderWdAll(p){const b=$('#invWdAll'),box=$('#invWdBox');if(!b||!box)return;const a=p.n!==DATA.residual?wdAllAmt(p):null;b.hidden=!a;
   if(!a||wdOpen!==p.n){box.hidden=true;return}
   box.hidden=false;const fee=a.own-a.send;
@@ -2142,7 +2147,7 @@ $('#recParse').onclick=()=>{
   recRows=parseLogs($('#recText').value).map(r=>{const w=r.who?names.find(n=>n.toLowerCase()===r.who.toLowerCase())||names.find(n=>r.who.toLowerCase().includes(n.toLowerCase())):null,ks=!w&&r.who&&(DATA.shellPlayers||{})[r.who.toLowerCase()];return{...r,name:w||(ks?'39th':nm),...(ks?{shell:ks}:{}),on:!r.skip&&r.amt>0}});
   if(recRows.some(r=>r.shell)){const r=recRows.find(r=>r.shell);if($('#recShell'))$('#recShell').value=r.shell;$('#recInv').value='39th';try{shellFix()}catch(e){}}
   // a withdrawal pasted as both the share sale and the payment: count the payment (it carries the fee), not the sale too
-  if(recRows.some(r=>r.on&&/^Sent to/.test(r.desc)))for(const r of recRows)if(/^Sold/.test(r.desc)&&r.on){r.on=false;r.desc+=' · skipped: the payment line below already counts this withdrawal'}
+  for(const r of recRows)if(r.on&&/^(Sold|Bought) /.test(r.desc)){r.on=false;r.stock=true;r.desc+=' · not a deposit or withdrawal: stock trades are counted automatically'}
   $('#recMsg').textContent=recRows.length?`${recRows.filter(r=>r.on).length} of ${recRows.length} lines recognized. Check them, then add to the ledger.`:'No lines found.';renderRecords();
 };
 $('#recApply').onclick=()=>{
@@ -2150,7 +2155,7 @@ $('#recApply').onclick=()=>{
   let n=0,moved=0;for(const r of recRows){if(!r.on||!(r.amt>0)||!r.name)continue;let ym=ymOfTs(r.ts);if(ym<DATA.cur){ym=DATA.cur;moved++}
     if(r.player&&r.name==='39th'&&(r.shell||$('#recShell').value)){if(!r.shot&&!r.shell)r.shell=$('#recShell').value;(DATA.shellPlayers=DATA.shellPlayers||{})[r.player.toLowerCase()]=r.shell||$('#recShell').value}
     let rc=null;if(r.shot&&shotData){if(!window.__rcNow){window.__rcNow=Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);pendRcpt[window.__rcNow]={img:shotData};LS.set('tst_rcpt',pendRcpt)}rc=window.__rcNow}
-    (DATA.tx=DATA.tx||[]).push({...(rc?{rcpt:rc}:{}),id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.kind?{kind:r.kind}:{}),...(r.name==='39th'&&(r.shell||$('#recShell').value)?{shell:r.shell||$('#recShell').value}:{})});n++}
+    (DATA.tx=DATA.tx||[]).push({...(rc?{rcpt:rc}:{}),id:Math.random().toString(36).slice(2,10),ts:r.ts,ym,name:r.name,type:r.type,amt:Math.round(r.amt),fee:r.type==='wd'?Math.round(r.fee||0):0,desc:r.desc||'',...(r.logId?{logId:r.logId}:{}),...(r.kind?{kind:r.kind}:{}),...(r.name==='39th'&&(r.shell||$('#recShell').value)?{shell:r.shell||$('#recShell').value}:{})});n++}
   window.__rcNow=null;recRows=[];shotData=null;$('#recShotImg').hidden=true;$('#recShotMsg').textContent='For money sent by trade: choose, drop or paste (Cmd+V) a screenshot. It reads the amount, and the screenshot is saved with the entry.';$('#recText').value='';$('#recNew').value='';$('#recMsg').textContent=`Added ${n} entr${n===1?'y':'ies'}.${moved?` ${moved} dated in an earlier, closed month ${moved===1?'was':'were'} counted in ${ymL(DATA.cur)}.`:''}`;changed();
 };
 $('#pubNow').onclick=()=>publishNow('manual update');
@@ -2185,7 +2190,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
 if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();pullFlows();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);setInterval(()=>{if(!document.hidden)pullFlows()},6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()|familyInit()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
-window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get IM(){return IM},monthState,closeMonthData,saveData};
+window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},get recRows(){return recRows},logUnrecorded,logName,get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
 

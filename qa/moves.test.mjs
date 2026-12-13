@@ -27,10 +27,12 @@ const expected=()=>{const out={};for(const t of plan.tr){const h0=plan.hold[t.ac
   return out};
 const exec=(act,a,sh)=>{STATE.holdings[a]=(STATE.holdings[a]||0)+(act==='BUY'?sh:-sh)};
 // 2. the browser
+let FLBODY=null;  // the live job's cash book, when a test wants the fund to hold cash
 const br=await chromium.launch();const ctx=await br.newContext();
 await ctx.addInitScript(k=>{try{if(!localStorage.getItem('tst_key'))localStorage.setItem('tst_key',JSON.stringify(k))}catch(e){}},KEY);
 await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;
   if(u.host==='127.0.0.1:'+PORT)return r.continue();
+  if(u.host==='raw.githubusercontent.com'&&u.pathname.endsWith('/live/flows.json'))return FLBODY?r.fulfill({status:200,contentType:'application/json',body:FLBODY}):r.fulfill({status:404,body:''});
   if(u.host==='api.torn.com')p=u.pathname+u.search;
   else if(u.host==='tornsy.com')p='/tornsy/'+u.pathname.split('/').pop().split('?')[0]+u.search;
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
@@ -60,6 +62,14 @@ const netChk=(sel)=>page.evaluate(s=>{const T=document.querySelector(s);if(!T)re
   return{gi,ri,sells:out.length,bad}},sel);
 let r=await load('fresh day');same(r,expected(),'fresh day');
 {const n=await netChk('#trades');ok(n.gi>0&&n.ri>0&&!n.bad.length,'moves: Net gain and Net ROI on each sell, matching cost basis, with a total: '+JSON.stringify(n))}
+// fund cash sitting idle (20b from a sale that wasn't reinvested): the plan's moves stay exactly the same, no extra buys from it
+{const cur=new Date().toISOString().slice(0,7),m0=Math.floor(Date.UTC(+cur.slice(0,4),+cur.slice(5)-1,1)/1e3);
+ FLBODY=JSON.stringify(await FUNDCORE.lock({start:m0,cash0:0,flows:[[Math.floor(Date.now()/1e3)-600,20e9]]},KEY));
+ const recF=path.join(repo,'investors/records.json'),hadRec=fs.existsSync(recF);  // a small ledger, so the fund has an account to hold the cash in
+ if(!hadRec)fs.writeFileSync(recF,JSON.stringify(await FUNDCORE.lock({v:1,cur,months:[],residual:'Darkfire',hist:{Darkfire:[],NDG:[]},tx:[{id:'a',ts:m0+60,ym:cur,name:'NDG',type:'dep',amt:5e9,fee:0,desc:'seed'}],updated:Date.now()-3600e3,settings:{}},KEY)));
+ const r2=await load('20b of idle fund cash');same(r2,expected(),'20b of idle fund cash: same moves as the plan, nothing extra bought');
+const note=await page.evaluate(()=>document.querySelector('#tradeNote').innerText);ok(/isn't in stocks yet/.test(note)&&/don't spend it/.test(note),'  and the note says the cash is idle and where it goes: '+note.slice(0,160));
+ FLBODY=null;if(!hadRec)fs.unlinkSync(recF)}
 const dot=()=>page.evaluate(()=>document.querySelector('nav a[data-v="picks"]')?.classList.contains('alert'));
 ok(await dot(),'fresh day: Terminal dot is on for new moves');
 // Dec 11: the buys get paid for another way (Evan sold a stock that wasn't in the plan, or new cash came in) before the plan's sells

@@ -477,8 +477,8 @@ function cashBook(D,FL,nowTs){if(!FL||!FL.start)return{cash:0,tx:[]};
   for(const[ts,a]of FL.flows||[])if(ts>=FL.start)ev.push([ts,a]);ev.sort((a,b)=>a[0]-b[0]);
   let cash=FL.cash0||0,i=0;const tx=[];
   for(let d=Math.floor(FL.start/86400);d*86400<=nowTs;d++){const end=(d+1)*86400;while(i<ev.length&&ev[i][0]<end){cash+=ev[i][1];i++}
-    if(cash<-1){const ts=Math.min(end-1,Math.floor(nowTs)),amt=Math.round(-cash);
-      tx.push({id:'auto'+d,ts,ym:new Date(ts*1e3).toISOString().slice(0,7),name:D.residual,type:'dep',amt,fee:0,kind:'topup',auto:true,desc:'Your own cash in that day\'s trades (worked out automatically)'});cash=0}}
+    if(cash<0){const ts=Math.min(end-1,Math.floor(nowTs)),amt=Math.ceil(-cash);
+      tx.push({id:'auto'+d,ts,ym:new Date(ts*1e3).toISOString().slice(0,7),name:D.residual,type:'dep',amt,fee:0,kind:'topup',auto:true,desc:'Your own cash in that day\'s trades (worked out automatically)'});cash+=amt}}  // whole dollars; the cent left over stays as cash
   return{cash:Math.max(0,cash),tx}}
 const allTx=D=>{const a=D.tx||[];if(!D.autoTx||!D.autoTx.length)return a;const ids=new Set(a.map(t=>t.id));return a.concat(D.autoTx.filter(t=>!ids.has(t.id)))};
 function monthState(D,roi){
