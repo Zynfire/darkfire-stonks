@@ -1996,8 +1996,13 @@ const dlg=$('#dlg');
 $('#keyBtn').onclick=()=>{$('#keyIn').value=key;$('#logKeyIn').value=logKey?'••••••••••••••••':'';$('#logMsg').textContent=logKey?'Saved.':'';dlg.showModal()};
 // trade log key: a separate key that can read the Torn log (stock buys and sells). Never replaces the main key, which unlocks the records.
 let logKey=LS.get('tst_logkey','');
-async function checkLogKey(k){const r=await fetch(`https://api.torn.com/v2/user/log?limit=100&key=${encodeURIComponent(k)}`).then(r=>r.json());
-  if(r.error)return{ok:false,msg:'Torn says: '+(r.error.error||r.error.code)};
+async function checkLogKey(k){const K=encodeURIComponent(k),j=u=>fetch(u).then(r=>r.json());
+  // a key limited to some log categories has to ask for those categories; try the stock ones (95 Stocks, 94 Trades) before the whole log
+  let r=await j(`https://api.torn.com/v2/user/log?cat=95&limit=100&key=${K}`);
+  if(r.error)r=await j(`https://api.torn.com/v2/user/log?limit=100&key=${K}`);
+  if(r.error){let why='';try{const i=await j(`https://api.torn.com/v2/key/info?key=${K}`),a=i.info&&i.info.access||{},sel=i.info&&i.info.selections||{};
+      why=` Torn says this key is ${a.type||('level '+a.level)||'unknown'}`+((sel.user||[]).length?`; user: ${(sel.user||[]).join(', ')}`:'')+`${a.log&&(a.log.available||[]).length?'; log categories: '+a.log.available.map(c=>c.title||c.id||c).join(', '):''}.`+(((sel.user||[]).includes('log')||(a.log&&(a.log.available||[]).length))?'':' It has no log access. Make the key with the link again, and before creating it check the form shows Custom with log ticked (or pick Full Access).')}catch(e){}
+    return{ok:false,msg:'Torn says: '+(r.error.error||r.error.code)+'.'+why}}
   const L=r.log||[],st=L.filter(l=>/stock/i.test((l.details&&(l.details.title+' '+l.details.category))||''));
   return{ok:true,msg:`Works. Read ${L.length} recent log entries${st.length?`, ${st.length} of them stock trades`:''}.`}}
 $('#logSave').onclick=async()=>{const v=$('#logKeyIn').value.trim();if(!v||v.startsWith('•'))return;$('#logMsg').textContent='Checking…';
