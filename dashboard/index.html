@@ -1565,11 +1565,14 @@ const agoTs=ts=>{const m=Math.round((Date.now()/1e3-ts)/60);return m<1?'just now
 const logIgnore=()=>Object.assign({ids:[],who:[]},LS.get('tst_logIgnore',{}));
 function logUnrecorded(){if(!FLW||!FLW.money||!DATA||DATA.empty)return[];const m0=ymTs(DATA.cur),ig=logIgnore(),tx=DATA.tx||[];
   const used=new Set(),byId=new Set(tx.filter(t=>t.logId).map(t=>t.logId)),out=[];
-  for(const m of FLW.money.filter(m=>m.ts>=m0&&m.amt>=1e7&&!ig.ids.includes(m.id)&&!ig.who.includes(m.who)).sort((a,b)=>a.ts-b.ts)){
+  for(const m of FLW.money.filter(m=>m.ts>=m0&&m.amt>=1e9&&!ig.ids.includes(m.id)&&!ig.who.includes(m.who)).sort((a,b)=>a.ts-b.ts)){
     if(byId.has(m.id))continue;
     // an entry recorded by hand (pasted or a screenshot): same direction, same amount, same player named, within 3 days; each counts once
     const nm=(logName(m)||'').toLowerCase(),hit=tx.find(t=>!t.auto&&!t.logId&&!used.has(t.id)&&t.type===(m.dir>0?'dep':'wd')&&Math.abs(t.amt-m.amt)<=1&&Math.abs(t.ts-m.ts)<3*86400&&(!t.desc||!nm||String(t.desc).toLowerCase().includes(nm)||!/(from|to|by) /i.test(t.desc)));
-    if(hit){used.add(hit.id);continue}out.push(m)}
+    if(hit){used.add(hit.id);continue}
+    // one payment recorded as several entries at the same moment (e.g. a 1.35b trade split 1b + 350m between two shells): match the total
+    const grp=Object.values(tx.filter(t=>!t.auto&&!t.logId&&!used.has(t.id)&&t.type===(m.dir>0?'dep':'wd')&&Math.abs(t.ts-m.ts)<3*86400).reduce((g,t)=>((g[t.ts]=g[t.ts]||[]).push(t),g),{})).find(g=>g.length>1&&Math.abs(g.reduce((a,t)=>a+t.amt,0)-m.amt)<=1);
+    if(grp){for(const t of grp)used.add(t.id);continue}out.push(m)}
   return out.sort((a,b)=>b.ts-a.ts)}
 const logName=m=>(FLW&&FLW.names&&FLW.names[m.who])||('player '+m.who);
 function logLine(m){const d=new Date(m.ts*1e3),p=n=>String(n).padStart(2,'0'),t=`${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} - ${p(d.getUTCDate())}/${p(d.getUTCMonth()+1)}/${String(d.getUTCFullYear()).slice(2)} `,a='$'+m.amt.toLocaleString('en-US'),n=logName(m);
@@ -1577,7 +1580,7 @@ function logLine(m){const d=new Date(m.ts*1e3),p=n=>String(n).padStart(2,'0'),t=
 function renderLogInbox(){const el=$('#logInbox');if(!el)return;const L=logUnrecorded();
   if(!FLW||!FLW.money){el.innerHTML='';return}
   if(!L.length){el.innerHTML='<p class="note" style="margin-top:0">Everything in your Torn log this month is recorded.</p>';return}
-  el.innerHTML=`<h2 style="margin:4px 0 6px;font-size:16px">From your Torn log</h2><p class="note" style="margin-top:0">Money in or out of your account this month that isn't recorded. Add the fund ones; ignore the rest.</p><div class="scroll"><table><thead><tr><th class="l">When</th><th class="l">Who</th><th>Amount</th><th class="l">Message</th><th></th></tr></thead><tbody>`+
+  el.innerHTML=`<h2 style="margin:4px 0 6px;font-size:16px">From your Torn log</h2><p class="note" style="margin-top:0">Payments of 1b or more this month that aren't in the ledger. Add the fund ones; ignore the rest (your own trading, or money already counted in the month's starting balances).</p><div class="scroll"><table><thead><tr><th class="l">When</th><th class="l">Who</th><th>Amount</th><th class="l">Message</th><th></th></tr></thead><tbody>`+
     L.slice(0,25).map(m=>`<tr><td class="l">${esc(dayLabel(m.ts))}</td><td class="l">${m.dir>0?'From':'To'} <b>${esc(logName(m))}</b>${m.via==='trade'?' (trade)':''}</td><td class="${m.dir>0?'up':'dn'}">${m.dir>0?'+':'−'}${esc(big(m.amt))}</td><td class="l">${esc(m.msg)}</td><td class="l" style="white-space:nowrap"><button class="btn" data-logadd="${esc(m.id)}">${m.dir>0?'Add deposit':'Add withdrawal'}</button> <button class="btn" data-logign="${esc(m.id)}">Ignore</button> <button class="btn" data-logignwho="${m.who}" title="Never list money from or to this player">Ignore ${esc(logName(m))}</button></td></tr>`).join('')+'</tbody></table></div>'}
 document.addEventListener('click',e=>{const t=e.target,ad=t.dataset&&t.dataset.logadd,ig=t.dataset&&t.dataset.logign,iw=t.dataset&&t.dataset.logignwho;if(!ad&&!ig&&!iw)return;
   const m=FLW&&FLW.money&&FLW.money.find(x=>x.id===(ad||ig));

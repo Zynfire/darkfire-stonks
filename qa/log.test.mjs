@@ -81,7 +81,7 @@ const tg=await page.evaluate(()=>({cashBox:!!document.querySelector('#cash'),h:d
 ok(!tg.cashBox&&tg.h==="Today's targets",'Today\'s targets: no "Cash to invest" box to fill in');
 await page.goto(BASE+'/repo/dashboard/index.html#investors');await page.waitForFunction(()=>document.querySelector('#logInbox table'),null,{timeout:60000});
 let ib=await page.evaluate(()=>[...document.querySelectorAll('#logInbox tbody tr')].map(r=>r.innerText.replace(/\s+/g,' ')));
-ok(ib.length===4&&!ib.some(r=>/48/.test(r)&&/k/.test(r)),'From your Torn log: 4 unrecorded (the tiny 48k payment left out): '+ib.join(' || '));
+ok(ib.length===3&&!ib.some(r=>/Zentiq/.test(r)),'From your Torn log: the 3 unrecorded payments of 1b or more (the 86m and 48k ones left out): '+ib.join(' || '));
 // add JDWV's 1b trade as a deposit
 await page.evaluate(()=>[...document.querySelectorAll('#logInbox tr')].find(r=>/JDWV/.test(r.innerText)).querySelector('[data-logadd]').click());await page.waitForTimeout(500);
 const pv=await page.evaluate(()=>({txt:document.querySelector('#recText').value,rows:[...document.querySelectorAll('#recPrev tbody tr')].map(r=>r.innerText.replace(/\s+/g,' ')+' '+[...r.querySelectorAll('input')].map(i=>i.value).join(' '))}));
@@ -89,18 +89,18 @@ ok(/JDWV traded \$1,000,000,000 to you/.test(pv.txt)&&pv.rows.some(r=>/Trade fro
 await page.click('#recApply');await page.waitForTimeout(1200);
 ib=await page.evaluate(()=>[...document.querySelectorAll('#logInbox tbody tr')].map(r=>r.innerText.replace(/\s+/g,' ')));
 const rec2=await page.evaluate(()=>__qa.DATA.tx.filter(t=>!t.auto).map(t=>t.type+' '+t.amt+' '+t.name));
-ok(ib.length===3&&!ib.some(r=>/JDWV/.test(r))&&rec2.some(t=>/^dep 1000000000 /.test(t)),'after adding, it\'s recorded and leaves the list: '+rec2.join(', '));
+ok(ib.length===2&&!ib.some(r=>/JDWV/.test(r))&&rec2.some(t=>/^dep 1000000000 /.test(t)),'after adding, it\'s recorded and leaves the list: '+rec2.join(', '));
 await page.evaluate(()=>[...document.querySelectorAll('#logInbox tr')].find(r=>/Busy/.test(r.innerText)).querySelector('[data-logignwho]').click());await page.waitForTimeout(300);
 ib=await page.evaluate(()=>[...document.querySelectorAll('#logInbox tbody tr')].map(r=>r.innerText.replace(/\s+/g,' ')));
-ok(ib.length===2&&!ib.some(r=>/Busy/.test(r)),'Ignore a player hides their money: '+ib.join(' || '));
+ok(ib.length===1&&!ib.some(r=>/Busy/.test(r)),'Ignore a player hides their money: '+ib.join(' || '));
 const ign=await page.evaluate(()=>JSON.parse(localStorage.getItem('tst_logIgnore')));ok(ign&&ign.who.includes(3426956),'  and that choice is saved (synced like other settings)');
 // one-to-one matching: two same-size payments the same day from different players; only the one recorded by hand is hidden
 {const r=await page.evaluate(()=>{const {FLW,DATA,logUnrecorded,logName}=__qa,keepM=FLW.money,keepN=FLW.names,keepT=DATA.tx,ts=Math.floor(Date.now()/1e3)-3600;
    FLW.names={...keepN,9001:'Alice',9002:'Bob',9003:'Charlie'};
-   FLW.money=[{id:'qa1',ts,dir:1,via:'send',amt:2e9,who:9001,msg:''},{id:'qa2',ts:ts+60,dir:1,via:'send',amt:2e9,who:9002,msg:''},{id:'qa3',ts:ts+120,dir:1,via:'send',amt:2e9,who:9003,msg:''}];
-   DATA.tx=[...keepT,{id:'h1',ts,ym:DATA.cur,name:'Alice',type:'dep',amt:2e9,fee:0,desc:'You were sent $2,000,000,000 from Alice'}];
+   FLW.money=[{id:'qa1',ts,dir:1,via:'send',amt:2e9,who:9001,msg:''},{id:'qa2',ts:ts+60,dir:1,via:'send',amt:2e9,who:9002,msg:''},{id:'qa3',ts:ts+120,dir:1,via:'send',amt:2e9,who:9003,msg:''},{id:'qa4',ts:ts+180,dir:1,via:'trade',amt:1.35e9,who:9004,msg:''},{id:'qa5',ts:ts+240,dir:-1,via:'trade',amt:5e8,who:9005,msg:''}];
+   DATA.tx=[...keepT,{id:'h1',ts,ym:DATA.cur,name:'Alice',type:'dep',amt:2e9,fee:0,desc:'You were sent $2,000,000,000 from Alice'},{id:'h2',ts:ts+200,ym:DATA.cur,name:'39th',type:'dep',amt:1e9,fee:0,desc:'Part of a trade: 1b'},{id:'h3',ts:ts+200,ym:DATA.cur,name:'39th',type:'dep',amt:3.5e8,fee:0,desc:'Part of a trade: 350m'}];
    const out=logUnrecorded().map(m=>logName(m));FLW.money=keepM;FLW.names=keepN;DATA.tx=keepT;return out});
- ok(r.length===2&&r.includes('Bob')&&r.includes('Charlie')&&!r.includes('Alice'),'inbox: a hand-recorded 2b from Alice hides only Alice\'s 2b, not Bob\'s or Charlie\'s: '+r.join(', '))}
+ ok(r.length===2&&r.includes('Bob')&&r.includes('Charlie')&&!r.includes('Alice'),'inbox: Alice\'s recorded 2b hides only hers (not Bob\'s or Charlie\'s); a 1.35b trade recorded as 1b + 350m is matched; a 500m payment isn\'t listed: '+r.join(', '))}
 // a withdrawal pasted as the share sale plus the payment: only the payment counts
 {await page.fill('#recText',['12:00:00 - 10/12/26 You sold 1,000,000x ELT shares at $1,000.00 each for a total of $999,000,000 after $1,000,000 in fees','12:01:00 - 10/12/26 You sent $999,000,000 to NDG'].join('\n'));await page.click('#recParse');await page.waitForTimeout(300);
  const r=await page.evaluate(()=>__qa.recRows.map(x=>({on:x.on,type:x.type,amt:x.amt,stock:!!x.stock})));
