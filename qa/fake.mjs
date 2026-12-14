@@ -25,6 +25,7 @@ export function handle(u){ // u: URL object; returns [status, body, type]
     const L=STATE.log.filter(l=>(!types.length||types.includes(l.details.id))&&l.timestamp>=from).sort((a,b)=>b.timestamp-a.timestamp).slice(0,100);return[200,JSON.stringify({log:L,_metadata:{links:{prev:null,next:null}}}),'application/json']}
   if(p.startsWith('/user/')&&u.search.includes('selections=basic')){const id=p.split('/')[2];return[200,JSON.stringify({player_id:+id,name:STATE.names[id]||('Player'+id)}),'application/json']}
   if(p.startsWith('/user/'))return[200,JSON.stringify({personalstats:{}}),'application/json'];
+  if(p.startsWith('/tornsy/')&&u.searchParams.get('interval')==='m5'&&STATE.m5)return[200,JSON.stringify({data:STATE.m5[p.split('/')[2].toUpperCase()]||[]}),'application/json'];  // 5-minute rows: [time, open, high, low, close, shares]
   if(p.startsWith('/tornsy/'))return[200,JSON.stringify(tornsy(p.split('/')[2])),'application/json'];
   if(p.startsWith('/repo/')){const f=path.join(STATE.repo,p.slice(6));if(fs.existsSync(f)&&fs.statSync(f).isFile()){const t=f.endsWith('.html')?'text/html':f.endsWith('.json')?'application/json':f.endsWith('.js')?'text/javascript':f.endsWith('.png')?'image/png':'text/plain';return[200,fs.readFileSync(f),t]}return[404,'not found','text/plain']}
   return[404,'not found','text/plain']}

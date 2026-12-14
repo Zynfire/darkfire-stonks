@@ -545,7 +545,21 @@ async function publishFiles(D,secret){
   for(const[n,tok]of Object.entries(D.tokens))files[`investors/p/${await fileId(tok)}.json`]=await lock(personal(D,n),tok);
   return files;
 }
-return{isFirst,isFam,FEE,ymAdd,feesCharged,cashBook,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
+// Payments of 1b or more in the Torn log since `from` that aren't in the ledger and weren't ignored on the dashboard. The dashboard lists
+// these to confirm, and a month only closes once its list is empty (or 48 hours after it ends). Fund money moves are billions (Evan, Dec 13).
+// Matched: by the log id an entry was added with; else one to one by direction, amount, player and date; else as several entries
+// recorded at one moment that add up to it (a 1.35b trade split 1b + 350m between two shells).
+function unrecorded(D,money,names,from,ig){ig=Object.assign({ids:[],who:[]},ig||(D.settings&&D.settings.tst_logIgnore&&D.settings.tst_logIgnore.v)||{});const tx=D.tx||[];
+  const used=new Set(),byId=new Set(tx.filter(t=>t.logId).map(t=>t.logId)),out=[];
+  for(const m of (money||[]).filter(m=>m.ts>=from&&m.amt>=1e9&&!ig.ids.includes(m.id)&&!ig.who.includes(m.who)).sort((a,b)=>a.ts-b.ts)){
+    if(byId.has(m.id))continue;
+    const nm=((names||{})[m.who]||('player '+m.who)).toLowerCase(),ty=m.dir>0?'dep':'wd',ok=t=>!t.auto&&!t.logId&&!used.has(t.id)&&t.type===ty&&Math.abs(t.ts-m.ts)<3*86400;
+    const hit=tx.find(t=>ok(t)&&Math.abs(t.amt-m.amt)<=1&&(!t.desc||String(t.desc).toLowerCase().includes(nm)||!/(from|to|by) /i.test(t.desc)));
+    if(hit){used.add(hit.id);continue}
+    const grp=Object.values(tx.filter(ok).reduce((g,t)=>((g[t.ts]=g[t.ts]||[]).push(t),g),{})).find(g=>g.length>1&&Math.abs(g.reduce((a,t)=>a+t.amt,0)-m.amt)<=1);
+    if(grp){for(const t of grp)used.add(t.id);continue}out.push(m)}
+  return out.sort((a,b)=>b.ts-a.ts)}
+return{isFirst,isFam,FEE,ymAdd,feesCharged,cashBook,unrecorded,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
 })();
 
 

@@ -112,6 +112,10 @@ const ign=await page.evaluate(()=>JSON.parse(localStorage.getItem('tst_logIgnore
 // Today's targets: with the nightly plan in, fund cash is not spent a second time (buys never exceed what the sells bring in), and the note says so
 {const r=await page.evaluate(()=>{const rows=[...document.querySelectorAll('#trades tbody tr')].map(tr=>tr.innerText);return{rows,note:document.querySelector('#tradeNote').innerText}});
  ok(!/These moves include .* of fund cash/.test(r.note),'Today\'s targets note doesn\'t claim the moves spend fund cash: '+r.note.slice(0,140))}
+// a month waiting to close: the Torn log list says why, and until when
+{const r=await page.evaluate(()=>{const keep=__qa.LIVE;__qa.LIVE={...(keep||{}),cur:__qa.DATA.cur,closeWait:{ym:__qa.DATA.cur,n:2,until:Math.floor(Date.now()/1e3)+86400}};__qa.renderLogInbox();
+   const t=document.querySelector('#logInbox').innerText;__qa.LIVE=keep;__qa.renderLogInbox();return{t,after:document.querySelector('#logInbox').innerText}});
+ ok(/closes once its payments below are added or ignored/.test(r.t)&&!/closes once/.test(r.after),'month waiting to close: the list explains it (and the note goes once it has closed): '+r.t.split('\n')[0])}
 // Money in = net deposits, the same on the table and the detail
 const mi=await page.evaluate(()=>{const p=__qa.IM.people.find(p=>p.n==='NDG');return{netIn:p.netIn,dep:p.dep,wd:p.wd}});ok(Math.abs(mi.netIn-(mi.dep-mi.wd))<1,'investors table Money in = net deposits');
 // dividends received

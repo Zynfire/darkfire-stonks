@@ -30,7 +30,7 @@ const xw=(ym,t)=>(XW[ym]||[]).filter(([ts])=>ts<=t).reduce((a,[,v])=>a+v,0);
 const monthTs=ym=>{const[y,m]=ym.split('-').map(Number);return Date.UTC(y,m-1,1)/1e3};
 const ymAdd=(ym,k)=>{const[y,m]=ym.split('-').map(Number),d=new Date(Date.UTC(y,m-1+k,1));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 const FUNDCORE=new Function(fs.readFileSync('.github/scripts/fundcore.js','utf8')+'\nreturn FUNDCORE;')();
-const now=Date.now()/1e3,exists=f=>fs.existsSync(f);
+const now=(+process.env.QA_NOW||Date.now())/1e3,exists=f=>fs.existsSync(f);
 fs.mkdirSync('out',{recursive:true});
 let F=exists('investors/fund.json')?JSON.parse(fs.readFileSync('investors/fund.json','utf8')):null;
 if(!F){console.log('No fund records published yet.');process.exit(0)}
@@ -50,28 +50,58 @@ async function tradingCost(){
 }
 async function savedValue(ym,after){ // value saved just before midnight: this runner's file, or the last published figures
   try{const st=JSON.parse(fs.readFileSync('nav-state.json','utf8'));if(st.ym===ym&&st.at>=after)return st.v}catch(e){}
-  try{const j=await (await fetch('https://raw.githubusercontent.com/'+(process.env.GITHUB_REPOSITORY||'Zynfire/darkfire-stonks')+'/live/live.json?t='+Date.now())).json();if(j.cur===ym&&j.v&&j.at/1e3>=after)return j.v}catch(e){}
+  try{const j=await (await fetch(LIVE_RAW+'live.json?t='+Date.now())).json();if(j.cur===ym&&j.v&&j.at/1e3>=after)return j.v}catch(e){}
   return null}
+// The fund's value at the moment a month ended, when no value was saved in the 30 minutes before (the job was down over midnight).
+// Rebuilt from the log instead of using a later value: holdings at midnight = holdings now with every trade since midnight undone,
+// priced at Tornsy's last 5-minute price before midnight; cash = the cash book at midnight plus any trades before midnight it hadn't
+// booked yet. Null if any part can't be read: the close then waits for the next round rather than guessing.
+const TSY=process.env.TORNSY_BASE||'https://tornsy.com/api/';
+async function priceAt(ac,e){try{const j=await (await fetch(`${TSY}${ac.toLowerCase()}?interval=m5&limit=2000`)).json();const r=(j.data||[]).filter(x=>+x[0]<e).at(-1);return r&&+x4(r)>0?+x4(r):null}catch(err){return null}}
+const x4=r=>r.length>=6?r[4]:r[1];  // [time, open, high, low, close, shares]; m1 rows are [time, price, shares]
+async function valueAt(e,cbCash){
+  if(!LOGKEY||!FL)return null;if(await tradingCost()==null||!SNAP)return null;
+  const L=await logSince('5510,5511',Math.min(FL.at||e,e)-120);if(!L)return null;
+  const tot={...SNAP.tot};for(const l of L)if(l.timestamp>=e){const ac=SNAP.acr[l.data.stock];if(ac)tot[ac]=(tot[ac]||0)+(l.details.id===5510?-1:1)*(+l.data.amount||0)}
+  let v=0;for(const[ac,t]of Object.entries(tot)){const n=Math.max(0,t-((SNAP.keep||{})[ac]||0));if(!n)continue;const p=await priceAt(ac,e);if(p==null){console.log('no price for '+ac+' at the month end');return null}v+=n*p}
+  const seen=new Set((FL.seenT||[]).map(x=>x[0]));let c=cbCash;
+  for(const l of L)if(l.timestamp<e&&l.timestamp>(FL.at||e)-120&&!seen.has(l.id)){const w=+l.data.worth||0;c+=l.details.id===5510?-w:w}  // a sale's worth is already after the fee
+  return v+c}
+async function readMoney(){if(!FL)return;
+  // money in and out of your Torn account (for the dashboard to offer as deposits/payouts to confirm) and dividends paid by your stocks
+  if(LOGKEY){const m0=FL.mAt&&FL.mFilled?FL.mAt-120:Math.floor(now)-35*86400,M=await logSince('4810,4800,4441,4440,5530,5531,5532,5533,5534,5535,5536,5537',m0-5);
+    if(M){const sm=new Set([...(FL.mFilled?(FL.seenM||[]).map(x=>Array.isArray(x)?x[0]:x):[]),...(FL.money||[]).map(m=>m.id)]),sd=new Set((FL.divs||[]).map(d=>d.ts+'|'+d.ac+'|'+d.what)),add=M.filter(l=>!sm.has(l.id)&&!(l.details.id>=5530&&sd.has(l.timestamp+'|'+(SNAP?SNAP.acr[l.data.stock]:null)+'|'+l.details.title.replace('Stock special ',''))));
+      FL.money=(FL.money||[]).concat(add.filter(l=>l.details.id<5000&&(+l.data.money||0)>0).map(l=>({id:l.id,ts:l.timestamp,dir:l.details.id===4810||l.details.id===4441?1:-1,via:l.details.id>=4440&&l.details.id<=4441?'trade':'send',amt:+l.data.money,who:+(l.data.sender||l.data.receiver||l.data.user)||0,msg:l.data.message||'',tid:l.data.parsed_trade_id||null})));
+      FL.divs=(FL.divs||[]).concat(add.filter(l=>l.details.id>=5530).map(l=>({ts:l.timestamp,ac:SNAP?SNAP.acr[l.data.stock]:null,what:l.details.title.replace('Stock special ',''),money:+l.data.money||0,items:l.data.item||null,points:+l.data.points||0})));
+      FL.seenM=[...(FL.seenM||[]).filter(Array.isArray),...add.map(l=>[l.id,l.timestamp])].filter(x=>x[1]>=Math.floor(now)-900);FL.mAt=Math.floor(now);FL.mFilled=1}}
+  // names for the players in the money list (looked up once each)
+  if(LOGKEY&&FL.money){FL.names=FL.names||{};for(const w of [...new Set(FL.money.map(m=>m.who))].filter(w=>w&&!FL.names[w]).slice(0,5)){try{const j=await api(`user/${w}?selections=basic`);if(j.name)FL.names[w]=j.name}catch(e){}}}
+}
 // the fund's cash book (see cashBook in fundcore.js): this runner's copy, else the one last published to the live branch.
 // If neither can be read, this round leaves it alone (a fresh one is started only when none has ever been published).
 const FLF='flows-state.json',LIVE_RAW=process.env.LIVE_RAW||'https://raw.githubusercontent.com/'+(process.env.GITHUB_REPOSITORY||'Zynfire/darkfire-stonks')+'/live/';
-let FL=null;
+let FL=null,WAIT=null;
 if(D&&keyok){try{FL=JSON.parse(fs.readFileSync(FLF,'utf8'))}catch(e){}
   if(!FL){try{const r=await fetch(LIVE_RAW+'flows.json?t='+Date.now());if(r.status===404)FL={start:Math.floor(now),cash0:0,flows:[],hold:null};else if(r.ok)FL=await FUNDCORE.unlock(await r.json(),KEY)}catch(e){console.log('cash book not readable this round: '+e.message)}}}
 // close any month that has ended (an hour's wait so Torn's end-of-month figures are final)
 if(D&&now>=monthTs(ymAdd(D.cur,1))+3600){
+  let closed=0;
   while(now>=monthTs(ymAdd(D.cur,1))+3600){
     const s=monthTs(D.cur),e=monthTs(ymAdd(D.cur,1));
-    let V=await savedValue(D.cur,e-1800);const saved=V!=null;
-    if(V==null)V=await tradingCost();if(V==null)throw new Error('Could not value the fund to close the month');
-    if(FL){const cb=FUNDCORE.cashBook(D,FL,e-1);D.autoTx=cb.tx;if(!saved)V+=cb.cash}  // the saved value already has the cash in it
+    // a payment of 1b or more in the month that isn't recorded or ignored yet would land in the wrong month: wait for it (48 hours at most)
+    if(LOGKEY&&FL){await tradingCost();await readMoney();const P=FUNDCORE.unrecorded(D,FL.money,FL.names,s).filter(m=>m.ts<e),until=e+48*3600;
+      if(P.length&&now<until){console.log(`${D.cur} closes once ${P.length} payment${P.length>1?'s':''} of 1b or more ${P.length>1?'are':'is'} recorded or ignored on the dashboard (or at ${new Date(until*1e3).toISOString()})`);WAIT={ym:D.cur,n:P.length,until};if(FL)fs.writeFileSync(FLF,JSON.stringify(FL));break}}
+    const cb=FL?FUNDCORE.cashBook(D,FL,e-1):null;if(cb)D.autoTx=cb.tx;
+    let V=await savedValue(D.cur,e-1800),how='saved just before midnight';  // the saved value already has the cash in it
+    if(V==null&&LOGKEY){V=await valueAt(e,cb?cb.cash:0);how='rebuilt from the log at midnight';if(V==null){console.log(`Can't value ${D.cur} at midnight yet (log or Tornsy not readable); the close waits`);break}}
+    if(V==null){V=await tradingCost();how='now (no log key)';if(V==null)throw new Error('Could not value the fund to close the month');if(cb)V+=cb.cash}
     const b=FUNDCORE.monthState(D,null).work,g=V-b+xw(D.cur,e);
-    console.log(`Closing ${D.cur}`);FUNDCORE.closeMonth(D,b?g/b:0,g,V);
+    console.log(`Closing ${D.cur} at ${Math.round(V)} (${how})`);FUNDCORE.closeMonth(D,b?g/b:0,g,V);closed++;
   }
-  const files=await FUNDCORE.publishFiles(D,KEY);files['investors/records.json']=await FUNDCORE.lock(D,KEY);
+  if(closed){const files=await FUNDCORE.publishFiles(D,KEY);files['investors/records.json']=await FUNDCORE.lock(D,KEY);
   if(exists('investors/p'))for(const f of fs.readdirSync('investors/p'))if(!files['investors/p/'+f])fs.unlinkSync('investors/p/'+f);
   fs.mkdirSync('investors/p',{recursive:true});for(const[f,c]of Object.entries(files))fs.writeFileSync(f,JSON.stringify(c));
-  F=files['investors/fund.json'];fs.writeFileSync('out/closed','1');
+  F=files['investors/fund.json'];fs.writeFileSync('out/closed','1');}
 }
 // this month so far. Torn's figures for a date are the totals at the END of that day, so the month starts from the last day of last month.
 // In the hour after a month ends (before it's closed), stop at the month's last day so next month's trades don't count.
@@ -112,14 +142,7 @@ if(V==null){V=await tradingCost();
           FL.trades=(FL.trades||[]).concat(old).sort((a,b)=>a[0]-b[0]);console.log(`log: filled in ${old.length} earlier trades this month (shown on Trades and fees; their cash was already counted)`);FL.filled=1}}
       if(LG){FL.trades=(FL.trades||[]).concat(booked.map(x=>[x.ts,x.ac,x.buy?1:-1,x.n,x.w,x.fee,x.fund]));FL.seenT=[...(FL.seenT||[]),...booked.map(x=>[x.id,x.ts])].filter(x=>x[1]>=Math.min(pend??Infinity,cut)-900);FL.logOk=Math.floor(now)}
       FL.pend=pend;FL.hold=nHold;FL.tot=nTot;FL.res=SNAP.res;FL.at=cut}
-    // money in and out of your Torn account (for the dashboard to offer as deposits/payouts to confirm) and dividends paid by your stocks
-    if(LOGKEY){const m0=FL.mAt&&FL.mFilled?FL.mAt-120:Math.floor(now)-35*86400,M=await logSince('4810,4800,4441,4440,5530,5531,5532,5533,5534,5535,5536,5537',m0-5);
-      if(M){const sm=new Set([...(FL.mFilled?(FL.seenM||[]).map(x=>Array.isArray(x)?x[0]:x):[]),...(FL.money||[]).map(m=>m.id)]),sd=new Set((FL.divs||[]).map(d=>d.ts+'|'+d.ac+'|'+d.what)),add=M.filter(l=>!sm.has(l.id)&&!(l.details.id>=5530&&sd.has(l.timestamp+'|'+SNAP.acr[l.data.stock]+'|'+l.details.title.replace('Stock special ',''))));
-        FL.money=(FL.money||[]).concat(add.filter(l=>l.details.id<5000&&(+l.data.money||0)>0).map(l=>({id:l.id,ts:l.timestamp,dir:l.details.id===4810||l.details.id===4441?1:-1,via:l.details.id>=4440&&l.details.id<=4441?'trade':'send',amt:+l.data.money,who:+(l.data.sender||l.data.receiver||l.data.user)||0,msg:l.data.message||'',tid:l.data.parsed_trade_id||null})));
-        FL.divs=(FL.divs||[]).concat(add.filter(l=>l.details.id>=5530).map(l=>({ts:l.timestamp,ac:SNAP.acr[l.data.stock],what:l.details.title.replace('Stock special ',''),money:+l.data.money||0,items:l.data.item||null,points:+l.data.points||0})));
-        FL.seenM=[...(FL.seenM||[]).filter(Array.isArray),...add.map(l=>[l.id,l.timestamp])].filter(x=>x[1]>=Math.floor(now)-900);FL.mAt=Math.floor(now);FL.mFilled=1}}
-    // names for the players in the money list (looked up once each)
-    if(LOGKEY&&FL.money){FL.names=FL.names||{};for(const w of [...new Set(FL.money.map(m=>m.who))].filter(w=>w&&!FL.names[w]).slice(0,5)){try{const j=await api(`user/${w}?selections=basic`);if(j.name)FL.names[w]=j.name}catch(e){}}}
+    await readMoney();
     const keep=Math.floor(now)-62*86400;if(FL.trades)FL.trades=FL.trades.filter(t=>t[0]>=keep);if(FL.money)FL.money=FL.money.filter(t=>t.ts>=keep);if(FL.divs)FL.divs=FL.divs.filter(t=>t.ts>=keep);
     fs.writeFileSync(FLF,JSON.stringify(FL))}
   if(V!=null&&FL){const cb=FUNDCORE.cashBook(D,FL,now);D.autoTx=cb.tx;V+=cb.cash;CASH=cb.cash}
@@ -143,7 +166,7 @@ async function compare(){
 }
 let cmp=null;try{const old=JSON.parse(fs.readFileSync('out-prev-compare.json','utf8'));if(Date.now()-old.at<15*60e3)cmp=old}catch(e){}
 if(!cmp){cmp=await compare();fs.writeFileSync('out-prev-compare.json',JSON.stringify(cmp))}
-const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),cash:Math.round(CASH),at:Date.now(),keyok,compare:cmp};
+const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),cash:Math.round(CASH),at:Date.now(),keyok,compare:cmp,...(WAIT?{closeWait:WAIT}:{})};
 fs.writeFileSync('out/live.json',JSON.stringify(live));
 console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);
 // keep the public totals current (includes 39th's family-fund numbers for the investor page)
