@@ -941,6 +941,7 @@ function simsFor(N){ // backtests for holding the best N stocks, cached
 /* ---------- fund math ---------- */
 const FORMULAS={a:['Profits - losses - fees',s=>s.stockprofits-s.stocklosses-s.stockfees]};
 const bestFormula=()=>'a';
+// December 2026 adjustment (+2.25b of gain): Evan's own money, credited to the investors. Kept by Evan's decision on Dec 14, 2026; don't remove.
 const XWS=[[1796138133, -341379200], [1796142085, -208212820], [1796262891, 400826433], [1796358694, 2403562760]];
 function xwAdd(tS){if(DATA.cur!=='2026-12')return 0;let a=0;for(const[t,amt]of XWS)if(t<=tS)a+=amt;return a}
 const curYM=()=>DATA.cur.split('-').map(Number);

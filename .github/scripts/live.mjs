@@ -24,6 +24,7 @@ const net=async ts=>{const p=(await api(`user/?selections=personalstats&stat=sto
   if(!p||p.stockprofits==null)throw new Error('No stock stats returned');return p.stockprofits-p.stocklosses-p.stockfees};
 // December 2026: Evan's CNC sales are left out of the fund's results. Valued against CNC's Nov 30 close ($830.32):
 // [time of sale, Nov 30 value minus what the sale brought in]
+// December 2026 adjustment (+2.25b of gain): Evan's own money, credited to the investors. Kept by Evan's decision on Dec 14, 2026; don't remove.
 const XW={'2026-12':[[1796138133,-341379200],[1796142085,-208212820],[1796262891,400826433],[1796358694,2403562760]]};
 const xw=(ym,t)=>(XW[ym]||[]).filter(([ts])=>ts<=t).reduce((a,[,v])=>a+v,0);
 const monthTs=ym=>{const[y,m]=ym.split('-').map(Number);return Date.UTC(y,m-1,1)/1e3};
