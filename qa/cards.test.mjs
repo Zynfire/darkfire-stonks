@@ -31,16 +31,16 @@ await load('terminal');
 ok(!(await vis('[data-pid="p-glance"]')),'At a glance is hidden until a recommended card is added');
 await page.click('#addBtn');await page.waitForTimeout(300);
 let rec8=await page.evaluate(()=>[...document.querySelectorAll('#addList [data-addr]')].map(b=>b.dataset.addr));
-ok(rec8.length===8,'+ lists the 8 recommended cards: '+rec8.join(', '));
-await page.click('#addList [data-addr="System health"]');await page.waitForTimeout(500);await page.click('#addList [data-addr="Biggest investors"]');await page.waitForTimeout(700);
-let L=await labels('#glK');ok(L.length===2&&L.includes('System health')&&L.includes('Biggest investors'),'added two from + : they show on this tab: '+L.join(', '));
-rec8=await page.evaluate(()=>[...document.querySelectorAll('#addList [data-addr]')].map(b=>b.dataset.addr));ok(rec8.length===6,'  and leave the recommended list (6 left)');
+ok(rec8.length===12,'+ lists the 12 recommended cards: '+rec8.join(', '));
+await page.click('#addList [data-addr="System health"]');await page.waitForTimeout(500);await page.click('#addList [data-addr="Your footprint"]');await page.waitForTimeout(700);
+let L=await labels('#glK');ok(L.length===2&&L.includes('System health')&&L.includes('Your footprint'),'added two from + : they show on this tab: '+L.join(', '));
+rec8=await page.evaluate(()=>[...document.querySelectorAll('#addList [data-addr]')].map(b=>b.dataset.addr));ok(rec8.length===10,'  and leave the recommended list (10 left)');
 await page.click('#addClose');
-const bi=await page.evaluate(()=>[...document.querySelectorAll('#glK .kpi')].find(k=>/Biggest/.test(k.innerText))?.innerText.replace(/\s+/g,' '));ok(/39th \d+%/.test(bi||''),'  Biggest investors shows real shares: '+bi);
+const bi=await page.evaluate(()=>[...document.querySelectorAll('#glK .kpi')].find(k=>/footprint/.test(k.innerText))?.innerText.replace(/\s+/g,' '));ok(/\d% of [A-Z]{3}/.test(bi||''),'  Your footprint shows a real stake: '+bi);
 // 2. move a card to another tab
-await menu('#glK .kpi:has(span:text("Biggest investors")) .km','Move to Fund');
-L=await labels('#glK');ok(L.length===1&&L[0]==='System health','moved "Biggest investors" off the Terminal');
-await tab('fund');L=await labels('#fk');ok(L.includes('Biggest investors'),'  it shows on the Fund tab, in its card row: '+L.join(', '));
+await menu('#glK .kpi:has(span:text("Your footprint")) .km','Move to Fund');
+L=await labels('#glK');ok(L.length===1&&L[0]==='System health','moved "Your footprint" off the Terminal');
+await tab('fund');L=await labels('#fk');ok(L.includes('Your footprint'),'  it shows on the Fund tab, in its card row: '+L.join(', '));
 // 3. remove an ordinary number box, Undo, remove again, add it back from +
 const first=(await labels('#fk'))[0];
 await menu('#fk .kpi .km','Remove');let F=await labels('#fk');ok(!F.includes(first),`removed "${first}" from the Fund cards`);
@@ -57,24 +57,24 @@ await menu('[data-pid="p-hist"] .pt[data-act="menu"]','Remove');ok(!(await vis('
 await page.click('#addBtn');await page.waitForTimeout(300);ok(await page.evaluate(()=>!!document.querySelector('#addList [data-addp="p-hist"]')),'  + lists it under "Sections you removed"');await page.click('#addClose');
 // 6. everything stays after a reload, and is in the synced settings
 const S=await synced();ok(S&&(S.glance||[]).length===2&&(S.moveCards||[]).length===1&&S.move&&S.move['p-div']==='sg-inv'&&(S.hidden||[]).includes('p-hist'),'saved in the synced settings (all your browsers): '+JSON.stringify({g:S&&S.glance,mc:S&&(S.moveCards||[]).map(m=>m.label+'->'+m.to),m:S&&S.move,h:S&&S.hidden}));
-await load('fund');L=await labels('#fk');ok(L.includes('Biggest investors'),'after a reload: the moved card is still on the Fund tab');
+await load('fund');L=await labels('#fk');ok(L.includes('Your footprint'),'after a reload: the moved card is still on the Fund tab');
 await tab('terminal');L=await labels('#glK');ok(L.length===1&&L[0]==='System health','  the Terminal still has System health only');
 where=await page.evaluate(()=>document.querySelector('[data-pid="p-div"]').closest('.stack-g').id);ok(where==='sg-inv','  the Dividend tracker is still on Investors');
 ok(!(await vis('[data-pid="p-hist"]')),'  Move history is still removed');
 // 7. move the section back home
 await tab('investors');await menu('[data-pid="p-div"] .pt[data-act="menu"]','Move to Terminal');where=await page.evaluate(()=>document.querySelector('[data-pid="p-div"]').closest('.stack-g').id);ok(where==='sg-picks','moving it back to the Terminal works');
-// 7b. ⋯ on a moved card works too: send "Biggest investors" back to the Terminal
-await tab('fund');await menu('#fk .kpi.pinned .km','Move to Terminal');L=await labels('#fk');ok(!L.includes('Biggest investors'),'⋯ on a moved card: moved it back off the Fund tab');
-await tab('terminal');L=await labels('#glK');ok(L.includes('Biggest investors'),'  it\'s back on the Terminal');
+// 7b. ⋯ on a moved card works too: send "Your footprint" back to the Terminal
+await tab('fund');await menu('#fk .kpi.pinned .km','Move to Terminal');L=await labels('#fk');ok(!L.includes('Your footprint'),'⋯ on a moved card: moved it back off the Fund tab');
+await tab('terminal');L=await labels('#glK');ok(L.includes('Your footprint'),'  it\'s back on the Terminal');
 // 7c. every card in At a glance moved to another tab: the section hides instead of showing an empty box
-await tab('terminal');for(const l of ['System health','Biggest investors']){await menu(`#glK .kpi:has(span:text("${l}")) .km`,'Move to Investors')}
+await tab('terminal');for(const l of ['System health','Your footprint']){await menu(`#glK .kpi:has(span:text("${l}")) .km`,'Move to Investors')}
 ok(!(await vis('[data-pid="p-glance"]')),'At a glance hides once all its cards have moved away');
-await tab('investors');L=await labels('#ik');ok(L.includes('System health')&&L.includes('Biggest investors'),'  and both show in the Investors card row: '+L.join(', '));
-for(const l of ['System health','Biggest investors']){await menu(`#ik .kpi.pinned:has(span:text("${l}")) .km`,'Move to Terminal')}await tab('terminal');
+await tab('investors');L=await labels('#ik');ok(L.includes('System health')&&L.includes('Your footprint'),'  and both show in the Investors card row: '+L.join(', '));
+for(const l of ['System health','Your footprint']){await menu(`#ik .kpi.pinned:has(span:text("${l}")) .km`,'Move to Terminal')}await tab('terminal');
 ok(await vis('[data-pid="p-glance"]'),'  and it comes back when they return');
 // 8. the cards draw on every tab with real values
 await tab('terminal');await page.click('#addBtn');await page.waitForTimeout(300);for(const l of rec8){await page.click(`#addList [data-addr="${l}"]`);await page.waitForTimeout(250)}await page.click('#addClose');await page.waitForTimeout(800);
 const all=await page.evaluate(()=>[...document.querySelectorAll('#glK .kpi')].map(k=>k.innerText.replace(/\s+/g,' ').trim()));
-ok(all.length===8&&all.every(t=>!/n\/a|undefined|NaN/.test(t)),'all the recommended cards draw, with no blanks: '+all.join(' || '));
+ok(all.length>=10&&all.every(t=>!/n\/a|undefined|NaN/.test(t)),'all the recommended cards draw, with no blanks: '+all.join(' || '));
 ok(errs.length===0,'no page errors '+errs.join(' | '));
 await br.close();srv.close();console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);

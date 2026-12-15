@@ -2147,16 +2147,24 @@ $('#addList').addEventListener('click',e=>{const d=e.target.dataset||{},g=curG()
 
 // ---------- At a glance (Terminal): eight cards suggested on Dec 14, 2026 ----------
 const CAYMAN=.005,CAYMAX=.006875;  // Torn's Cayman Islands bank: 0.5% a month on the month's lowest balance; 0.6875% with Faction Excursion and the Tax Haven job special
-const GLANCE=[['Month-end projection','Where this month\'s return is heading at its current pace, next to the usual month'],['Fund vs Cayman bank','The fund\'s usual month against Cayman\'s 0.5% a month'],['Peak and drawdown','The fund\'s best point ever, and how far below it it is now'],['System health','When live figures and your Torn log were last read; anything waiting on you'],
-  ['Idle fund cash','Fund money not in stocks yet, and since when'],['Today\'s movers','Your holdings\' gain or loss since midnight, best and worst stock'],['New money this month','Deposits in and payouts out this month, who joined or left'],['Biggest investors','Each investor\'s share of the fund, largest first']];
+const GLANCE=[['Hindsight','Every trade this month against today\'s price: what your timing made or cost, with your best and worst call'],
+  ['Fund vs the market','This month\'s return against every Torn stock held equally: are you beating the market?'],
+  ['Market movers','The hottest and coldest Torn stocks since midnight, and whether you hold them'],
+  ['On deck','The stock closest to breaking into the model\'s picks, and the pick it would knock out'],
+  ['Your footprint','What share of each company\'s stock you own, biggest stake first'],
+  ['Record board','Where this month ranks among every month, your best month ever and your green streak'],
+  ['Doubling clock','How fast the fund doubles money at its usual pace, against the Cayman bank'],
+  ['Payday countdown','Time until the month closes and investors are credited'],
+  ['Next dividend','Which of your dividend stocks pays out next, and what'],
+  ['Month-end projection','Where this month\'s return is heading at its current pace, next to the usual month'],
+  ['Peak and drawdown','The fund\'s best point ever, and how far below it it is now'],
+  ['System health','When live figures and your Torn log were last read; anything waiting on you']];
 function renderGlance(){if(!$('#glK')||DATA.empty)return;const K=[],on=LAY.glance||[],safe=f=>{try{const r=f();if(r&&on.includes(r[0]))K.push(r)}catch(e){}};
   const cur=DATA.cur,m0=ymTs(cur),m1=ymTs(FUNDCORE.ymAdd(cur,1)),nowS=Date.now()/1e3,closed=DATA.months.filter(r=>r[3]!=null).map(r=>({ym:r[0],roi:r[3]/100}));
   const med=a=>{if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y),i=b.length>>1;return b.length%2?b[i]:(b[i-1]+b[i])/2},medRoi=med(closed.map(r=>r.roi));
   // 1. where this month is heading
   safe(()=>{if(!mtd||mtd.roi==null)return null;const d=Math.max(0,(Math.min(nowS,m1)-m0)/86400),D=(m1-m0)/86400;if(d<1)return['Month-end projection','–',`Shows from the 2nd of the month · Median month ${pct(medRoi)}`,''];
     const p=Math.pow(1+mtd.roi,D/d)-1;return['Month-end projection',pct(p),`If the rest of the month goes like the first ${Math.floor(d)} days (${pct(mtd.roi)} so far) · Median month ${pct(medRoi)}`,p>=0?'up':'dn']});
-  // 2. against leaving the money in Cayman
-  safe(()=>{if(medRoi==null)return null;return['Fund vs Cayman bank',(medRoi/CAYMAN).toFixed(1)+'× Cayman',`Median month ${pct(medRoi)} vs Cayman 0.50%${mtd&&mtd.roi!=null?' · This month so far '+pct(mtd.roi):''} · Cayman pays up to 0.69% with faction and job bonuses`,medRoi>CAYMAN?'up':'dn']});
   // 3. peak and drawdown, on the return (what $1 at the start grew to), so withdrawals don't count as losses
   safe(()=>{const rows=closed.concat(mtd&&mtd.roi!=null?[{ym:cur,roi:mtd.roi}]:[]);if(!rows.length)return null;let v=1,pk=1,pkYm=null,mdd=0;
     for(const r of rows){v*=1+r.roi;if(v>=pk){pk=v;pkYm=r.ym}mdd=Math.min(mdd,v/pk-1)}const dd=v/pk-1;
@@ -2168,23 +2176,39 @@ function renderGlance(){if(!$('#glK')||DATA.empty)return;const K=[],on=LAY.glanc
     if(LIVE&&LIVE.keyok===false)bad.push('The job can\'t open the records (TORN_KEY)');if(un)bad.push(`${un} payment${un>1?'s':''} to add or ignore (Investors)`);
     if(LIVE&&LIVE.closeWait)bad.push(`${ymL(LIVE.closeWait.ym)} waiting to close`);
     return['System health',bad.length?bad.length+' to check':'All good',bad.concat(ok).join(' · '),bad.length?'dn':'up']});
-  // 5. fund cash not in stocks yet
-  safe(()=>{if(!FLW)return['Idle fund cash','–','The cash book hasn\'t loaded yet',''];const cash=Math.max(0,fundCash()||0),v=LIVE&&LIVE.v;
-    const ev=[];for(const t of DATA.tx||[])if(!t.auto&&t.ts>=FLW.start&&t.amt>0)ev.push([t.ts,t.type==='dep'?t.amt:-t.amt]);for(const[ts,a]of FLW.flows||[])if(ts>=FLW.start)ev.push([ts,a]);ev.sort((a,b)=>a[0]-b[0]);
-    let c=FLW.cash0||0,since=null;for(const[ts,a]of ev){c=Math.max(0,c+a);if(c<1e7)since=null;else if(since==null)since=ts}
-    if(cash<1e7)return['Idle fund cash','$0','All of it is in stocks',''];
-    return['Idle fund cash',big(cash),`${v?pct(cash/v)+' of the fund · ':''}${since?'Since '+dayLabel(since):''} · "Got new cash?" on the Preview shows where it goes`,'amb']});
-  // 6. today's movers in your trading holdings
-  safe(()=>{const H=holdings().map(h=>({...h,ch:dayChange(h.ac,h.id)})).filter(h=>h.ch!=null&&isFinite(h.ch));if(!H.length)return null;
-    const tot=H.reduce((a,h)=>a+h.value-h.value/(1+h.ch),0),s=H.slice().sort((a,b)=>b.ch-a.ch),b=s[0],w=s.at(-1);
-    return['Today\'s movers',(tot>=0?'+':'')+big(tot)+' today',`Best: ${b.ac} ${pct(b.ch)}`+(H.length>1?` · Worst: ${w.ac} ${pct(w.ch)}`:'')+' · Since midnight (Torn time)',tot>=0?'up':'dn']});
-  // 7. new money this month
-  safe(()=>{const T=(DATA.tx||[]).filter(t=>t.ym===cur&&!t.auto),dep=T.filter(t=>t.type==='dep').reduce((a,t)=>a+t.amt,0),wd=T.filter(t=>t.type==='wd').reduce((a,t)=>a+t.amt,0),top=(DATA.autoTx||[]).filter(t=>t.ym===cur).reduce((a,t)=>a+t.amt,0);
-    const P=IM?IM.people:[],dn=new Set(T.filter(t=>t.type==='dep').map(t=>t.name)),wn=new Set(T.filter(t=>t.type==='wd').map(t=>t.name)),joined=P.filter(p=>dn.has(p.n)&&p.n!==DATA.residual&&!(p.o&&p.o.start>0)).map(p=>p.n),left=P.filter(p=>wn.has(p.n)&&!p.active).map(p=>p.n);
-    return['New money this month',(dep-wd>=0?'+':'')+big(dep-wd)+' net',[`In ${big(dep)} · Out ${big(wd)}`,top?`Your spare change ${big(top)}`:'',joined.length?'Joined: '+joined.join(', '):'',left.length?'Left: '+left.join(', '):''].filter(Boolean).join(' · '),dep-wd>=0?'up':'dn']});
-  // 8. who holds the fund
-  safe(()=>{if(!IM)return null;const A=IM.people.filter(p=>p.active&&p.bal>0).sort((a,b)=>b.bal-a.bal);if(!A.length)return null;
-    return['Biggest investors',`${A[0].n} ${pct(A[0].share,0).replace('+','')}`,A.slice(1,4).map(p=>`${p.n} ${pct(p.share,0).replace('+','')}`).join(' · ')+(A.length>4?` · ${A.length-4} more`:''),'']});
+  const m0d=m0,dayS=Math.floor(nowS/86400)*86400,lastBefore=(ac,t)=>{const d=d1.d[ac]||[];let r=null;for(const x of d){if(x[0]<t)r=x;else break}return r?r[1]:null};
+  // hindsight: each trade this month against today's price (buys: what they've made since; sells: what selling saved or missed)
+  safe(()=>{if(!FLW||!FLW.trades)return null;const T=FLW.trades.filter(t=>t[0]>=m0d&&(t[6]==null||t[6]>0));if(!T.length)return['Hindsight','–','No trades yet this month',''];let tot=0,best=null,worst=null;
+    for(const t of T){const m=byAcr(t[1]);if(!m||!t[3])continue;const px=price(m.stock_id),n=t[3]*(t[6]==null?1:t[6]),p0=t[2]>0?t[4]/t[3]:(t[4]+t[5])/t[3],v=t[2]>0?n*(px-p0):n*(p0-px),c={v,t,ch:px/p0-1};tot+=v;if(!best||v>best.v)best=c;if(!worst||v<worst.v)worst=c}
+    const say=c=>`${c.t[2]>0?'bought':'sold'} ${c.t[1]} ${dayLabel(c.t[0])}, ${pct(c.ch)} since (${sg(c.v)})`;
+    return['Hindsight',sg(tot),`What this month's ${T.length} trades made or saved, at today's prices · Best call: ${say(best)} · Worst: ${say(worst)}`,tot>=0?'up':'dn']});
+  // against the whole market: every Torn stock held equally since the month began
+  safe(()=>{if(!mtd||mtd.roi==null)return null;const ch=[];for(const m of Object.values(market)){const r=lastBefore(m.acronym,m0d),px=price(m.stock_id);if(r>0&&px>0)ch.push(px/r-1)}if(ch.length<10)return null;
+    const mk=ch.reduce((a,v)=>a+v,0)/ch.length,d=mtd.roi-mk;return['Fund vs the market',(d>=0?'+':'')+(d*100).toFixed(2)+' pts',`Fund ${pct(mtd.roi)} this month · Market ${pct(mk)} (all ${ch.length} Torn stocks, held equally) · ${d>=0?'Beating':'Trailing'} it`,d>=0?'up':'dn']});
+  // the market's movers since midnight
+  safe(()=>{const held=new Set(holdings().map(h=>h.ac)),L=[];for(const m of Object.values(market)){const r=lastBefore(m.acronym,dayS),px=price(m.stock_id);if(r>0&&px>0)L.push({ac:m.acronym,ch:px/r-1})}if(L.length<5)return null;
+    L.sort((a,b)=>b.ch-a.ch);const h=L[0],c=L.at(-1),st=x=>x.ac+(held.has(x.ac)?' (you hold it)':''),up=L.filter(x=>x.ch>0).length;
+    return['Market movers',`${h.ac} ${pct(h.ch)}`,`Hottest since midnight: ${st(h)} · Coldest: ${st(c)} ${pct(c.ch)} · ${up} of ${L.length} stocks up today`,h.ch>=0?'up':'dn']});
+  // the next stock in line for the model's picks
+  safe(()=>{const E=getEng();if(!E)return null;const L=todayList(E),N=opt.N;if(L.length<=N)return null;const inn=L[N-1],out=L[N],sp=(L[0].score-L.at(-1).score)||1,g=(inn.score-out.score)/sp;
+    return['On deck',out.acr,`Next in line for your top ${N}: ${(g*100).toFixed(1)}% of the score range behind ${inn.acr}, your weakest pick${g<.02?' (neck and neck)':''} · A swap needs it to stay ahead for a few days, since scores are averaged over 5`,'cy']});
+  // your slice of each company
+  safe(()=>{const sh=rawShares(),L=Object.entries(sh).map(([ac,n])=>{const m=byAcr(ac);return m&&+m.total_shares>0&&n>0?{ac,p:n/+m.total_shares}:null}).filter(Boolean).sort((a,b)=>b.p-a.p);if(!L.length)return null;const f=x=>(x.p*100).toFixed(x.p<.001?3:2)+'%';
+    return['Your footprint',`${f(L[0])} of ${L[0].ac}`,`Your share of every ${L[0].ac} share in existence · Then ${L.slice(1,4).map(x=>x.ac+' '+f(x)).join(', ')}`,'cy']});
+  // where this month ranks
+  safe(()=>{const rows=closed.slice();if(mtd&&mtd.roi!=null)rows.push({ym:cur,roi:mtd.roi});if(rows.length<2)return null;const s2=rows.slice().sort((a,b)=>b.roi-a.roi),rank=s2.findIndex(r=>r.ym===cur)+1,best=s2[0];let st=0;for(let k=closed.length-1;k>=0&&closed[k].roi>0;k--)st++;
+    return['Record board',rank?`#${rank} of ${rows.length}`:'–',`This month so far ranks #${rank} of ${rows.length} months · Best ever: ${ymL(best.ym)} ${pct(best.roi)} · Green streak: ${st} month${st===1?'':'s'} in a row`,rank&&rank<=rows.length/3?'up':'']});
+  // how fast money doubles at the usual pace
+  safe(()=>{if(medRoi==null||medRoi<=0)return null;const n=Math.log(2)/Math.log(1+medRoi),cay=Math.log(2)/Math.log(1+CAYMAN),yr=Math.pow(1+medRoi,12);
+    return['Doubling clock',`${n.toFixed(1)} months`,`At the fund's median month (${pct(medRoi)}), money doubles every ${n.toFixed(1)} months · The Cayman bank takes ${Math.round(cay)} months · 10b today is about ${big(10e9*yr)} a year from now`,'up']});
+  // until the month closes
+  safe(()=>{const left=m1-nowS;if(left<=0)return['Payday countdown',LIVE&&LIVE.closeWait?'Waiting':'Closing','The month has ended; it closes about an hour after midnight',''];const d=Math.floor(left/86400),h=Math.floor(left%86400/3600);
+    return['Payday countdown',`${d}d ${h}h`,`${ymL(cur)} closes at midnight Torn time (6 PM CST) on ${new Date((m1-86400)*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})} · Gains so far: ${mtd&&mtd.gain!=null?sg(mtd.gain)+' ('+pct(mtd.roi)+')':'–'}`,'cy']});
+  // the next dividend payout
+  safe(()=>{if(!mine)return null;const L=[];for(const s3 of Object.values(mine)){const m=market[s3.stock_id],dv=s3.dividend,bn=m&&m.benefit||{};if(!m||!dv||bn.type==='passive')continue;const fr=+(bn.frequency||dv.frequency||0);if(!fr)continue;
+      L.push({ac:m.acronym,ready:!!dv.ready,left:dv.ready?0:Math.max(0,fr-(+dv.progress||0)),desc:String(bn.description||'').slice(0,40)})}
+    if(!L.length)return null;L.sort((a,b)=>a.left-b.left);const rd=L.filter(x=>x.ready),nx=L.filter(x=>!x.ready);
+    return['Next dividend',rd.length?`${rd.length} ready to collect`:`${nx[0].ac} in ${nx[0].left} day${nx[0].left===1?'':'s'}`,[rd.length?'Ready: '+rd.map(x=>x.ac).join(', '):'',...nx.slice(0,3).map(x=>`${x.ac} in ${x.left}d${x.desc?' ('+x.desc+')':''}`)].filter(Boolean).join(' · '),rd.length?'up':'cy']});
   kpis('#glK',K);pins()}
 setInterval(()=>{if(!document.hidden)try{renderGlance()}catch(e){}},30e3);
 
