@@ -2,6 +2,7 @@
 // logs them with your holdings and prices to investors/moves.json (locked with the Torn key, like the records) for the
 // dashboard's Move history, and posts them to Discord when a DISCORD_WEBHOOK secret is set (only on days with trades).
 import fs from 'fs';
+{const f0=globalThis.fetch;globalThis.fetch=(u,o={})=>f0(u,{...o,signal:o.signal||AbortSignal.timeout(+process.env.FETCH_TIMEOUT||30000)})}  // no web request waits more than 30 seconds: a stalled connection fails, and the next round tries again
 const KEY=process.env.TORN_KEY,HOOK=process.env.DISCORD_WEBHOOK,TORN=process.env.TORN_BASE||'https://api.torn.com/',TSY=process.env.TORNSY_BASE||'https://tornsy.com/api/';
 const FILE='investors/moves.json',HZ=10,N0=+(process.env.PICKS_N||3),POLICY=n=>({N:n,power:n>1?2:0,bonus:0,ema:5,band:.12,part:.6});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

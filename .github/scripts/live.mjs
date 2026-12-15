@@ -1,6 +1,7 @@
 // Works out the fund's return so far this month from Torn's live stock stats, every few minutes.
 // Writes out/live.json (published to the "live" branch). When a month has ended, closes it in investors/data.json.
 import fs from 'fs';
+{const f0=globalThis.fetch;globalThis.fetch=(u,o={})=>f0(u,{...o,signal:o.signal||AbortSignal.timeout(+process.env.FETCH_TIMEOUT||30000)})}  // no web request waits more than 30 seconds: a stalled connection fails, and the next round tries again
 const KEY=process.env.TORN_KEY,BASE=process.env.TORN_BASE||'https://api.torn.com/',LOGKEY=process.env.TORN_LOG_KEY||'';
 // Torn log reader (needs a Full Access key, TORN_LOG_KEY). Newest first; follows "prev" links back to `from`. null if the log can't be read.
 // Torn reads at most 10 log types per request, and silently returns nothing for more, so longer lists are read in groups of 10

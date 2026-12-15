@@ -3,6 +3,7 @@
 // Keeps the day's snapshots so the dashboard can tell which moves have pointed the same way for hours ("steady").
 // Writes out/preview.json (locked with the Torn key) for the "live" branch; keeps its state in preview-state.json between rounds.
 import fs from 'fs';
+{const f0=globalThis.fetch;globalThis.fetch=(u,o={})=>f0(u,{...o,signal:o.signal||AbortSignal.timeout(+process.env.FETCH_TIMEOUT||30000)})}  // no web request waits more than 30 seconds: a stalled connection fails, and the next round tries again
 const KEY=process.env.TORN_KEY,TORN=process.env.TORN_BASE||'https://api.torn.com/',TSY=process.env.TORNSY_BASE||'https://tornsy.com/api/',EVERY=+(process.env.PREVIEW_EVERY||1200);
 const HZ=10,POLICY=n=>({N:n,power:n>1?2:0,bonus:0,ema:5,band:.12,part:.6});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

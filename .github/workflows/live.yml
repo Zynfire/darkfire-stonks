@@ -41,7 +41,7 @@ jobs:
           while :; do
             git pull -q --rebase origin main || { git rebase --abort 2>/dev/null; git reset -q --hard origin/main; }
             rm -rf out
-            node .github/scripts/live.mjs || echo "update failed, will retry"
+            timeout 600 node .github/scripts/live.mjs || echo "update failed or took over 10 minutes, will retry"
             if [ -n "$(git status --porcelain investors)" ]; then
               git add -A investors && git commit -qm "Close month" && { git push -q origin HEAD:main || { git pull -q --rebase origin main && git push -q origin HEAD:main; } || echo "push failed, will retry"; }
             fi
