@@ -171,7 +171,8 @@ const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/
 fs.writeFileSync('out/live.json',JSON.stringify(live));
 console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);
 // keep the public totals current (includes 39th's family-fund numbers for the investor page)
-if(D&&keyok){try{const fj=JSON.stringify(FUNDCORE.fundAgg(D));if(!exists('investors/fund.json')||fs.readFileSync('investors/fund.json','utf8')!==fj)fs.writeFileSync('investors/fund.json',fj)}catch(e){console.log('fund.json: '+e.message)}}
+// only when the numbers changed (not just the timestamp), so it doesn't clash with saves from the dashboard
+if(D&&keyok){try{const fj=JSON.stringify(FUNDCORE.fundAgg(D)),bare=t=>{try{const o=JSON.parse(t);delete o.updated;return JSON.stringify(o)}catch(e){return t}};if(!exists('investors/fund.json')||bare(fs.readFileSync('investors/fund.json','utf8'))!==bare(fj))fs.writeFileSync('investors/fund.json',fj)}catch(e){console.log('fund.json: '+e.message)}}
 // once a day after Torn's midnight: log the day's moves (and post them to Discord if set up)
 if(Date.now()/1e3%86400>=600){try{(await import('child_process')).execFileSync('node',['.github/scripts/moves.mjs'],{stdio:'inherit',timeout:240000})}catch(e){console.log('moves log failed: '+e.message)}}
 // tonight's moves preview (refreshes itself every 20 minutes; locked with the Torn key)
