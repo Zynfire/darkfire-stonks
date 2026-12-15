@@ -288,7 +288,6 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
 <main class="view" id="v-fund">
 <section class="band"><div class="kpis" id="fk"></div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-fund2">
-  <div class="panel pempty" data-pid="pins-sg-fund2" data-title="Cards moved here"><h2>Cards moved here</h2><div class="kpis" id="pins-sg-fund2"></div></div>
   <div class="panel" data-pid="m-chart" data-title="Fund chart">
     <div class="chead"><span class="big" id="cTitle">Pick a stock</span><span class="nm" id="cName"></span><span class="sp"></span><button class="btn" id="toFund" hidden>Back to whole fund</button><div class="seg" id="win" role="group" aria-label="Chart range"></div></div>
     <div class="fig"><svg id="chart" role="img" aria-label="Price chart"></svg></div>
@@ -331,7 +330,6 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <span class="note" style="margin:0" id="optNote"></span>
 </div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-picks">
-  <div class="panel pempty" data-pid="pins-sg-picks" data-title="Cards moved here"><h2>Cards moved here</h2><div class="kpis" id="pins-sg-picks"></div></div>
   <div class="panel pempty" data-pid="p-glance" data-title="At a glance">
     <h2>At a glance</h2><div class="kpis" id="glK"></div>
   </div>
@@ -412,7 +410,6 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
 <main class="view" id="v-investors">
 <section class="band"><div class="kpis" id="ik"></div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-inv">
-  <div class="panel pempty" data-pid="pins-sg-inv" data-title="Cards moved here"><h2>Cards moved here</h2><div class="kpis" id="pins-sg-inv"></div></div>
   <div class="panel" data-pid="inv-cmp" data-title="How the fund compares">
     <h2>How the fund compares</h2>
     <div class="scroll"><table id="cmpT"></table></div>
@@ -582,8 +579,8 @@ const initSortable=()=>{
   const key=el=>(el.querySelector('span,b,strong,h3')?.textContent||el.textContent||'').toLowerCase().replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/g,'#m').replace(/\b(19|20)\d\d\b/g,'#y').replace(/[0-9$.,%+\-:()]/g,'').replace(/\s+/g,' ').trim();
   const cid=c=>c.id||((c.closest('[data-pid]')?.dataset.pid||c.closest('[id]')?.id||'page')+':'+c.className.split(' ')[0]);
   const hideIn=c=>{if(c.id&&c.id.startsWith('pins-'))return;const id=cid(c),H=(LAY.hideCards||[]).filter(h=>h.box===id).map(h=>h.key),Mv=(LAY.moveCards||[]).filter(h=>h.box===id).map(h=>h.key);
-    for(const e of c.children)if(e.classList.contains('kpi')){const k=key(e);e.classList.toggle('uhide',H.includes(k));e.classList.toggle('umoved',Mv.includes(k))}
-    if(Mv.length)setTimeout(()=>window.__pins&&window.__pins(),0)};
+    for(const e of c.children)if(e.classList.contains('kpi')&&!e.classList.contains('pinned')){const k=key(e);e.classList.toggle('uhide',H.includes(k));e.classList.toggle('umoved',Mv.includes(k))}
+    if((LAY.moveCards||[]).length)setTimeout(()=>window.__pins&&window.__pins(),0)};
   window.__cardKey=e=>({box:cid(e.parentElement),key:key(e)});window.__cid=cid;window.__key=key;
   window.__keyText=t=>key({querySelector:()=>({textContent:t}),textContent:t});
   const apply=c=>{hideIn(c);const ord=(LAY.cards||{})[cid(c)];if(!ord||!ord.length||new Set(ord).size!==ord.length)return;const it=[...c.children],rank=e=>{const i=ord.indexOf(key(e));return i<0?1e3+it.indexOf(e):i};
@@ -2086,6 +2083,7 @@ function route(){const was=typeof view==='undefined'?null:view;
 // LAY.hidden: removed sections. LAY.move: {section: tab group} for sections moved to another tab.
 // LAY.hideCards / LAY.moveCards: [{box, key, label(, to)}] number boxes removed, or moved to another tab (a copy shows in that tab's
 // "Cards moved here"; the original stays where it's drawn, hidden). LAY.glance: the recommended cards added (labels).
+if(LAY&&LAY.hidden)LAY.hidden=LAY.hidden.filter(x=>!String(x).startsWith('pins-'));
 const GROUPS={'sg-picks':'Terminal','sg-fund2':'Fund','sg-inv':'Investors'},VIEWG={picks:'sg-picks',fund:'sg-fund2',investors:'sg-inv'};
 const tabOf=el=>{for(const[g,n]of Object.entries(GROUPS))if(el&&el.closest('#'+g))return g;const v=el&&el.closest('main.view');return v?VIEWG[v.id.replace('v-','')]||'':''};
 let undoFn=null,toastTm=0;
@@ -2096,11 +2094,13 @@ const snap=()=>JSON.stringify({h:LAY.hidden,m:LAY.move,hc:LAY.hideCards,mc:LAY.m
 const restore=j=>{const o=JSON.parse(j);LAY.hidden=o.h||[];LAY.move=o.m||{};LAY.hideCards=o.hc||[];LAY.moveCards=o.mc||[];LAY.glance=o.g||[];layTouch();relayout()};
 function relayout(){initLayout();try{window.__applyCards&&window.__applyCards()}catch(_){}pins();try{renderGlance()}catch(_){}redrawAll()}
 // copies of moved number boxes, in the "Cards moved here" section of their tab
+const DEST={'sg-picks':'glK','sg-fund2':'fk','sg-inv':'ik'};  // where a card moved to a tab goes: that tab's card row
 function pins(){const byG={};for(const m of LAY.moveCards||[])(byG[m.to]=byG[m.to]||[]).push(m);
-  for(const g of Object.keys(GROUPS)){const box=document.getElementById('pins-'+g);if(!box)continue;const L=byG[g]||[];
-    const html=L.map(m=>{const src=[...document.querySelectorAll('.kpi')].find(e=>e.parentElement&&!e.parentElement.id.startsWith('pins-')&&window.__cid(e.parentElement)===m.box&&window.__key(e)===m.key);
-      if(!src)return'';const c=src.cloneNode(true);c.classList.remove('umoved','uhide','cdrag');c.dataset.from=m.box;c.dataset.fkey=m.key;return c.outerHTML}).join('');
-    if(box.innerHTML!==html)box.innerHTML=html;box.closest('.panel').classList.toggle('pempty',!html)}}
+  for(const[g,bid]of Object.entries(DEST)){const box=document.getElementById(bid);if(!box)continue;const L=byG[g]||[];
+    const html=L.map(m=>{const src=[...document.querySelectorAll('.kpi:not(.pinned)')].find(e=>e.parentElement&&window.__cid(e.parentElement)===m.box&&window.__key(e)===m.key);
+      if(!src)return'';const c=src.cloneNode(true);c.classList.remove('umoved','uhide','cdrag');c.classList.add('pinned');c.dataset.from=m.box;c.dataset.fkey=m.key;return c.outerHTML}).join('');
+    const old=[...box.querySelectorAll(':scope>.kpi.pinned')];if(old.map(e=>e.outerHTML).join('')!==html){old.forEach(e=>e.remove());if(html)box.insertAdjacentHTML('beforeend',html)}}
+  const gp=$('#glK')&&$('#glK').closest('.panel');if(gp)gp.classList.toggle('pempty',![...$('#glK').children].some(k=>k.classList.contains('kpi')&&!k.classList.contains('umoved')&&!k.classList.contains('uhide')))}
 window.__pins=pins;
 // what a ⋯ menu acts on
 const cardOf=k=>k.dataset.from?{box:k.dataset.from,key:k.dataset.fkey}:window.__cardKey(k);
@@ -2120,7 +2120,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#cmenu').hidden=
 document.addEventListener('click',e=>{
   const kb=e.target.closest&&e.target.closest('.kpi>.km');
   if(kb){e.preventDefault();e.stopPropagation();const k=kb.parentElement,c=cardOf(k),label=k.querySelector(':scope>span')?.textContent||'card',before=snap();
-    const here=k.dataset.from?k.closest('[id^="pins-"]').id.replace('pins-',''):(isGlance(c)?'sg-picks':tabOf(k));
+    const here=k.dataset.from?(Object.entries(DEST).find(([g,b])=>k.parentElement&&k.parentElement.id===b)||['sg-picks'])[0]:(isGlance(c)?'sg-picks':tabOf(k));
     const items=Object.entries(GROUPS).filter(([g])=>g!==here).map(([g,n])=>({t:'Move to '+n,go:()=>{moveCard(c,label,g);layTouch();relayout();toast(`Moved "${label}" to ${n}.`,()=>restore(before))}}));
     items.push({t:'Remove',cls:'dn',go:()=>{removeCard(c,label);layTouch();relayout();toast(`Removed "${label}". Add it back any time with +.`,()=>restore(before))}});
     openMenu(kb,items);return}
@@ -2185,7 +2185,7 @@ function renderGlance(){if(!$('#glK')||DATA.empty)return;const K=[],on=LAY.glanc
   // 8. who holds the fund
   safe(()=>{if(!IM)return null;const A=IM.people.filter(p=>p.active&&p.bal>0).sort((a,b)=>b.bal-a.bal);if(!A.length)return null;
     return['Biggest investors',`${A[0].n} ${pct(A[0].share,0).replace('+','')}`,A.slice(1,4).map(p=>`${p.n} ${pct(p.share,0).replace('+','')}`).join(' · ')+(A.length>4?` · ${A.length-4} more`:''),'']});
-  kpis('#glK',K);const gp=$('#glK').closest('.panel');if(gp)gp.classList.toggle('pempty',!K.length);pins()}
+  kpis('#glK',K);pins()}
 setInterval(()=>{if(!document.hidden)try{renderGlance()}catch(e){}},30e3);
 
 $('#custBtn').onclick=openCustom;$('#custClose').onclick=()=>$('#custDlg').close();$('#custReset').onclick=resetLayout;

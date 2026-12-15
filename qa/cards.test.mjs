@@ -40,7 +40,7 @@ const bi=await page.evaluate(()=>[...document.querySelectorAll('#glK .kpi')].fin
 // 2. move a card to another tab
 await menu('#glK .kpi:has(span:text("Biggest investors")) .km','Move to Fund');
 L=await labels('#glK');ok(L.length===1&&L[0]==='System health','moved "Biggest investors" off the Terminal');
-await tab('fund');L=await labels('#pins-sg-fund2');ok(L.includes('Biggest investors')&&await vis('[data-pid="pins-sg-fund2"]'),'  it shows on the Fund tab under "Cards moved here": '+L.join(', '));
+await tab('fund');L=await labels('#fk');ok(L.includes('Biggest investors'),'  it shows on the Fund tab, in its card row: '+L.join(', '));
 // 3. remove an ordinary number box, Undo, remove again, add it back from +
 const first=(await labels('#fk'))[0];
 await menu('#fk .kpi .km','Remove');let F=await labels('#fk');ok(!F.includes(first),`removed "${first}" from the Fund cards`);
@@ -57,15 +57,21 @@ await menu('[data-pid="p-hist"] .pt[data-act="menu"]','Remove');ok(!(await vis('
 await page.click('#addBtn');await page.waitForTimeout(300);ok(await page.evaluate(()=>!!document.querySelector('#addList [data-addp="p-hist"]')),'  + lists it under "Sections you removed"');await page.click('#addClose');
 // 6. everything stays after a reload, and is in the synced settings
 const S=await synced();ok(S&&(S.glance||[]).length===2&&(S.moveCards||[]).length===1&&S.move&&S.move['p-div']==='sg-inv'&&(S.hidden||[]).includes('p-hist'),'saved in the synced settings (all your browsers): '+JSON.stringify({g:S&&S.glance,mc:S&&(S.moveCards||[]).map(m=>m.label+'->'+m.to),m:S&&S.move,h:S&&S.hidden}));
-await load('fund');L=await labels('#pins-sg-fund2');ok(L.includes('Biggest investors'),'after a reload: the moved card is still on the Fund tab');
+await load('fund');L=await labels('#fk');ok(L.includes('Biggest investors'),'after a reload: the moved card is still on the Fund tab');
 await tab('terminal');L=await labels('#glK');ok(L.length===1&&L[0]==='System health','  the Terminal still has System health only');
 where=await page.evaluate(()=>document.querySelector('[data-pid="p-div"]').closest('.stack-g').id);ok(where==='sg-inv','  the Dividend tracker is still on Investors');
 ok(!(await vis('[data-pid="p-hist"]')),'  Move history is still removed');
 // 7. move the section back home
 await tab('investors');await menu('[data-pid="p-div"] .pt[data-act="menu"]','Move to Terminal');where=await page.evaluate(()=>document.querySelector('[data-pid="p-div"]').closest('.stack-g').id);ok(where==='sg-picks','moving it back to the Terminal works');
 // 7b. ⋯ on a moved card works too: send "Biggest investors" back to the Terminal
-await tab('fund');await menu('#pins-sg-fund2 .kpi .km','Move to Terminal');L=await labels('#pins-sg-fund2');ok(!L.length&&!(await vis('[data-pid="pins-sg-fund2"]')),'⋯ on a moved card: moved it back, and the empty "Cards moved here" hides');
+await tab('fund');await menu('#fk .kpi.pinned .km','Move to Terminal');L=await labels('#fk');ok(!L.includes('Biggest investors'),'⋯ on a moved card: moved it back off the Fund tab');
 await tab('terminal');L=await labels('#glK');ok(L.includes('Biggest investors'),'  it\'s back on the Terminal');
+// 7c. every card in At a glance moved to another tab: the section hides instead of showing an empty box
+await tab('terminal');for(const l of ['System health','Biggest investors']){await menu(`#glK .kpi:has(span:text("${l}")) .km`,'Move to Investors')}
+ok(!(await vis('[data-pid="p-glance"]')),'At a glance hides once all its cards have moved away');
+await tab('investors');L=await labels('#ik');ok(L.includes('System health')&&L.includes('Biggest investors'),'  and both show in the Investors card row: '+L.join(', '));
+for(const l of ['System health','Biggest investors']){await menu(`#ik .kpi.pinned:has(span:text("${l}")) .km`,'Move to Terminal')}await tab('terminal');
+ok(await vis('[data-pid="p-glance"]'),'  and it comes back when they return');
 // 8. the cards draw on every tab with real values
 await tab('terminal');await page.click('#addBtn');await page.waitForTimeout(300);for(const l of rec8){await page.click(`#addList [data-addr="${l}"]`);await page.waitForTimeout(250)}await page.click('#addClose');await page.waitForTimeout(800);
 const all=await page.evaluate(()=>[...document.querySelectorAll('#glK .kpi')].map(k=>k.innerText.replace(/\s+/g,' ').trim()));
