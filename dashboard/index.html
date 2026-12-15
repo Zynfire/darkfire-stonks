@@ -2156,15 +2156,11 @@ const GLANCE=[['Hindsight','Every trade this month against today\'s price: what 
   ['Doubling clock','How fast the fund doubles money at its usual pace, against the Cayman bank'],
   ['Payday countdown','Time until the month closes and investors are credited'],
   ['Next dividend','Which of your dividend stocks pays out next, and what'],
-  ['Month-end projection','Where this month\'s return is heading at its current pace, next to the usual month'],
   ['Peak and drawdown','The fund\'s best point ever, and how far below it it is now'],
   ['System health','When live figures and your Torn log were last read; anything waiting on you']];
 function renderGlance(all){if(!$('#glK')||DATA.empty)return all?[]:undefined;const K=[],on=all?GLANCE.map(x=>x[0]):(LAY.glance||[]),safe=f=>{try{const r=f();if(r&&on.includes(r[0]))K.push(r)}catch(e){}};
   const cur=DATA.cur,m0=ymTs(cur),m1=ymTs(FUNDCORE.ymAdd(cur,1)),nowS=Date.now()/1e3,closed=DATA.months.filter(r=>r[3]!=null).map(r=>({ym:r[0],roi:r[3]/100}));
   const med=a=>{if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y),i=b.length>>1;return b.length%2?b[i]:(b[i-1]+b[i])/2},medRoi=med(closed.map(r=>r.roi));
-  // 1. where this month is heading
-  safe(()=>{if(!mtd||mtd.roi==null)return null;const d=Math.max(0,(Math.min(nowS,m1)-m0)/86400),D=(m1-m0)/86400;if(d<1)return['Month-end projection','–',`Shows from the 2nd of the month · Median month ${pct(medRoi)}`,''];
-    const p=Math.pow(1+mtd.roi,D/d)-1;return['Month-end projection',pct(p),`If the rest of the month goes like the first ${Math.floor(d)} days (${pct(mtd.roi)} so far) · Median month ${pct(medRoi)}`,p>=0?'up':'dn']});
   // 3. peak and drawdown, on the return (what $1 at the start grew to), so withdrawals don't count as losses
   safe(()=>{const rows=closed.concat(mtd&&mtd.roi!=null?[{ym:cur,roi:mtd.roi}]:[]);if(!rows.length)return null;let v=1,pk=1,pkYm=null,mdd=0;
     for(const r of rows){v*=1+r.roi;if(v>=pk){pk=v;pkYm=r.ym}mdd=Math.min(mdd,v/pk-1)}const dd=v/pk-1;

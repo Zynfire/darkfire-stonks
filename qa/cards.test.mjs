@@ -31,10 +31,10 @@ await load('terminal');
 ok(!(await vis('[data-pid="p-glance"]')),'At a glance is hidden until a recommended card is added');
 await page.click('#addBtn');await page.waitForTimeout(300);
 let rec8=await page.evaluate(()=>[...document.querySelectorAll('#addList [data-addr]')].map(b=>b.dataset.addr));
-ok(rec8.length===12,'+ lists the 12 recommended cards: '+rec8.join(', '));
+ok(rec8.length===11,'+ lists the 11 recommended cards: '+rec8.join(', '));
 await page.click('#addList [data-addr="System health"]');await page.waitForTimeout(500);await page.click('#addList [data-addr="Your footprint"]');await page.waitForTimeout(700);
 let L=await labels('#glK');ok(L.length===2&&L.includes('System health')&&L.includes('Your footprint'),'added two from + : they show on this tab: '+L.join(', '));
-rec8=await page.evaluate(()=>[...document.querySelectorAll('#addList [data-addr]')].map(b=>b.dataset.addr));ok(rec8.length===10,'  and leave the recommended list (10 left)');
+rec8=await page.evaluate(()=>[...document.querySelectorAll('#addList [data-addr]')].map(b=>b.dataset.addr));ok(rec8.length===9,'  and leave the recommended list (9 left)');
 await page.click('#addClose');
 const bi=await page.evaluate(()=>[...document.querySelectorAll('#glK .kpi')].find(k=>/footprint/.test(k.innerText))?.innerText.replace(/\s+/g,' '));ok(/\d% of [A-Z]{3}/.test(bi||''),'  Your footprint shows a real stake: '+bi);
 // 2. move a card to another tab
@@ -75,6 +75,6 @@ ok(await vis('[data-pid="p-glance"]'),'  and it comes back when they return');
 // 8. the cards draw on every tab with real values
 await tab('terminal');await page.click('#addBtn');await page.waitForTimeout(300);for(const l of rec8){await page.click(`#addList [data-addr="${l}"]`);await page.waitForTimeout(250)}await page.click('#addClose');await page.waitForTimeout(800);
 const all=await page.evaluate(()=>[...document.querySelectorAll('#glK .kpi')].map(k=>k.innerText.replace(/\s+/g,' ').trim()));
-ok(all.length>=10&&all.every(t=>!/n\/a|undefined|NaN/.test(t)),'all the recommended cards draw, with no blanks: '+all.join(' || '));
+ok(all.length>=9&&all.every(t=>!/n\/a|undefined|NaN/.test(t)),'all the recommended cards draw, with no blanks: '+all.join(' || '));
 ok(errs.length===0,'no page errors '+errs.join(' | '));
 await br.close();srv.close();console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
