@@ -40,9 +40,9 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
 if(SHIFT)await ctx.clock.install({time:NOW*1e3});
 const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text()+' @'+(m.location().lineNumber||''))});
 const panel=async()=>{await page.goto(BASE+'/repo/dashboard/index.html?'+Math.random()+'#terminal');await page.waitForFunction(()=>/Updated|No moves|appears/.test(document.querySelector('#pvHead')?.textContent||'')&&document.querySelector('#pvT tbody')&&!/Loading/.test(document.querySelector('#pvT').innerText),null,{timeout:120000});await page.waitForTimeout(3000);
-  return page.evaluate(()=>({head:document.querySelector('#pvHead').textContent,rows:[...document.querySelectorAll('#pvT tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim())),order:[...document.querySelectorAll('#sg-picks>.panel')].map(p=>p.dataset.pid).slice(0,3)}))};
+  return page.evaluate(()=>({head:document.querySelector('#pvHead').textContent,rows:[...document.querySelectorAll('#pvT tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim())),order:[...document.querySelectorAll('#sg-picks>.panel')].filter(p=>p.offsetParent!==null).map(p=>p.dataset.pid).slice(0,3)}))};
 let P=await panel();console.log('panel:',JSON.stringify(P.rows));
-ok(P.order[0]==='p-moves'&&P.order[1]==='p-preview','preview panel sits right below Moves');
+ok(P.order[0]==='p-moves'&&P.order[1]==='p-preview','preview panel sits right below Moves: '+P.order.join(','));
 ok(P.rows.length===last.tr.length&&P.rows.every(r=>/Steady/.test(r[6])),'panel lists the same moves, marked Steady after 3+ hours');
 
 const netChk=(sel)=>page.evaluate(s=>{const T=document.querySelector(s);if(!T)return{err:'no table'};const H=[...T.querySelectorAll('thead th')].map(t=>t.innerText.trim()),gi=H.indexOf('Net gain'),ri=H.indexOf('Net ROI');

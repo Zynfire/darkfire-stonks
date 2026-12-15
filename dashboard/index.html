@@ -145,7 +145,7 @@ svg{touch-action:pan-y}
 .ptitle{display:none;font:700 17px Rajdhani,sans-serif;letter-spacing:.06em;color:var(--ink);margin-right:auto}
 .panel.collapsed{padding:10px 16px;min-height:0}.panel.collapsed>*:not(.ptools){display:none!important}
 .panel.collapsed>.ptools{position:static;width:100%}.panel.collapsed .ptitle{display:block}.panel.collapsed .pt[data-act="col"]{transform:rotate(-90deg)}
-.panel.uhide{display:none!important}.panel.dragging{opacity:.45;outline:1px dashed var(--cy)}
+.panel.uhide{display:none!important}.kpi.uhide,.kpi.umoved,.panel.pempty{display:none!important}.kpi{position:relative}.kpi .km{position:absolute;top:2px;right:4px;background:none;border:0;color:var(--mut);font-size:15px;line-height:1;padding:3px 6px;cursor:pointer;opacity:0;transition:opacity .15s}.kpi:hover .km,.kpi .km:focus{opacity:.85}.kpi .km:hover{color:var(--cy)}@media (hover:none){.kpi .km{opacity:.45}}#cmenu{position:fixed;z-index:60;background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:4px;min-width:180px;box-shadow:0 8px 28px rgba(0,0,0,.45)}#cmenu[hidden],#addPop[hidden]{display:none}#cmenu button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--ink);padding:8px 10px;border-radius:4px;cursor:pointer;font:inherit}#cmenu button:hover{background:var(--hi)}#cmenu button.dn{color:var(--dn)}#addPop{position:fixed;z-index:55;right:12px;top:60px;width:min(420px,94vw);max-height:75vh;overflow:auto;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:12px 14px;box-shadow:0 10px 32px rgba(0,0,0,.5)}#addPop .arow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}#addPop h3{margin:10px 0 2px;font-size:14px}#addBtn{font-size:20px;line-height:1;padding:4px 12px}#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:10px 14px;z-index:50;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}#toast[hidden]{display:none}.panel.dragging{opacity:.45;outline:1px dashed var(--cy)}
 .crow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.crow label{display:flex;gap:8px;align-items:center;cursor:pointer}
 .crow input[type=checkbox],#custCompact{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--cy)}
 .sw{width:34px;height:34px;border-radius:50%;border:2px solid transparent;background:var(--c);cursor:pointer;box-shadow:0 0 12px var(--c)}.sw.on{border-color:#fff}
@@ -277,7 +277,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <button id="menuBtn" class="btn" aria-label="Menu" aria-expanded="false">☰</button>
   <div class="ctl" id="ctlMenu">
     
-    <button id="keyBtn">API key</button><button id="custBtn" aria-label="Customize layout">Customize</button>
+    <button id="keyBtn">API key</button><button id="addBtn" aria-label="Add a card" title="Add a card">+</button><button id="custBtn" aria-label="Customize layout">Customize</button>
   <button id="reloadBtn" class="menuOnly" aria-label="Reload the page">Refresh</button></div>
 </header>
 <p class="msg" id="msg" hidden></p>
@@ -288,6 +288,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
 <main class="view" id="v-fund">
 <section class="band"><div class="kpis" id="fk"></div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-fund2">
+  <div class="panel pempty" data-pid="pins-sg-fund2" data-title="Cards moved here"><h2>Cards moved here</h2><div class="kpis" id="pins-sg-fund2"></div></div>
   <div class="panel" data-pid="m-chart" data-title="Fund chart">
     <div class="chead"><span class="big" id="cTitle">Pick a stock</span><span class="nm" id="cName"></span><span class="sp"></span><button class="btn" id="toFund" hidden>Back to whole fund</button><div class="seg" id="win" role="group" aria-label="Chart range"></div></div>
     <div class="fig"><svg id="chart" role="img" aria-label="Price chart"></svg></div>
@@ -330,6 +331,10 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <span class="note" style="margin:0" id="optNote"></span>
 </div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-picks">
+  <div class="panel pempty" data-pid="pins-sg-picks" data-title="Cards moved here"><h2>Cards moved here</h2><div class="kpis" id="pins-sg-picks"></div></div>
+  <div class="panel pempty" data-pid="p-glance" data-title="At a glance">
+    <h2>At a glance</h2><div class="kpis" id="glK"></div>
+  </div>
   <div class="panel" data-pid="p-moves" data-title="Moves">
     <h2>Moves</h2><div class="scroll"><table id="trades"></table></div>
     <p class="note" id="tradeNote"></p>
@@ -407,6 +412,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
 <main class="view" id="v-investors">
 <section class="band"><div class="kpis" id="ik"></div></section>
 <section class="band" style="padding-top:0"><div class="stack-g" id="sg-inv">
+  <div class="panel pempty" data-pid="pins-sg-inv" data-title="Cards moved here"><h2>Cards moved here</h2><div class="kpis" id="pins-sg-inv"></div></div>
   <div class="panel" data-pid="inv-cmp" data-title="How the fund compares">
     <h2>How the fund compares</h2>
     <div class="scroll"><table id="cmpT"></table></div>
@@ -491,6 +497,9 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   </ul></div></section>
 </main>
 
+<div id="addPop" hidden role="dialog" aria-label="Add a card"><div class="row" style="align-items:center"><b>Add a card</b><span class="sp"></span><button class="btn" id="addClose">Close</button></div><div id="addList"></div></div>
+<div id="cmenu" hidden role="menu"></div>
+<div id="toast" hidden><span id="toastT"></span><button class="btn" id="toastU">Undo</button></div>
 <dialog id="custDlg">
   <h2>Customize</h2>
   <p class="note" style="margin-top:0">Show, hide or reorder the sections on this tab. You can also drag a section by its ⠿ handle, or collapse it with ▾. Synced across your browsers.</p>
@@ -572,7 +581,12 @@ const initSortable=()=>{
   // a card's key is its label with month names and years turned into placeholders, so "Dec gains so far" and "2026 gains so far" stay different and keep their place as months change
   const key=el=>(el.querySelector('span,b,strong,h3')?.textContent||el.textContent||'').toLowerCase().replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/g,'#m').replace(/\b(19|20)\d\d\b/g,'#y').replace(/[0-9$.,%+\-:()]/g,'').replace(/\s+/g,' ').trim();
   const cid=c=>c.id||((c.closest('[data-pid]')?.dataset.pid||c.closest('[id]')?.id||'page')+':'+c.className.split(' ')[0]);
-  const apply=c=>{const ord=(LAY.cards||{})[cid(c)];if(!ord||!ord.length||new Set(ord).size!==ord.length)return;const it=[...c.children],rank=e=>{const i=ord.indexOf(key(e));return i<0?1e3+it.indexOf(e):i};
+  const hideIn=c=>{if(c.id&&c.id.startsWith('pins-'))return;const id=cid(c),H=(LAY.hideCards||[]).filter(h=>h.box===id).map(h=>h.key),Mv=(LAY.moveCards||[]).filter(h=>h.box===id).map(h=>h.key);
+    for(const e of c.children)if(e.classList.contains('kpi')){const k=key(e);e.classList.toggle('uhide',H.includes(k));e.classList.toggle('umoved',Mv.includes(k))}
+    if(Mv.length)setTimeout(()=>window.__pins&&window.__pins(),0)};
+  window.__cardKey=e=>({box:cid(e.parentElement),key:key(e)});window.__cid=cid;window.__key=key;
+  window.__keyText=t=>key({querySelector:()=>({textContent:t}),textContent:t});
+  const apply=c=>{hideIn(c);const ord=(LAY.cards||{})[cid(c)];if(!ord||!ord.length||new Set(ord).size!==ord.length)return;const it=[...c.children],rank=e=>{const i=ord.indexOf(key(e));return i<0?1e3+it.indexOf(e):i};
     const want=it.slice().sort((a,b)=>rank(a)-rank(b));if(want.every((e,i)=>e===it[i]))return;want.forEach(e=>c.appendChild(e))};
   const applyAll=()=>document.querySelectorAll(BOX).forEach(apply);window.__applyCards=applyAll;
   new MutationObserver(ms=>{if(D&&D.started)return;const seen=new Set();for(const m of ms){const c=m.target.closest?.(BOX)||(m.target.matches?.(BOX)?m.target:null);if(c&&!seen.has(c)){seen.add(c);apply(c)}for(const n of m.addedNodes)if(n.querySelectorAll)n.querySelectorAll(BOX).forEach(x=>{if(!seen.has(x)){seen.add(x);apply(x)}})}}).observe(document.body,{childList:true,subtree:true});
@@ -611,6 +625,9 @@ if(!LAY.v5){LAY.order['sg-picks']=['p-moves','p-trades','m-hold','p-rank','p-sta
 if(!LAY.v6){LAY.order['sg-picks']=['p-moves','p-trades','m-hold','p-rank','p-hist','p-div','p-stats','p-bt','p-vs','p-model','p-res'];LAY.order['sg-fund2']=['m-chart','f-1t','f-recap','f-roi','f-shells','f-wrap','f-ledger'];if(!LAY.theme)LAY.theme='neon';LAY.v6=true;saveLay()}
 if(!LAY.v7){LAY.order['sg-fund2']=(LAY.order['sg-fund2']||[]).filter(x=>x!=='f-ledger');const io=LAY.order['sg-inv']||['inv-rec','inv-table','inv-detail','inv-proj','inv-roi','inv-cmp','inv-pub'];if(!io.includes('f-ledger'))io.splice(io.indexOf('inv-table')+1,0,'f-ledger');LAY.order['sg-inv']=io;LAY.v7=true;saveLay()}
 function initLayout(){
+  // each section goes to the tab it was moved to, or back to its own
+  document.querySelectorAll('.stack-g[id]>.panel[data-pid]').forEach(p=>{if(!p._home)p._home=p.parentElement.id});
+  document.querySelectorAll('.panel[data-pid]').forEach(p=>{const pid=p.dataset.pid;if(pid==='m-chart'||!p._home)return;const G=document.getElementById((LAY.move||{})[pid]||p._home);if(G&&p.parentElement!==G)G.appendChild(p)});
   document.querySelectorAll('.stack-g[id]').forEach(g=>{
     const ord=LAY.order[g.id]||[],prev={};let pp=null;if(!g._orig){g._orig=[...g.querySelectorAll(':scope>.panel[data-pid]')].map(p=>p.dataset.pid)}
     g._orig.forEach(pid=>{prev[pid]=pp;pp=pid});
@@ -618,7 +635,7 @@ function initLayout(){
     if(ord.length)g._orig.filter(pid=>!ord.includes(pid)).forEach(pid=>{const p=g.querySelector(`:scope>[data-pid="${pid}"]`);let q=prev[pid];while(q&&!ord.includes(q))q=prev[q];const a=q&&g.querySelector(`:scope>[data-pid="${q}"]`);if(p&&a)a.after(p)});
     g.querySelectorAll(':scope>.panel[data-pid]').forEach(p=>{
       if(!p.querySelector(':scope>.ptools')){const t=document.createElement('div');t.className='ptools';const ttl=esc(p.dataset.title||'section');
-        t.innerHTML=`<span class="ptitle">${ttl}</span><button class="pt" data-act="col" aria-label="Collapse or expand ${ttl}" title="Collapse or expand">▾</button><button class="pt drag" draggable="true" aria-label="Drag to move ${ttl}" title="Drag to move">⠿</button>`;p.prepend(t)}
+        t.innerHTML=`<span class="ptitle">${ttl}</span><button class="pt" data-act="col" aria-label="Collapse or expand ${ttl}" title="Collapse or expand">▾</button><button class="pt" data-act="menu" aria-label="Options for ${ttl}" title="Move or remove">⋯</button><button class="pt drag" draggable="true" aria-label="Drag to move ${ttl}" title="Drag to move">⠿</button>`;p.prepend(t)}
       p.classList.toggle('collapsed',LAY.collapsed.includes(p.dataset.pid));p.classList.toggle('uhide',LAY.hidden.includes(p.dataset.pid));
     });
   });
@@ -1086,7 +1103,7 @@ function render(){renderMarket();renderFund();renderPicks();renderInvestors(invR
 function redrawAll(){drawChart();drawRoi();drawVs();drawBT();drawCal();redrawInv()}
 function fitKpi(k){const s=k.querySelector('strong');if(!s)return;const w=s.clientWidth;if(!w)return;k._w=k.clientWidth;s.style.fontSize='';let f=parseFloat(getComputedStyle(s).fontSize),n=0;while(s.scrollWidth>w+1&&f>14&&n++<40){f-=1;s.style.fontSize=f+'px'}}
 const kpiRO=typeof ResizeObserver!=='undefined'?new ResizeObserver(es=>{for(const e of es)if(e.target.clientWidth!==e.target._w)fitKpi(e.target)}):null;
-function kpis(el,k){if(kpiRO)for(const o of $(el).querySelectorAll('.kpi'))kpiRO.unobserve(o);$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('');for(const k of $(el).querySelectorAll('.kpi')){fitKpi(k);kpiRO&&kpiRO.observe(k)}}
+function kpis(el,k){if(kpiRO)for(const o of $(el).querySelectorAll('.kpi'))kpiRO.unobserve(o);$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><button class="km" aria-label="Options for ${esc(a)}" title="Move or remove">⋯</button><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('');for(const k of $(el).querySelectorAll('.kpi')){fitKpi(k);kpiRO&&kpiRO.observe(k)}}
 
 /* ---------- render: market ---------- */
 function dayChange(ac,id){const c=closes(ac);if(c.length<2)return null;const last=d1.d[ac].at(-1),today=Math.floor(Date.now()/864e5)*86400;const base=last[0]>=today?c[c.length-2]:c[c.length-1];return price(id)/base-1}
@@ -1230,7 +1247,7 @@ function drawRoi(){
 function copyText(t){const c=$('#clip');c.value=t;c.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>{},()=>{});return ok||!!navigator.clipboard}
 
 /* ---------- render: picks ---------- */
-function renderPicks(){try{setTimeout(renderPreview,0);setTimeout(renderCosts,0)}catch(e){}  // the fees panel needs the holdings too
+function renderPicks(){try{setTimeout(renderPreview,0);setTimeout(renderCosts,0);setTimeout(renderGlance,0)}catch(e){}  // the fees panel needs the holdings too
   try{cash=Math.max(0,fundCash()||0)}catch(e){cash=0}  // the fund's own cash, from the cash book
   document.querySelectorAll('#optN button').forEach(b=>b.classList.toggle('on',+b.dataset.n===opt.N));
   
@@ -2059,6 +2076,114 @@ function route(){const was=typeof view==='undefined'?null:view;
 /* ---------- events ---------- */
 
 
+
+
+// ---------- every number box and section has a ⋯ menu: move it to another tab, or remove it. The + at the top adds cards back,
+// and lists recommended cards. All of it is part of the layout, synced across browsers.
+// LAY.hidden: removed sections. LAY.move: {section: tab group} for sections moved to another tab.
+// LAY.hideCards / LAY.moveCards: [{box, key, label(, to)}] number boxes removed, or moved to another tab (a copy shows in that tab's
+// "Cards moved here"; the original stays where it's drawn, hidden). LAY.glance: the recommended cards added (labels).
+const GROUPS={'sg-picks':'Terminal','sg-fund2':'Fund','sg-inv':'Investors'},VIEWG={picks:'sg-picks',fund:'sg-fund2',investors:'sg-inv'};
+const tabOf=el=>{for(const[g,n]of Object.entries(GROUPS))if(el&&el.closest('#'+g))return g;const v=el&&el.closest('main.view');return v?VIEWG[v.id.replace('v-','')]||'':''};
+let undoFn=null,toastTm=0;
+function toast(msg,undo){$('#toastT').textContent=msg;undoFn=undo;$('#toastU').hidden=!undo;$('#toast').hidden=false;clearTimeout(toastTm);toastTm=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},8000)}
+$('#toastU').onclick=()=>{const f=undoFn;undoFn=null;$('#toast').hidden=true;if(f)f()};
+const layTouch=()=>{try{userAt=Date.now()}catch(_){}saveLay()};
+const snap=()=>JSON.stringify({h:LAY.hidden,m:LAY.move,hc:LAY.hideCards,mc:LAY.moveCards,g:LAY.glance});
+const restore=j=>{const o=JSON.parse(j);LAY.hidden=o.h||[];LAY.move=o.m||{};LAY.hideCards=o.hc||[];LAY.moveCards=o.mc||[];LAY.glance=o.g||[];layTouch();relayout()};
+function relayout(){initLayout();try{window.__applyCards&&window.__applyCards()}catch(_){}pins();try{renderGlance()}catch(_){}redrawAll()}
+// copies of moved number boxes, in the "Cards moved here" section of their tab
+function pins(){const byG={};for(const m of LAY.moveCards||[])(byG[m.to]=byG[m.to]||[]).push(m);
+  for(const g of Object.keys(GROUPS)){const box=document.getElementById('pins-'+g);if(!box)continue;const L=byG[g]||[];
+    const html=L.map(m=>{const src=[...document.querySelectorAll('.kpi')].find(e=>e.parentElement&&!e.parentElement.id.startsWith('pins-')&&window.__cid(e.parentElement)===m.box&&window.__key(e)===m.key);
+      if(!src)return'';const c=src.cloneNode(true);c.classList.remove('umoved','uhide','cdrag');c.dataset.from=m.box;c.dataset.fkey=m.key;return c.outerHTML}).join('');
+    if(box.innerHTML!==html)box.innerHTML=html;box.closest('.panel').classList.toggle('pempty',!html)}}
+window.__pins=pins;
+// what a ⋯ menu acts on
+const cardOf=k=>k.dataset.from?{box:k.dataset.from,key:k.dataset.fkey}:window.__cardKey(k);
+const isGlance=c=>c.box==='glK';
+function moveCard(c,label,to){const same=h=>h.box===c.box&&h.key===c.key;LAY.moveCards=(LAY.moveCards||[]).filter(h=>!same(h));
+  const home=c.box==='glK'?'sg-picks':tabOf(document.getElementById(c.box.split(':')[0])||document.querySelector(`[data-pid="${c.box.split(':')[0]}"]`));
+  if(to!==home)LAY.moveCards.push({...c,label,to})}
+function removeCard(c,label){const same=h=>h.box===c.box&&h.key===c.key;LAY.moveCards=(LAY.moveCards||[]).filter(h=>!same(h));
+  if(isGlance(c))LAY.glance=(LAY.glance||[]).filter(l=>window.__keyText(l)!==c.key);else{LAY.hideCards=(LAY.hideCards||[]).filter(h=>!same(h));LAY.hideCards.push({...c,label})}}
+function openMenu(btn,items){const m=$('#cmenu');m.innerHTML=items.map((it,i)=>`<button data-i="${i}" class="${it.cls||''}" role="menuitem">${esc(it.t)}</button>`).join('');m.hidden=false;
+  const r=btn.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.max(6,Math.min(innerWidth-w-6,r.right-w))+'px';m.style.top=(r.bottom+h+6>innerHeight?Math.max(6,r.top-h-4):r.bottom+4)+'px';
+  m.onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;m.hidden=true;items[+b.dataset.i].go()}}
+// a click outside closes them (by the click's path: the list may have been redrawn by the click itself)
+document.addEventListener('click',e=>{const P=e.composedPath(),in_=id=>P.some(n=>n.id===id),m=$('#cmenu');if(!m.hidden&&!in_('cmenu')&&!P.some(n=>n.classList&&(n.classList.contains('km')||n.dataset&&n.dataset.act==='menu')))m.hidden=true;
+  const p=$('#addPop');if(!p.hidden&&!in_('addPop')&&!in_('addBtn'))p.hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#cmenu').hidden=true;$('#addPop').hidden=true}});
+document.addEventListener('click',e=>{
+  const kb=e.target.closest&&e.target.closest('.kpi>.km');
+  if(kb){e.preventDefault();e.stopPropagation();const k=kb.parentElement,c=cardOf(k),label=k.querySelector(':scope>span')?.textContent||'card',before=snap();
+    const here=k.dataset.from?k.closest('[id^="pins-"]').id.replace('pins-',''):(isGlance(c)?'sg-picks':tabOf(k));
+    const items=Object.entries(GROUPS).filter(([g])=>g!==here).map(([g,n])=>({t:'Move to '+n,go:()=>{moveCard(c,label,g);layTouch();relayout();toast(`Moved "${label}" to ${n}.`,()=>restore(before))}}));
+    items.push({t:'Remove',cls:'dn',go:()=>{removeCard(c,label);layTouch();relayout();toast(`Removed "${label}". Add it back any time with +.`,()=>restore(before))}});
+    openMenu(kb,items);return}
+  const pb=e.target.closest&&e.target.closest('.pt[data-act="menu"]');
+  if(pb){e.preventDefault();e.stopPropagation();const p=pb.closest('.panel'),id=p.dataset.pid,title=p.dataset.title||'section',here=tabOf(p),before=snap();
+    const items=id==='m-chart'||id.startsWith('pins-')?[]:Object.entries(GROUPS).filter(([g])=>g!==here).map(([g,n])=>({t:'Move to '+n,go:()=>{LAY.move=LAY.move||{};LAY.move[id]=g;layTouch();relayout();toast(`Moved "${title}" to ${n}.`,()=>restore(before))}}));
+    items.push({t:'Remove',cls:'dn',go:()=>{LAY.hidden=LAY.hidden.filter(x=>x!==id);LAY.hidden.push(id);layTouch();relayout();toast(`Removed "${title}". Add it back any time with +.`,()=>restore(before))}});
+    openMenu(pb,items)}},true);
+// the + dropdown: recommended cards, then anything removed
+const curG=()=>VIEWG[view]||'sg-picks';
+function openAdd(){const g=curG(),tab=GROUPS[g],P=LAY.hidden.map(id=>document.querySelector(`.panel[data-pid="${id}"]`)).filter(Boolean),C=LAY.hideCards||[],R=GLANCE.filter(x=>!(LAY.glance||[]).includes(x[0]));
+  const where=box=>{const a=box.split(':')[0],el=document.getElementById(a)||document.querySelector(`[data-pid="${a}"]`),p=el&&(el.closest('.panel')||el);return p?[p.dataset.title,GROUPS[tabOf(p)]].filter(Boolean).join(', '):''};
+  $('#addList').innerHTML=`<p class="note" style="margin:6px 0">Cards you add go on this tab (${esc(tab)}). Use ⋯ on any card or section to move or remove it.</p>`
+    +(R.length?'<h3>Recommended</h3>'+R.map(([l,d])=>`<div class="arow"><span><b>${esc(l)}</b><br><span class="note">${esc(d)}</span></span><button class="btn" data-addr="${esc(l)}">Add</button></div>`).join(''):'')
+    +(P.length?'<h3>Sections you removed</h3>'+P.map(p=>`<div class="arow"><span>${esc(p.dataset.title||p.dataset.pid)} <span class="note">${esc(GROUPS[(LAY.move||{})[p.dataset.pid]]||GROUPS[tabOf(p)]||'')}</span></span><button class="btn" data-addp="${esc(p.dataset.pid)}">Add back</button></div>`).join(''):'')
+    +(C.length?'<h3>Cards you removed</h3>'+C.map((c,i)=>`<div class="arow"><span>${esc(c.label)} <span class="note">${esc(where(c.box))}</span></span><button class="btn" data-addc="${i}">Add back</button></div>`).join(''):'')
+    +(!R.length&&!P.length&&!C.length?'<p class="note">Everything is on the dashboard. Ask Claude in chat for more card ideas; they show up here.</p>':'');
+  $('#addPop').hidden=false}
+$('#addBtn').onclick=e=>{e.stopPropagation();if($('#addPop').hidden)openAdd();else $('#addPop').hidden=true};$('#addClose').onclick=()=>{$('#addPop').hidden=true};
+$('#addList').addEventListener('click',e=>{const d=e.target.dataset||{},g=curG();
+  if(d.addr){LAY.glance=[...new Set([...(LAY.glance||[]),d.addr])];if(g!=='sg-picks')moveCard({box:'glK',key:window.__keyText(d.addr)},d.addr,g);layTouch();relayout();toast(`Added "${d.addr}" to ${GROUPS[g]}.`);openAdd()}
+  else if(d.addp){LAY.hidden=LAY.hidden.filter(x=>x!==d.addp);layTouch();relayout();openAdd()}
+  else if(d.addc!=null){(LAY.hideCards||[]).splice(+d.addc,1);layTouch();relayout();openAdd()}});
+
+// ---------- At a glance (Terminal): eight cards suggested on Dec 14, 2026 ----------
+const CAYMAN=.005,CAYMAX=.006875;  // Torn's Cayman Islands bank: 0.5% a month on the month's lowest balance; 0.6875% with Faction Excursion and the Tax Haven job special
+const GLANCE=[['Month-end projection','Where this month\'s return is heading at its current pace, next to the usual month'],['Fund vs Cayman bank','The fund\'s usual month against Cayman\'s 0.5% a month'],['Peak and drawdown','The fund\'s best point ever, and how far below it it is now'],['System health','When live figures and your Torn log were last read; anything waiting on you'],
+  ['Idle fund cash','Fund money not in stocks yet, and since when'],['Today\'s movers','Your holdings\' gain or loss since midnight, best and worst stock'],['New money this month','Deposits in and payouts out this month, who joined or left'],['Biggest investors','Each investor\'s share of the fund, largest first']];
+function renderGlance(){if(!$('#glK')||DATA.empty)return;const K=[],on=LAY.glance||[],safe=f=>{try{const r=f();if(r&&on.includes(r[0]))K.push(r)}catch(e){}};
+  const cur=DATA.cur,m0=ymTs(cur),m1=ymTs(FUNDCORE.ymAdd(cur,1)),nowS=Date.now()/1e3,closed=DATA.months.filter(r=>r[3]!=null).map(r=>({ym:r[0],roi:r[3]/100}));
+  const med=a=>{if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y),i=b.length>>1;return b.length%2?b[i]:(b[i-1]+b[i])/2},medRoi=med(closed.map(r=>r.roi));
+  // 1. where this month is heading
+  safe(()=>{if(!mtd||mtd.roi==null)return null;const d=Math.max(0,(Math.min(nowS,m1)-m0)/86400),D=(m1-m0)/86400;if(d<1)return['Month-end projection','–',`Shows from the 2nd of the month · Median month ${pct(medRoi)}`,''];
+    const p=Math.pow(1+mtd.roi,D/d)-1;return['Month-end projection',pct(p),`If the rest of the month goes like the first ${Math.floor(d)} days (${pct(mtd.roi)} so far) · Median month ${pct(medRoi)}`,p>=0?'up':'dn']});
+  // 2. against leaving the money in Cayman
+  safe(()=>{if(medRoi==null)return null;return['Fund vs Cayman bank',(medRoi/CAYMAN).toFixed(1)+'× Cayman',`Median month ${pct(medRoi)} vs Cayman 0.50%${mtd&&mtd.roi!=null?' · This month so far '+pct(mtd.roi):''} · Cayman pays up to 0.69% with faction and job bonuses`,medRoi>CAYMAN?'up':'dn']});
+  // 3. peak and drawdown, on the return (what $1 at the start grew to), so withdrawals don't count as losses
+  safe(()=>{const rows=closed.concat(mtd&&mtd.roi!=null?[{ym:cur,roi:mtd.roi}]:[]);if(!rows.length)return null;let v=1,pk=1,pkYm=null,mdd=0;
+    for(const r of rows){v*=1+r.roi;if(v>=pk){pk=v;pkYm=r.ym}mdd=Math.min(mdd,v/pk-1)}const dd=v/pk-1;
+    return['Peak and drawdown',dd>-.0005?'At a new high':pct(dd)+' from peak',`${dd>-.0005?'Best ever':'Peak'}: ${pkYm?ymL(pkYm):'n/a'} · Biggest drop ever ${pct(mdd)} · On the return, so withdrawals don't count`,dd>-.0005?'up':'dn']});
+  // 4. is everything running
+  safe(()=>{const ok=[],bad=[],lv=LIVE&&LIVE.at?(Date.now()-LIVE.at)/6e4:null,lg=FLW&&FLW.logOk?nowS/60-FLW.logOk/60:null,un=typeof logUnrecorded==='function'?logUnrecorded().length:0;
+    if(lv==null)bad.push('Live figures not loaded');else if(lv>10)bad.push(`Live figures ${Math.round(lv)} min old`);else ok.push('Live figures '+(lv<1.5?'just now':Math.round(lv)+' min ago'));
+    if(lg==null)bad.push('Torn log not read yet');else if(lg>15)bad.push(`Torn log last read ${Math.round(lg)} min ago`);else ok.push('Torn log '+(lg<1.5?'just now':Math.round(lg)+' min ago'));
+    if(LIVE&&LIVE.keyok===false)bad.push('The job can\'t open the records (TORN_KEY)');if(un)bad.push(`${un} payment${un>1?'s':''} to add or ignore (Investors)`);
+    if(LIVE&&LIVE.closeWait)bad.push(`${ymL(LIVE.closeWait.ym)} waiting to close`);
+    return['System health',bad.length?bad.length+' to check':'All good',bad.concat(ok).join(' · '),bad.length?'dn':'up']});
+  // 5. fund cash not in stocks yet
+  safe(()=>{if(!FLW)return['Idle fund cash','–','The cash book hasn\'t loaded yet',''];const cash=Math.max(0,fundCash()||0),v=LIVE&&LIVE.v;
+    const ev=[];for(const t of DATA.tx||[])if(!t.auto&&t.ts>=FLW.start&&t.amt>0)ev.push([t.ts,t.type==='dep'?t.amt:-t.amt]);for(const[ts,a]of FLW.flows||[])if(ts>=FLW.start)ev.push([ts,a]);ev.sort((a,b)=>a[0]-b[0]);
+    let c=FLW.cash0||0,since=null;for(const[ts,a]of ev){c=Math.max(0,c+a);if(c<1e7)since=null;else if(since==null)since=ts}
+    if(cash<1e7)return['Idle fund cash','$0','All of it is in stocks',''];
+    return['Idle fund cash',big(cash),`${v?pct(cash/v)+' of the fund · ':''}${since?'Since '+dayLabel(since):''} · "Got new cash?" on the Preview shows where it goes`,'amb']});
+  // 6. today's movers in your trading holdings
+  safe(()=>{const H=holdings().map(h=>({...h,ch:dayChange(h.ac,h.id)})).filter(h=>h.ch!=null&&isFinite(h.ch));if(!H.length)return null;
+    const tot=H.reduce((a,h)=>a+h.value-h.value/(1+h.ch),0),s=H.slice().sort((a,b)=>b.ch-a.ch),b=s[0],w=s.at(-1);
+    return['Today\'s movers',(tot>=0?'+':'')+big(tot)+' today',`Best: ${b.ac} ${pct(b.ch)}`+(H.length>1?` · Worst: ${w.ac} ${pct(w.ch)}`:'')+' · Since midnight (Torn time)',tot>=0?'up':'dn']});
+  // 7. new money this month
+  safe(()=>{const T=(DATA.tx||[]).filter(t=>t.ym===cur&&!t.auto),dep=T.filter(t=>t.type==='dep').reduce((a,t)=>a+t.amt,0),wd=T.filter(t=>t.type==='wd').reduce((a,t)=>a+t.amt,0),top=(DATA.autoTx||[]).filter(t=>t.ym===cur).reduce((a,t)=>a+t.amt,0);
+    const P=IM?IM.people:[],dn=new Set(T.filter(t=>t.type==='dep').map(t=>t.name)),wn=new Set(T.filter(t=>t.type==='wd').map(t=>t.name)),joined=P.filter(p=>dn.has(p.n)&&p.n!==DATA.residual&&!(p.o&&p.o.start>0)).map(p=>p.n),left=P.filter(p=>wn.has(p.n)&&!p.active).map(p=>p.n);
+    return['New money this month',(dep-wd>=0?'+':'')+big(dep-wd)+' net',[`In ${big(dep)} · Out ${big(wd)}`,top?`Your spare change ${big(top)}`:'',joined.length?'Joined: '+joined.join(', '):'',left.length?'Left: '+left.join(', '):''].filter(Boolean).join(' · '),dep-wd>=0?'up':'dn']});
+  // 8. who holds the fund
+  safe(()=>{if(!IM)return null;const A=IM.people.filter(p=>p.active&&p.bal>0).sort((a,b)=>b.bal-a.bal);if(!A.length)return null;
+    return['Biggest investors',`${A[0].n} ${pct(A[0].share,0).replace('+','')}`,A.slice(1,4).map(p=>`${p.n} ${pct(p.share,0).replace('+','')}`).join(' · ')+(A.length>4?` · ${A.length-4} more`:''),'']});
+  kpis('#glK',K);const gp=$('#glK').closest('.panel');if(gp)gp.classList.toggle('pempty',!K.length);pins()}
+setInterval(()=>{if(!document.hidden)try{renderGlance()}catch(e){}},30e3);
 
 $('#custBtn').onclick=openCustom;$('#custClose').onclick=()=>$('#custDlg').close();$('#custReset').onclick=resetLayout;
 $('#shareCopy').onclick=()=>showMsg(copyText($('#shareUrl').textContent)?'Investor page link copied.':'Copy was blocked by the browser.',false);
