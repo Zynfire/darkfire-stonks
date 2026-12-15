@@ -2159,7 +2159,7 @@ const GLANCE=[['Hindsight','Every trade this month against today\'s price: what 
   ['Month-end projection','Where this month\'s return is heading at its current pace, next to the usual month'],
   ['Peak and drawdown','The fund\'s best point ever, and how far below it it is now'],
   ['System health','When live figures and your Torn log were last read; anything waiting on you']];
-function renderGlance(){if(!$('#glK')||DATA.empty)return;const K=[],on=LAY.glance||[],safe=f=>{try{const r=f();if(r&&on.includes(r[0]))K.push(r)}catch(e){}};
+function renderGlance(all){if(!$('#glK')||DATA.empty)return all?[]:undefined;const K=[],on=all?GLANCE.map(x=>x[0]):(LAY.glance||[]),safe=f=>{try{const r=f();if(r&&on.includes(r[0]))K.push(r)}catch(e){}};
   const cur=DATA.cur,m0=ymTs(cur),m1=ymTs(FUNDCORE.ymAdd(cur,1)),nowS=Date.now()/1e3,closed=DATA.months.filter(r=>r[3]!=null).map(r=>({ym:r[0],roi:r[3]/100}));
   const med=a=>{if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y),i=b.length>>1;return b.length%2?b[i]:(b[i-1]+b[i])/2},medRoi=med(closed.map(r=>r.roi));
   // 1. where this month is heading
@@ -2209,7 +2209,7 @@ function renderGlance(){if(!$('#glK')||DATA.empty)return;const K=[],on=LAY.glanc
       L.push({ac:m.acronym,ready:!!dv.ready,left:dv.ready?0:Math.max(0,fr-(+dv.progress||0)),desc:String(bn.description||'').slice(0,40)})}
     if(!L.length)return null;L.sort((a,b)=>a.left-b.left);const rd=L.filter(x=>x.ready),nx=L.filter(x=>!x.ready);
     return['Next dividend',rd.length?`${rd.length} ready to collect`:`${nx[0].ac} in ${nx[0].left} day${nx[0].left===1?'':'s'}`,[rd.length?'Ready: '+rd.map(x=>x.ac).join(', '):'',...nx.slice(0,3).map(x=>`${x.ac} in ${x.left}d${x.desc?' ('+x.desc+')':''}`)].filter(Boolean).join(' · '),rd.length?'up':'cy']});
-  kpis('#glK',K);pins()}
+  if(all)return K;kpis('#glK',K);pins()}
 setInterval(()=>{if(!document.hidden)try{renderGlance()}catch(e){}},30e3);
 
 $('#custBtn').onclick=openCustom;$('#custClose').onclick=()=>$('#custDlg').close();$('#custReset').onclick=resetLayout;
@@ -2373,7 +2373,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
 if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();pullFlows();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);setInterval(()=>{if(!document.hidden)pullFlows()},6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()|familyInit()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
-window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
+window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,glanceAll:()=>renderGlance(true),publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
 
