@@ -19,7 +19,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
 const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text())});
-const load=async h=>{await page.goto(BASE+'/repo/dashboard/index.html#'+h);await page.waitForFunction(()=>window.__qa&&__qa.IM&&document.querySelector('#fk .kpi'),null,{timeout:60000});await page.waitForTimeout(1500)};
+const load=async h=>{await page.goto('about:blank');await page.goto(BASE+'/repo/dashboard/index.html#'+h);await page.waitForFunction(()=>window.__qa&&__qa.IM&&document.querySelector('#fk .kpi'),null,{timeout:60000});await page.waitForTimeout(1500)};
 const tab=async h=>{await page.evaluate(h=>{location.hash=h},h);await page.waitForTimeout(600)};
 const vis=sel=>page.evaluate(s=>{const e=document.querySelector(s);return!!e&&e.offsetParent!==null},sel);
 const labels=sel=>page.evaluate(s=>[...document.querySelectorAll(s+' .kpi')].filter(k=>k.offsetParent!==null).map(k=>k.querySelector(':scope>span').textContent),sel);
@@ -57,7 +57,7 @@ await menu('[data-pid="p-hist"] .pt[data-act="menu"]','Remove');ok(!(await vis('
 await page.click('#addBtn');await page.waitForTimeout(300);ok(await page.evaluate(()=>!!document.querySelector('#addList [data-addp="p-hist"]')),'  + lists it under "Sections you removed"');await page.click('#addClose');
 // 6. everything stays after a reload, and is in the synced settings
 const S=await synced();ok(S&&(S.glance||[]).length===2&&(S.moveCards||[]).length===1&&S.move&&S.move['p-div']==='sg-inv'&&(S.hidden||[]).includes('p-hist'),'saved in the synced settings (all your browsers): '+JSON.stringify({g:S&&S.glance,mc:S&&(S.moveCards||[]).map(m=>m.label+'->'+m.to),m:S&&S.move,h:S&&S.hidden}));
-await load('fund');L=await labels('#fk');ok(L.includes('Your footprint'),'after a reload: the moved card is still on the Fund tab');
+await load('fund');await page.waitForFunction(()=>[...document.querySelectorAll('#fk .kpi')].some(k=>k.innerText.includes('Your footprint')),null,{timeout:15000}).catch(()=>{});L=await labels('#fk');ok(L.includes('Your footprint'),'after a reload: the moved card is still on the Fund tab');
 await tab('terminal');L=await labels('#glK');ok(L.length===1&&L[0]==='System health','  the Terminal still has System health only');
 where=await page.evaluate(()=>document.querySelector('[data-pid="p-div"]').closest('.stack-g').id);ok(where==='sg-inv','  the Dividend tracker is still on Investors');
 ok(!(await vis('[data-pid="p-hist"]')),'  Move history is still removed');
@@ -76,5 +76,25 @@ ok(await vis('[data-pid="p-glance"]'),'  and it comes back when they return');
 await tab('terminal');await page.click('#addBtn');await page.waitForTimeout(300);for(const l of rec8){await page.click(`#addList [data-addr="${l}"]`);await page.waitForTimeout(250)}await page.click('#addClose');await page.waitForTimeout(800);
 const all=await page.evaluate(()=>[...document.querySelectorAll('#glK .kpi')].map(k=>k.innerText.replace(/\s+/g,' ').trim()));
 ok(all.length>=9&&all.every(t=>!/n\/a|undefined|NaN/.test(t)),'all the recommended cards draw, with no blanks: '+all.join(' || '));
+// 9. what Evan hit: a moved card dragged to the front of the Fund row stays there when its numbers refresh and after a reload
+await tab('terminal');await menu('#glK .kpi:has(span:text("Doubling clock")) .km','Move to Fund');await tab('fund');await page.waitForTimeout(800);
+const fkOrder=()=>page.evaluate(()=>[...document.querySelectorAll('#fk>.kpi')].filter(k=>k.offsetParent!==null).map(k=>k.querySelector(':scope>span').textContent));
+let O=await fkOrder();const tgt=O.find(l=>l==='Doubling clock');
+if(!tgt)ok(false,'Doubling clock should be on the Fund row: '+O.join(', '));else{
+  await page.evaluate(()=>{const e=document.querySelector('#fk');scrollTo(0,e.getBoundingClientRect().top+scrollY-100)});await page.waitForTimeout(300);
+  const a=await page.locator('#fk>.kpi.pinned:has(span:text("Doubling clock"))').boundingBox(),b=await page.locator('#fk>.kpi:visible').first().boundingBox();
+  const ax=a.x+30,ay=a.y+30,bx=b.x+10,by=b.y+b.height/2;await page.mouse.move(ax,ay);await page.mouse.down();for(let k=1;k<=15;k++){await page.mouse.move(ax+(bx-ax)*k/15,ay+(by-ay)*k/15);await page.waitForTimeout(150)}await page.mouse.up();await page.waitForTimeout(800);
+  O=await fkOrder();ok(O[0]==='Doubling clock','dragged the moved "Doubling clock" card to the front of the Fund row: '+O.slice(0,4).join(', '));
+  await page.evaluate(()=>__qa.glanceAll&&document.querySelector('#fk')&&window.dispatchEvent(new Event('resize')));await page.evaluate(()=>{try{__qa.DATA.updated=__qa.DATA.updated}catch(e){}});
+  await page.evaluate(()=>{const b=document.querySelector('#fk');const k=[...b.children].find(e=>!e.classList.contains('pinned'));b.innerHTML=b.innerHTML});await page.waitForTimeout(1200);  // the row is redrawn, like a data refresh
+  O=await fkOrder();ok(O[0]==='Doubling clock','  still first after the row is redrawn (numbers refreshing)');
+  await load('fund');O=await fkOrder();ok(O[0]==='Doubling clock','  and still first after a reload: '+O.slice(0,4).join(', '))}
+// 10. a repeat in a saved card order no longer switches ordering off
+{const r=await page.evaluate(()=>{const L=JSON.parse(localStorage.getItem('tst_layout'));const fk=(L.cards||{}).fk||[];return{fk,dup:fk.length!==new Set(fk).size}});ok(!r.dup,'the saved card order has no repeats: '+r.fk.join(', '))}
+// 11. a synced layout without the old version markers keeps its section order on load (the old upgrades used to reset it every time)
+{const want=await page.evaluate(()=>{const L=__qa.LAY;const o=[...document.querySelectorAll('#sg-picks>.panel[data-pid]')].map(p=>p.dataset.pid);__qa.LAY.order['sg-picks']=[o.at(-1),...o.slice(0,-1)];for(const v of['v3','v4','v5','v6','v7'])delete __qa.LAY[v];document.dispatchEvent(new KeyboardEvent('keydown'));__qa.saveLay();return __qa.LAY.order['sg-picks'][0]});
+ await page.waitForTimeout(4000);
+ const synced=await page.evaluate(()=>{const s=__qa.DATA.settings.tst_layout.v;return !s.v5&&s.order['sg-picks'][0]});ok(synced===want,'synced copy has the new order and no version markers ('+synced+')');
+ await load('terminal');const first=await page.evaluate(()=>document.querySelector('#sg-picks>.panel[data-pid]').dataset.pid);ok(first===want,'section order kept on load even without the old version markers: first is '+first+' (wanted '+want+')')}
 ok(errs.length===0,'no page errors '+errs.join(' | '));
 await br.close();srv.close();console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);

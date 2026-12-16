@@ -581,9 +581,9 @@ const initSortable=()=>{
   const hideIn=c=>{if(c.id&&c.id.startsWith('pins-'))return;const id=cid(c),H=(LAY.hideCards||[]).filter(h=>h.box===id).map(h=>h.key),Mv=(LAY.moveCards||[]).filter(h=>h.box===id).map(h=>h.key);
     for(const e of c.children)if(e.classList.contains('kpi')&&!e.classList.contains('pinned')){const k=key(e);e.classList.toggle('uhide',H.includes(k));e.classList.toggle('umoved',Mv.includes(k))}
     if((LAY.moveCards||[]).length)setTimeout(()=>window.__pins&&window.__pins(),0)};
-  window.__cardKey=e=>({box:cid(e.parentElement),key:key(e)});window.__cid=cid;window.__key=key;
+  window.__cardKey=e=>({box:cid(e.parentElement),key:key(e)});window.__cid=cid;window.__key=key;window.__applyBox=c=>apply(c);
   window.__keyText=t=>key({querySelector:()=>({textContent:t}),textContent:t});
-  const apply=c=>{hideIn(c);const ord=(LAY.cards||{})[cid(c)];if(!ord||!ord.length||new Set(ord).size!==ord.length)return;const it=[...c.children],rank=e=>{const i=ord.indexOf(key(e));return i<0?1e3+it.indexOf(e):i};
+  const apply=c=>{hideIn(c);const ord=[...new Set((LAY.cards||{})[cid(c)]||[])];if(!ord.length)return;const it=[...c.children],rank=e=>{const i=ord.indexOf(key(e));return i<0?1e3+it.indexOf(e):i};
     const want=it.slice().sort((a,b)=>rank(a)-rank(b));if(want.every((e,i)=>e===it[i]))return;want.forEach(e=>c.appendChild(e))};
   const applyAll=()=>document.querySelectorAll(BOX).forEach(apply);window.__applyCards=applyAll;
   new MutationObserver(ms=>{if(D&&D.started)return;const seen=new Set();for(const m of ms){const c=m.target.closest?.(BOX)||(m.target.matches?.(BOX)?m.target:null);if(c&&!seen.has(c)){seen.add(c);apply(c)}for(const n of m.addedNodes)if(n.querySelectorAll)n.querySelectorAll(BOX).forEach(x=>{if(!seen.has(x)){seen.add(x);apply(x)}})}}).observe(document.body,{childList:true,subtree:true});
@@ -595,7 +595,7 @@ const initSortable=()=>{
   const over=(x,y)=>{lastY=y;const el=document.elementFromPoint(x,y),o=el&&el.closest(D.panel?'.panel[data-pid]':CARD);if(!o||o===D.it||o.parentElement!==D.box)return;
     const kids=[...D.box.children];D.box.insertBefore(D.it,kids.indexOf(o)<kids.indexOf(D.it)?o:o.nextSibling)};
   const finish=()=>{if(!D)return;const{it,box,panel,started}=D;clearTimeout(D.timer);D=null;if(!started)return;it.classList.remove('cdrag');box.classList.remove('csort');document.body.classList.remove('nosel');
-    if(panel){LAY.order[box.id]=[...box.querySelectorAll(':scope>.panel[data-pid]')].map(p=>p.dataset.pid)}else{(LAY.cards=LAY.cards||{})[cid(box)]=[...box.children].map(key)}
+    if(panel){LAY.order[box.id]=[...box.querySelectorAll(':scope>.panel[data-pid]')].map(p=>p.dataset.pid)}else{(LAY.cards=LAY.cards||{})[cid(box)]=[...new Set([...box.children].map(key))]}
     try{userAt=Date.now()}catch(_){}saveLay();window.__noClick=Date.now()};
   const pick=t=>{const h=t.closest&&t.closest('.pt.drag');if(h)return{it:h.closest('.panel[data-pid]'),panel:true};if(!t.closest||t.closest('a,button,input,select,textarea,svg,table'))return null;const it=t.closest(CARD);return it?{it,panel:false}:null};
   // mouse
@@ -614,6 +614,7 @@ const initSortable=()=>{
 
 };
 setTimeout(()=>{try{initSortable()}catch(e){console.error(e)}},0);
+if(Object.keys(LAY.order||{}).length)for(const v of['v3','v4','v5','v6','v7'])if(!LAY[v])LAY[v]=true;  // an existing layout never re-runs the upgrades below
 if(!LAY.v3){ // Dec 2026 reorganization: Terminal first; fresh default order in every tab, reference panels start collapsed
   LAY.order={'sg-picks':['p-trades','m-hold','m-board','p-rank','p-res','p-bt','p-vs','p-model'],'sg-fund2':['m-chart','f-recap','f-roi','f-shells','f-ledger'],'sg-inv':['inv-rec','inv-table','inv-detail','inv-proj','inv-roi','inv-cmp','inv-pub']};
   for(const p of['p-bt','p-vs','p-model'])if(!LAY.collapsed.includes(p))LAY.collapsed.push(p);LAY.v3=true;saveLay()}
@@ -1654,6 +1655,7 @@ let userAt=0;['pointerdown','keydown','change','input','dragend','drop'].forEach
 const sameV=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 {const raw=LS.set.bind(LS);LS.setLocal=raw;LS.set=(k,v)=>{raw(k,v);if(SYNC_KEYS.includes(k))noteSetting(k,v)}}
 function noteSetting(k,v){try{
+  v=v===undefined?v:JSON.parse(JSON.stringify(v));  // keep a copy: storing the live object made every later change look already saved
   if(Date.now()-userAt>2000)return;  // only changes you make sync; the page re-saving its own state doesn't
   if(typeof DATA==='undefined'||!DATA||DATA.empty)return;DATA.settings=DATA.settings||{};if(DATA.settings[k]&&sameV(DATA.settings[k].v,v))return;
   const t=Date.now();DATA.settings[k]={v,t};syncT[k]=t;LS.setLocal('tst_syncT',syncT);saveData();pubDirty=true;LS.setLocal('tst_pubDirty',true);
@@ -2096,10 +2098,13 @@ function relayout(){initLayout();try{window.__applyCards&&window.__applyCards()}
 // copies of moved number boxes, in the "Cards moved here" section of their tab
 const DEST={'sg-picks':'glK','sg-fund2':'fk','sg-inv':'ik'};  // where a card moved to a tab goes: that tab's card row
 function pins(){const byG={};for(const m of LAY.moveCards||[])(byG[m.to]=byG[m.to]||[]).push(m);
-  for(const[g,bid]of Object.entries(DEST)){const box=document.getElementById(bid);if(!box)continue;const L=byG[g]||[];
-    const html=L.map(m=>{const src=[...document.querySelectorAll('.kpi:not(.pinned)')].find(e=>e.parentElement&&window.__cid(e.parentElement)===m.box&&window.__key(e)===m.key);
-      if(!src)return'';const c=src.cloneNode(true);c.classList.remove('umoved','uhide','cdrag');c.classList.add('pinned');c.dataset.from=m.box;c.dataset.fkey=m.key;return c.outerHTML}).join('');
-    const old=[...box.querySelectorAll(':scope>.kpi.pinned')];if(old.map(e=>e.outerHTML).join('')!==html){old.forEach(e=>e.remove());if(html)box.insertAdjacentHTML('beforeend',html)}}
+  for(const[g,bid]of Object.entries(DEST)){const box=document.getElementById(bid);if(!box)continue;const L=byG[g]||[],want=new Set();let changed=false;
+    for(const m of L){const src=[...document.querySelectorAll('.kpi:not(.pinned)')].find(e=>e.parentElement&&window.__cid(e.parentElement)===m.box&&window.__key(e)===m.key);if(!src)continue;
+      const id=m.box+'|'+m.key;want.add(id);let c=[...box.children].find(e=>e.classList.contains('pinned')&&e.dataset.pid2===id);
+      if(!c){c=src.cloneNode(true);c.classList.remove('umoved','uhide','cdrag');c.classList.add('pinned');c.dataset.from=m.box;c.dataset.fkey=m.key;c.dataset.pid2=id;box.appendChild(c);changed=true}
+      else if(c.innerHTML!==src.innerHTML){c.innerHTML=src.innerHTML}}  // same card, new numbers: it keeps its place
+    for(const e of [...box.children])if(e.classList.contains('pinned')&&!want.has(e.dataset.pid2)){e.remove();changed=true}
+    if(changed&&window.__applyBox)window.__applyBox(box)}
   const gp=$('#glK')&&$('#glK').closest('.panel');if(gp)gp.classList.toggle('pempty',![...$('#glK').children].some(k=>k.classList.contains('kpi')&&!k.classList.contains('umoved')&&!k.classList.contains('uhide')))}
 window.__pins=pins;
 // what a ⋯ menu acts on
@@ -2158,7 +2163,7 @@ const GLANCE=[['Hindsight','Every trade this month against today\'s price: what 
   ['Next dividend','Which of your dividend stocks pays out next, and what'],
   ['Peak and drawdown','The fund\'s best point ever, and how far below it it is now'],
   ['System health','When live figures and your Torn log were last read; anything waiting on you']];
-function renderGlance(all){if(!$('#glK')||DATA.empty)return all?[]:undefined;const K=[],on=all?GLANCE.map(x=>x[0]):(LAY.glance||[]),safe=f=>{try{const r=f();if(r&&on.includes(r[0]))K.push(r)}catch(e){}};
+function renderGlance(all){if(!$('#glK')||DATA.empty)return all?[]:undefined;{const names=new Set(GLANCE.map(x=>x[0]));if((LAY.glance||[]).some(l=>!names.has(l))){LAY.glance=LAY.glance.filter(l=>names.has(l));LAY.moveCards=(LAY.moveCards||[]).filter(m=>m.box!=='glK'||names.has(m.label))}}const K=[],on=all?GLANCE.map(x=>x[0]):(LAY.glance||[]),safe=f=>{try{const r=f();if(r&&on.includes(r[0]))K.push(r)}catch(e){}};
   const cur=DATA.cur,m0=ymTs(cur),m1=ymTs(FUNDCORE.ymAdd(cur,1)),nowS=Date.now()/1e3,closed=DATA.months.filter(r=>r[3]!=null).map(r=>({ym:r[0],roi:r[3]/100}));
   const med=a=>{if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y),i=b.length>>1;return b.length%2?b[i]:(b[i-1]+b[i])/2},medRoi=med(closed.map(r=>r.roi));
   // 3. peak and drawdown, on the return (what $1 at the start grew to), so withdrawals don't count as losses
@@ -2369,7 +2374,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
 if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();pullFlows();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);setInterval(()=>{if(!document.hidden)pullFlows()},6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()|familyInit()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
-window.__qa={get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,glanceAll:()=>renderGlance(true),publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
+window.__qa={get LAY(){return LAY},saveLay,get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,glanceAll:()=>renderGlance(true),publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
 
