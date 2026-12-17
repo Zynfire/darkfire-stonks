@@ -31,10 +31,10 @@ await load('terminal');
 ok(!(await vis('[data-pid="p-glance"]')),'At a glance is hidden until a recommended card is added');
 await page.click('#addBtn');await page.waitForTimeout(300);
 let rec8=await page.evaluate(()=>[...document.querySelectorAll('#addList [data-addr]')].map(b=>b.dataset.addr));
-ok(rec8.length===11,'+ lists the 11 recommended cards: '+rec8.join(', '));
+ok(rec8.length===19,'+ lists the 19 recommended cards: '+rec8.join(', '));
 await page.click('#addList [data-addr="System health"]');await page.waitForTimeout(500);await page.click('#addList [data-addr="Your footprint"]');await page.waitForTimeout(700);
 let L=await labels('#glK');ok(L.length===2&&L.includes('System health')&&L.includes('Your footprint'),'added two from + : they show on this tab: '+L.join(', '));
-rec8=await page.evaluate(()=>[...document.querySelectorAll('#addList [data-addr]')].map(b=>b.dataset.addr));ok(rec8.length===9,'  and leave the recommended list (9 left)');
+rec8=await page.evaluate(()=>[...document.querySelectorAll('#addList [data-addr]')].map(b=>b.dataset.addr));ok(rec8.length===17,'  and leave the recommended list (17 left)');
 await page.click('#addClose');
 const bi=await page.evaluate(()=>[...document.querySelectorAll('#glK .kpi')].find(k=>/footprint/.test(k.innerText))?.innerText.replace(/\s+/g,' '));ok(/\d% of [A-Z]{3}/.test(bi||''),'  Your footprint shows a real stake: '+bi);
 // 2. move a card to another tab

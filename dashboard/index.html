@@ -389,6 +389,14 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <div class="scroll" style="margin-top:10px"><table id="vsT"></table></div>
     <p class="note" id="vsNote"></p>
   </div>
+  <div class="panel" data-pid="p-ole" data-title="You vs Ole's bots">
+    <div class="chead"><h2 style="margin:0">You vs Ole's bots</h2><span class="sp"></span><div class="legend" id="oleLeg"></div></div>
+    <div class="kpis" id="oleK" style="margin:10px 0 12px"></div>
+    <div class="fig m"><svg id="oleChart" role="img" aria-label="Growth since May 2026: your model, your fund and Ole's bots"></svg></div>
+    <div class="scroll" style="margin-top:12px"><table id="oleT"></table></div>
+    <div class="scroll" style="margin-top:12px"><table id="oleM"></table></div>
+    <p class="note" id="oleNote"></p>
+  </div>
   <div class="panel" data-pid="p-rank" data-title="Forecast">
     <div class="tools"><h2 style="margin:0">Forecast</h2><span class="sp"></span><span class="note" style="margin:0" id="rankNote"></span></div>
     <div class="scroll"><table id="picks"></table></div>
@@ -1098,7 +1106,7 @@ function renderMoves(){
   $('#mhNote').textContent='Each row compares the model’s targets for that day with what you actually held the next day, valued at the next day’s close, with the 0.1% sell fee included.'}
 document.addEventListener('click',e=>{const mb=e.target.closest('#menuBtn'),m=$('#ctlMenu');if(!m)return;if(mb){const o=m.classList.toggle('open');mb.setAttribute('aria-expanded',o);return}if(m.classList.contains('open')&&e.target.closest('#ctlMenu button'))setTimeout(()=>{m.classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false')},50)});
 function render(){renderMarket();renderFund();renderPicks();renderInvestors(invRoi());for(const f of[renderTrillion,renderWrap,renderStatement,renderShellLB,renderDrop,renderDiv,renderMoves])try{f()}catch(e){console.warn(f.name,e)}}
-function redrawAll(){drawChart();drawRoi();drawVs();drawBT();drawCal();redrawInv()}
+function redrawAll(){drawChart();drawRoi();drawVs();try{drawOle()}catch(e){}drawBT();drawCal();redrawInv()}
 function fitKpi(k){const s=k.querySelector('strong');if(!s)return;const w=s.clientWidth;if(!w)return;k._w=k.clientWidth;s.style.fontSize='';let f=parseFloat(getComputedStyle(s).fontSize),n=0;while(s.scrollWidth>w+1&&f>14&&n++<40){f-=1;s.style.fontSize=f+'px'}}
 const kpiRO=typeof ResizeObserver!=='undefined'?new ResizeObserver(es=>{for(const e of es)if(e.target.clientWidth!==e.target._w)fitKpi(e.target)}):null;
 function kpis(el,k){if(kpiRO)for(const o of $(el).querySelectorAll('.kpi'))kpiRO.unobserve(o);$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><button class="km" aria-label="Options for ${esc(a)}" title="Move or remove">⋯</button><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('');for(const k of $(el).querySelectorAll('.kpi')){fitKpi(k);kpiRO&&kpiRO.observe(k)}}
@@ -1328,7 +1336,7 @@ function renderPicks(){try{setTimeout(renderPreview,0);setTimeout(renderCosts,0)
   <p style="margin:0 0 8px"><b class="cy">The model.</b> Every day all ${L.length} stocks are ranked on 11 measures of recent price movement; a regression turns those ranks into a ${HZ}-day forecast, averaged over the last 5 days to avoid churn. ${opt.N>1?`The best ${opt.N} stocks get money in proportion to how far their forecast beats the next stock's, so stronger forecasts get bigger positions.`:'All money goes into the single best-scoring stock.'}</p>
   <p style="margin:0 0 8px"><b class="cy">How it was tested.</b> Like studying with practice exams and then taking a final: the settings were picked using 2023 and 2024 prices only, then the strategy was run once on 2025 to now, prices it had never seen. That unseen-price result is the most honest guide to what to expect. Richer signals (4-hour data, volatility-scaled and per-stock measures), gradient boosting and trading every 4 hours added nothing. The table at the top compares holding 1 to 5 stocks on the same tests; fewer stocks means bigger swings, not reliably a higher return.</p>
   <p class="note" style="margin:0"><b>Limits.</b> The edge per trade has shrunk since 2024 (smaller price swings), so expect returns closer to the last 12 months than the early years. In the price history, players buying 2 to 10% of a stock's shares at once didn't push its price up, so position size shouldn't hurt your fills, but anything above 10% is untested. Past patterns can break if Torn changes how prices move.</p>`;
-  drawBT();drawCal();renderVs();
+  drawBT();drawCal();renderVs();try{renderOle()}catch(e){console.warn(e)}
 }
 
 /* ---------- monthly recap ---------- */
@@ -1388,6 +1396,66 @@ function drawVs(R){
     if(r.ym.endsWith('-01')||i===0)o+=`<text x="${x+bw/2}" y="${Ht-6}" text-anchor="middle">${esc(r.ym.endsWith('-01')?r.ym.slice(0,4):ymL(r.ym))}</text>`});
   s.innerHTML=o;
   hover(s,R.map((_,i)=>P.l+i*bw+bw/2),i=>{const r=R[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(ymL(r.ym))}${r.live?' (so far)':''}</div>`+tipRow('Your fund',pct(r.you),'var(--cy)')+tipRow('The model',pct(r.model),'var(--vi)')+tipRow('Difference',(r.you-r.model>=0?'+':'')+((r.you-r.model)*100).toFixed(2)+'%')}});
+}
+
+/* ---------- you vs Ole's bots: his Ultimata paper bots, from a snapshot kept in the locked records (DATA.ole) ---------- */
+const OLE_FROM='2026-05';  // every bot was trading live (on paper) by May 5, 2026
+function oleRows(){
+  const O=DATA.ole;if(!O||!Array.isArray(O.bots)||!O.bots.length)return null;
+  const cur=DATA.cur,M=[];for(let y=OLE_FROM;y<=cur;y=FUNDCORE.ymAdd(y,1))M.push(y);const full=M.filter(y=>y<cur);
+  const med=a=>{const q=a.filter(v=>v!=null&&isFinite(v)).sort((x,y)=>x-y),n=q.length;return n?(n%2?q[(n-1)/2]:(q[n/2-1]+q[n/2])/2):null};
+  const stat=(m,W)=>{const v=W.map(y=>m[y]).filter(x=>x!=null);let g=1;for(const y of M)if(m[y]!=null)g*=1+m[y];
+    return{med:med(W.map(y=>m[y])),tot:g-1,worst:v.length?Math.min(...v):null,green:v.filter(x=>x>0).length,n:v.length,now:m[cur]}};
+  // the model, replayed on Torn's real prices, month by month
+  const S=eng&&simsFor(opt.N),mm={};let mdd=null;
+  if(S&&S.full){const last={};for(const p of S.full.curve)last[new Date(p.t*1e3).toISOString().slice(0,7)]=p.s;
+    for(const y of Object.keys(last)){const a=last[FUNDCORE.ymAdd(y,-1)];if(a)mm[y]=last[y]/a-1}
+    const t0=ymTs(OLE_FROM);let pk=0;mdd=0;for(const p of S.full.curve)if(p.t>=t0){pk=Math.max(pk,p.s);mdd=Math.min(mdd,p.s/pk-1)}}
+  const fm={};for(const r of DATA.months)if(r[3]!=null)fm[r[0]]=r[3]/100;if(mtd&&mtd.roi!=null)fm[cur]=mtd.roi;
+  let fv=1,fpk=1,fdd=0;for(const y of M)if(fm[y]!=null){fv*=1+fm[y];fpk=Math.max(fpk,fv);fdd=Math.min(fdd,fv/fpk-1)}
+  const preM=Object.keys(mm).filter(y=>y>='2025-01'&&y<OLE_FROM);
+  let top=[];try{const E=getEng();if(E)top=todayList(E).slice(0,opt.N).map(x=>x.acr)}catch(e){}
+  const hold=holdings().sort((a,b)=>b.value-a.value).slice(0,3).map(h=>h.ac);
+  const rows=[{key:'model',name:'Your model',kind:'model',m:mm,...stat(mm,full),bt:med(preM.map(y=>mm[y])),dd:mdd,holdNow:top.join(', ')||'–',sub:'Replayed on real prices; followed live since Dec 2026'},
+    {key:'fund',name:'Your fund',kind:'fund',m:fm,...stat(fm,full),bt:null,dd:fdd,holdNow:hold.join(', ')||'–',sub:'Real results (sold shares only before Dec 2026)'}];
+  for(const b of O.bots){const m={},lv={};for(const[y,p,n,l]of b.months||[]){m[y]=p/100;lv[y]=!!l}
+    const pre=(b.months||[]).filter(x=>!x[3]&&x[0]>='2025-01').map(x=>x[1]/100),mo=Math.max(1,(Date.parse(O.at)-Date.parse(b.live0))/(30.44*864e5));
+    rows.push({key:'bot:'+b.name,name:b.name,kind:'bot',m,lv,...stat(m,full),bt:med(pre),dd:b.liveDD!=null?b.liveDD/100:null,win:b.liveWin,trades:b.liveN,tpm:b.liveN/mo,hold:b.medHold,
+      holdNow:(b.open||[]).map(o=>`${o[0]} ${o[1]>=0?'+':''}${(+o[1]).toFixed(2)}%`).join(', ')||'cash',sub:b.desc,live0:b.live0,last:b.last||[],stocks:b.stocks||[],exits:b.exits||[]})}
+  const bots=rows.filter(r=>r.kind==='bot');const avg={};for(const y of M){const v=bots.map(r=>r.m[y]).filter(x=>x!=null);if(v.length)avg[y]=v.reduce((a,x)=>a+x,0)/v.length}
+  const best=bots.slice().sort((a,b)=>b.tot-a.tot)[0];
+  return{O,M,full,cur,rows,bots,avg,avgS:stat(avg,full),best,med}}
+function renderOle(){
+  if(!$('#oleK'))return;const R=oleRows();
+  if(!R){kpis('#oleK',[["Ole's bots",'No data yet','Ask Claude to pull the latest from Ultimata','']]);$('#oleT').innerHTML='';$('#oleM').innerHTML='';$('#oleChart').innerHTML='';$('#oleNote').textContent='';return}
+  const{rows,bots,best,avgS,full,cur,O}=R,mod=rows[0],fund=rows[1],pp=v=>v==null?'–':pct(v),pm=v=>v==null?'–':pct(v)+'/mo',age=Math.round((Date.now()-Date.parse(O.at))/864e5);
+  const rank=[mod,...bots].sort((a,b)=>(b.med??-9)-(a.med??-9)).indexOf(mod)+1,dec=bots.filter(b=>b.now!=null).sort((a,b)=>b.now-a.now)[0];
+  kpis('#oleK',[
+    ['Your model',pm(mod.med),`Median month since ${ymL(OLE_FROM)} (${full.length} full months) · Ranks #${rank} of ${bots.length+1} against the bots`,mod.med!=null&&best&&mod.med>=best.med?'up':'cy'],
+    ['Best bot',best?`${best.name} ${pm(best.med)}`:'–',best?`Most money made since ${ymL(OLE_FROM)}: ${pp(best.tot)} vs your model ${pp(mod.tot)}`:'','vi'],
+    ["Bots' average",pm(avgS.med),`All ${bots.length} bots, median month · ${bots.filter(b=>b.med!=null&&mod.med!=null&&b.med>mod.med).length} of ${bots.length} beat your model`,''],
+    ['Backtest vs reality',`${pm(R.med(bots.map(b=>b.bt)))} → ${pm(R.med(bots.map(b=>b.med)))}`,`The bots' typical month before going live, then since · Your model: ${pm(mod.bt)} → ${pm(mod.med)}`,'amb'],
+    [`${ymL(cur)} so far`,`Fund ${pp(fund.now)}`,`Model ${pp(mod.now)} · Best bot ${dec?`${dec.name} ${pp(dec.now)}`:'–'} (bots as of ${new Date(O.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})})`,fund.now!=null&&dec&&fund.now>=dec.now?'up':'']]);
+  const order=[mod,fund,...bots.slice().sort((a,b)=>b.tot-a.tot)],nm=r=>r.kind==='bot'?`${esc(r.name)}${r===best?' <span class="pill c">best</span>':''}`:`<b>${esc(r.name)}</b>`;
+  $('#oleT').innerHTML=`<thead><tr><th class="l">Who</th><th>Median month</th><th>Since ${esc(ymL(OLE_FROM).split(' ')[0])}</th><th>Worst month</th><th>Biggest drop</th><th class="hide-s">Green months</th><th class="hide-s">Before May</th><th class="hide-s">Win rate</th><th class="hide-s">Trades a month</th><th class="hide-s">Typical hold</th><th class="l">Holding now</th></tr></thead><tbody>`+
+    order.map(r=>`<tr${r.kind!=='bot'?' style="background:var(--hi)"':''}><td class="l" title="${esc(r.sub||'')}">${nm(r)}</td><td class="${cls(r.med)}">${esc(pm(r.med))}</td><td class="${cls(r.tot)}">${esc(pp(r.tot))}</td><td class="${cls(r.worst)}">${esc(pp(r.worst))}</td><td class="${cls(r.dd)}">${esc(r.dd==null?'–':pct(r.dd))}</td><td class="hide-s">${r.n?`${r.green} of ${r.n}`:'–'}</td><td class="hide-s ${cls(r.bt)}">${esc(pm(r.bt))}</td><td class="hide-s">${r.win!=null?r.win.toFixed(0)+'%':'–'}</td><td class="hide-s">${r.tpm!=null?r.tpm.toFixed(1):(r.kind==='model'?'daily':'–')}</td><td class="hide-s">${r.hold!=null?(r.hold/24).toFixed(1)+' days':'–'}</td><td class="l">${esc(r.holdNow)}</td></tr>`).join('')+'</tbody>';
+  const cols=[];for(let y=FUNDCORE.ymAdd(OLE_FROM,-4);y<=cur;y=FUNDCORE.ymAdd(y,1))cols.push(y);
+  const cell=(r,y)=>{const v=r.m[y];if(v==null)return'<td>–</td>';const a=Math.min(1,Math.abs(v)/.05),bg=v>=0?`rgba(45,255,176,${(.08+a*.4).toFixed(2)})`:`rgba(255,79,134,${(.08+a*.4).toFixed(2)})`,bt=r.kind==='bot'?!r.lv[y]:(r.kind==='model'&&y<'2026-12');
+    return`<td style="background:${bg}${bt?';opacity:.55;font-style:italic':''}" title="${esc(r.name+' · '+ymL(y)+(bt?' (backtest)':'')+(y===cur?' (so far)':''))}">${esc(pct(v))}</td>`};
+  $('#oleM').innerHTML=`<thead><tr><th class="l">Month by month</th>${cols.map(y=>`<th>${esc(ymL(y).replace(/ 20(\d\d)$/," '$1"))}${y===cur?'*':''}</th>`).join('')}</tr></thead><tbody>`+order.map(r=>`<tr><td class="l">${nm(r)}</td>${cols.map(y=>cell(r,y)).join('')}</tr>`).join('')+'</tbody>';
+  $('#oleNote').textContent=`Ole's bots are Ultimata's paper bots: each puts $1M into one stock at a time and pays Torn's 0.1% sell fee, so their numbers are real forward tests since they went live (April to May 2026), not backtests. Faded italic months are backtests: the bots' history before they went live, and your model before you started following it in December 2026. Your model and fund hold up to ${opt.N} stocks at once with $${Math.round((fund&&DATA.months.length?DATA.months.at(-1)[1]:0)/1e9)}b+, and your fund counted only sold shares before December 2026. Neither side counts price impact. Bot figures from Ultimata, ${age<1?'today':age===1?'yesterday':age+' days ago'}; * = month so far.`;
+  drawOle(R);
+}
+function drawOle(R){
+  R=R||oleRows();const s=$('#oleChart');if(!s||!R)return;const W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  const{M,rows,bots,best,avg}=R,P={l:44,r:10,t:10,b:22},X=i=>P.l+i*(W-P.l-P.r)/Math.max(1,M.length),grow=m=>{let g=1;return[1,...M.map(y=>(g*=1+(m[y]||0)))]},
+    lines=[...bots.filter(b=>b!==best).map(b=>({r:b,g:grow(b.m),c:'var(--mut)',w:1,o:.35})),{r:{name:"Bots' average"},g:grow(avg),c:'var(--amb)',w:1.6,o:.9,d:'5 4'},best&&{r:best,g:grow(best.m),c:'var(--vi)',w:2.2,o:1},{r:rows[1],g:grow(rows[1].m),c:'var(--up)',w:2,o:.9},{r:rows[0],g:grow(rows[0].m),c:'var(--cy)',w:2.6,o:1}].filter(Boolean);
+  const all=lines.flatMap(l=>l.g),hi=Math.max(...all),lo=Math.min(...all),Y=v=>P.t+(hi-v)/((hi-lo)||1)*(Ht-P.t-P.b);let o='';
+  const step=hi-lo>.3?.1:hi-lo>.12?.05:.02;for(let g=Math.ceil((lo-1)/step)*step;g<=hi-1+1e-9;g+=step)o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(1+g)}" y2="${Y(1+g)}" stroke="var(--line)"/><text x="${P.l-4}" y="${Y(1+g)+4}" text-anchor="end">${g>0?'+':''}${Math.round(g*100)}%</text>`;
+  ['',...M].forEach((y,i)=>{if(i===0||y.endsWith('-01')||i===M.length||(i%2===1&&M.length>8))o+=`<text x="${X(i)}" y="${Ht-6}" text-anchor="middle">${esc(i===0?ymL(OLE_FROM).split(' ')[0].slice(0,3)+' 1':ymL(y).split(' ')[0].slice(0,3)+(i===M.length?' now':''))}</text>`});
+  for(const l of lines)o+=`<polyline fill="none" stroke="${l.c}" stroke-width="${l.w}" opacity="${l.o}"${l.d?` stroke-dasharray="${l.d}"`:''} points="${l.g.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}"/>`;
+  s.innerHTML=o;$('#oleLeg').innerHTML=[['var(--cy)','Your model'],['var(--up)','Your fund'],['var(--vi)',best?best.name+' (best bot)':'Best bot'],['var(--amb)',"Bots' average"],['var(--mut)','Other bots']].map(([c,t])=>`<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
+  hover(s,['',...M].map((_,i)=>X(i)),i=>({y0:P.t,y1:Ht-P.b,html:`<div class="th">${i===0?'Start, '+esc(ymL(OLE_FROM)):'End of '+esc(ymL(M[i-1]))+(M[i-1]===R.cur?' (so far)':'')}</div>`+lines.slice().reverse().filter(l=>l.o>.5).map(l=>tipRow(l.r.name,pct(l.g[i]-1),l.c)).join('')+`<div class="tr"><span>Other bots</span><b>${esc(bots.filter(b=>b!==best).map(b=>b.name+' '+pct(grow(b.m)[i]-1)).join(', '))}</b></div>`}));
 }
 
 /* ---------- 39th shells ---------- */
@@ -1694,7 +1762,7 @@ function mergeMine(remote,mine,base){base=base||{tx:remote.tx};let n=0;const S=t
     if(b==null){if(!r){remote.tx.push(t.ym<remote.cur?{...t,ym:remote.cur}:t);n++}}
     else if(S(t)!==b&&r&&S(r)===b){Object.assign(r,t);n++}}
   for(const id of B.keys())if(!M.has(id)&&R.has(id)&&S(R.get(id))===B.get(id)&&!R.get(id).auto){remote.tx=remote.tx.filter(t=>t.id!==id);n++}
-  for(const k of ['family','shellPlayers']){const m=mine[k]||{},b=base[k]||{};for(const x of new Set([...Object.keys(m),...Object.keys(b)]))if(S(m[x])!==S(b[x])){remote[k]=remote[k]||{};if(x in m)remote[k][x]=m[x];else delete remote[k][x];n++}}
+  for(const k of ['family','shellPlayers','ole']){const m=mine[k]||{},b=base[k]||{};for(const x of new Set([...Object.keys(m),...Object.keys(b)]))if(S(m[x])!==S(b[x])){remote[k]=remote[k]||{};if(x in m)remote[k][x]=m[x];else delete remote[k][x];n++}}
   return n}
 const baseOf=()=>{try{const b=LS.get('tst_baseSig','');return b?JSON.parse(b):null}catch(e){return null}};
 async function pullData(){ // take the published records if they're newer than this browser's
@@ -2161,6 +2229,14 @@ const GLANCE=[['Hindsight','Every trade this month against today\'s price: what 
   ['Doubling clock','How fast the fund doubles money at its usual pace, against the Cayman bank'],
   ['Payday countdown','Time until the month closes and investors are credited'],
   ['Next dividend','Which of your dividend stocks pays out next, and what'],
+  ['Ole\'s bots','This month: your fund and model against Ole\'s 10 Ultimata bots, and who\'s winning'],
+  ['Month-end odds','The chance this month finishes green, from thousands of replays of the model\'s real daily swings'],
+  ['Money clock','What the fund is earning per hour, per day and per minute this month'],
+  ['Fee meter','Torn\'s sell fees this month: how much they ate out of the gains, and how much you traded'],
+  ['Beating the bank','This month\'s gains next to what the Cayman bank would have paid on the same money'],
+  ['Signal strength','How sure the model is today: the gap between your picks and the next stock, against the last 6 months'],
+  ['Opportunity meter','How spread out Torn prices are from their usual levels today; bigger spreads have meant bigger gains for this strategy'],
+  ['Concentration','How many stocks the fund really holds, counting by size, and how big the biggest bet is'],
   ['Peak and drawdown','The fund\'s best point ever, and how far below it it is now'],
   ['System health','When live figures and your Torn log were last read; anything waiting on you']];
 function renderGlance(all){if(!$('#glK')||DATA.empty)return all?[]:undefined;{const names=new Set(GLANCE.map(x=>x[0]));if((LAY.glance||[]).some(l=>!names.has(l))){LAY.glance=LAY.glance.filter(l=>names.has(l));LAY.moveCards=(LAY.moveCards||[]).filter(m=>m.box!=='glK'||names.has(m.label))}}const K=[],on=all?GLANCE.map(x=>x[0]):(LAY.glance||[]),safe=f=>{try{const r=f();if(r&&on.includes(r[0]))K.push(r)}catch(e){}};
@@ -2210,6 +2286,38 @@ function renderGlance(all){if(!$('#glK')||DATA.empty)return all?[]:undefined;{co
       L.push({ac:m.acronym,ready:!!dv.ready,left:dv.ready?0:Math.max(0,fr-(+dv.progress||0)),desc:String(bn.description||'').slice(0,40)})}
     if(!L.length)return null;L.sort((a,b)=>a.left-b.left);const rd=L.filter(x=>x.ready),nx=L.filter(x=>!x.ready);
     return['Next dividend',rd.length?`${rd.length} ready to collect`:`${nx[0].ac} in ${nx[0].left} day${nx[0].left===1?'':'s'}`,[rd.length?'Ready: '+rd.map(x=>x.ac).join(', '):'',...nx.slice(0,3).map(x=>`${x.ac} in ${x.left}d${x.desc?' ('+x.desc+')':''}`)].filter(Boolean).join(' · '),rd.length?'up':'cy']});
+  // Ole's bots: this month, from the saved Ultimata snapshot
+  safe(()=>{const R=oleRows();if(!R)return null;const L=[{n:'Your fund',v:mtd&&mtd.roi},{n:'Your model',v:R.rows[0].now},...R.bots.map(b=>({n:b.name,v:b.now}))].filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);if(L.length<3)return null;
+    const fr=L.findIndex(x=>x.n==='Your fund')+1,top=L[0];
+    return["Ole's bots",fr?`#${fr} of ${L.length}`:'–',`This month: ${top.n} leads with ${pct(top.v)} · Your fund ${pct(mtd&&mtd.roi)} · Your model ${pct(R.rows[0].now)} · Bots as of ${new Date(R.O.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`,fr===1?'up':fr<=L.length/2?'cy':'dn']});
+  // the odds this month ends green: replay the model's real daily moves for the days left
+  safe(()=>{if(!mtd||mtd.roi==null)return null;const E=getEng(),S=E&&simsFor(opt.N);if(!S||!S.full)return null;const c=S.full.curve.filter(p=>p.t>=nowS-730*86400),d=[];for(let k=1;k<c.length;k++)d.push(c[k].s/c[k-1].s);if(d.length<100)return null;
+    const left=Math.max(0,Math.ceil((m1-nowS)/86400));if(!left)return['Month-end odds',mtd.roi>0?'Green':'Red','The month is over',''];let seed=12345;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+    let up=0,big=0;const n=4000;for(let k=0;k<n;k++){let g=1+mtd.roi;for(let j=0;j<left;j++)g*=d[Math.floor(rnd()*d.length)];if(g>1)up++;if(g>1.02)big++}
+    const p=up/n;return['Month-end odds',Math.round(p*100)+'% green',`${pct(mtd.roi)} so far with ${left} day${left>1?'s':''} left · ${Math.round(big/n*100)}% chance of beating +2% · From ${n.toLocaleString()} replays of the model's daily moves over the last 2 years, if you keep following it`,p>=.7?'up':p>=.4?'cy':'dn']});
+  // what the fund earns per hour
+  safe(()=>{if(!mtd||mtd.gain==null)return null;const h=(nowS-m0)/3600;if(h<6)return null;const ph=mtd.gain/h;
+    return['Money clock',sg(ph)+'/hr',`${sg(ph*24)} a day · ${sg(ph/60)} a minute · ${sg(mtd.gain)} since ${ymL(cur)} began, for everyone in the fund`,ph>=0?'up':'dn']});
+  // Torn's sell fees this month
+  safe(()=>{if(!FLW||!FLW.trades)return['Fee meter','–','Waiting for this month\'s trades from the Torn log (needs the trade log key)',''];const T=FLW.trades.filter(t=>t[0]>=m0d&&(t[6]==null||t[6]>0)),sh=t=>t[6]==null?1:t[6];let fee=0,sold=0,bought=0;
+    for(const t of T){if(t[2]>0)bought+=t[4]*sh(t);else{fee+=(t[5]||0)*sh(t);sold+=(t[4]+(t[5]||0))*sh(t)}}if(!T.length)return['Fee meter','$0','No trades yet this month',''];
+    const g=mtd&&mtd.gain,gross=g!=null?g+fee:null,base=mtd&&mtd.base;
+    return['Fee meter',big(fee),`${gross>0?`Ate ${(fee/gross*100).toFixed(1)}% of gross gains · `:''}${big(sold)} sold, ${big(bought)} bought this month${base?` (${(sold/base*100).toFixed(0)}% of the fund turned over)`:''} · Torn keeps 0.1% of every sale`,gross>0&&fee/gross<.25?'up':'amb']});
+  // against the Cayman bank
+  safe(()=>{if(!mtd||mtd.gain==null||!mtd.base)return null;const frac=Math.min(1,(nowS-m0)/(m1-m0)),cay=mtd.base*CAYMAN*frac,d=mtd.gain-cay;
+    return['Beating the bank',(d>=0?'+':'')+big(d),`Fund ${sg(mtd.gain)} so far · The Cayman bank would have paid ${big(cay)} on the same ${big(mtd.base)} by now (0.5% a month) · ${cay>0?(mtd.gain/cay).toFixed(1)+'x the bank':''}`,d>=0?'up':'dn']});
+  // how sure the model is today
+  safe(()=>{const E=getEng();if(!E||!E.sp)return null;const N=opt.N,gap=t=>{const v=(E.sp[t]||[]).filter(x=>x!=null&&!isNaN(x)).sort((a,b)=>b-a);return v.length>N?(v[N-1]-v[N])/((v[0]-v.at(-1))||1):null};
+    const tl=engP.n-1,g0=gap(tl);if(g0==null)return null;const H=[];for(let t=Math.max(0,tl-182);t<tl;t++){const g=gap(t);if(g!=null)H.push(g)}if(H.length<30)return null;
+    const p=H.filter(g=>g<g0).length/H.length,L=todayList(E);
+    return['Signal strength',p>=.67?'Strong':p>=.33?'Normal':'Weak',`Today's gap between your picks and #${N+1} (${L[N]?L[N].acr:'–'}) beats ${Math.round(p*100)}% of the last 6 months · Weak days are when picks swap most`,p>=.67?'up':p>=.33?'cy':'amb']});
+  // how spread out prices are from their 30-day averages
+  safe(()=>{if(!engP||!engP.F||!engP.F.sma30)return null;const{N,n}=engP,F=engP.F.sma30,sd=t=>{const v=[];for(let i=0;i<N;i++){const x=F[t*N+i];if(x!=null&&isFinite(x))v.push(x)}if(v.length<10)return null;const m=v.reduce((a,b)=>a+b,0)/v.length;return Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length)};
+    const s0=sd(n-1);if(s0==null)return null;const H=[];for(let t=Math.max(0,n-366);t<n-1;t++){const s=sd(t);if(s!=null)H.push(s)}if(H.length<60)return null;const p=H.filter(s=>s<s0).length/H.length,mdn=H.slice().sort((a,b)=>a-b)[H.length>>1];
+    return['Opportunity meter',p>=.67?'High':p>=.33?'Normal':'Low',`Stocks sit ${(s0*100).toFixed(2)}% apart from their 30-day averages today (typical ${(mdn*100).toFixed(2)}%), more spread out than ${Math.round(p*100)}% of the last year · The model makes its money when prices snap back`,p>=.67?'up':p>=.33?'cy':'amb']});
+  // how concentrated the fund is
+  safe(()=>{const H=holdings().filter(h=>h.value>0);const tot=H.reduce((a,h)=>a+h.value,0);if(!tot)return null;const w=H.map(h=>h.value/tot).sort((a,b)=>b-a),eff=1/w.reduce((a,x)=>a+x*x,0),bigH=H.slice().sort((a,b)=>b.value-a.value)[0];
+    return['Concentration',`${eff.toFixed(1)} stocks`,`Counting by size, the fund holds ${eff.toFixed(1)} stocks' worth (of ${H.length}) · Biggest bet: ${bigH.ac}, ${(w[0]*100).toFixed(0)}% of the trading pool`,eff<1.6?'amb':'cy']});
   if(all)return K;kpis('#glK',K);pins()}
 setInterval(()=>{if(!document.hidden)try{renderGlance()}catch(e){}},30e3);
 
@@ -2366,7 +2474,7 @@ document.addEventListener('click',async e=>{
   const cd=e.target.closest('.card[data-acr]');if(cd){const m=byAcr(cd.dataset.acr);if(m){sel=m.stock_id+'';LS.set('tst_sel2',sel);if(view!=='picks')location.hash='fund';else termChart=true;placeChart();await loadIntra();renderMarket();redrawAll();$('[data-pid="m-chart"]').scrollIntoView({behavior:'smooth',block:'start'})}return}
   const tr=e.target.closest('tbody tr.click[data-id]');if(tr&&!e.target.closest('input,button')){sel=tr.dataset.id;LS.set('tst_sel2',sel);if(view!=='fund'&&view!=='picks')location.hash='fund';if(view==='picks'){termChart=true;const cp=document.querySelector('[data-pid="m-chart"]');if(cp&&cp.classList.contains('collapsed')){cp.classList.remove('collapsed');LAY.collapsed=LAY.collapsed.filter(x=>x!=='m-chart');LS.setLocal('tst_layout',LAY)}}placeChart();await loadIntra();renderMarket();redrawAll();$('#chart').scrollIntoView({behavior:'smooth',block:'center'})}
 });
-const ro=new ResizeObserver(()=>redrawAll());['#chart','#roiChart','#btChart','#calChart','#invChart','#projChart','#invRoi'].forEach(x=>ro.observe($(x)));
+const ro=new ResizeObserver(()=>redrawAll());['#chart','#roiChart','#btChart','#oleChart','#calChart','#invChart','#projChart','#invRoi'].forEach(x=>ro.observe($(x)));
 setInterval(tick,1000);
 window.addEventListener('hashchange',route);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&Date.now()>nextAt)refresh()});
@@ -2374,7 +2482,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
 if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();pullFlows();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);setInterval(()=>{if(!document.hidden)pullFlows()},6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()|familyInit()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
-window.__qa={get LAY(){return LAY},saveLay,get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,glanceAll:()=>renderGlance(true),publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
+window.__qa={get LAY(){return LAY},saveLay,get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},set FLW(v){FLW=v},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,glanceAll:()=>renderGlance(true),publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
 
