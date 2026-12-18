@@ -2237,6 +2237,10 @@ const GLANCE=[['Hindsight','Every trade this month against today\'s price: what 
   ['Signal strength','How sure the model is today: the gap between your picks and the next stock, against the last 6 months'],
   ['Opportunity meter','How spread out Torn prices are from their usual levels today; bigger spreads have meant bigger gains for this strategy'],
   ['Concentration','How many stocks the fund really holds, counting by size, and how big the biggest bet is'],
+  ['Model report card','How often the model\'s picks actually beat the market lately, and by how much'],
+  ['Snapback watch','The stock furthest below its usual price today, and how often dips that deep have bounced back'],
+  ['Trillion countdown','When the fund hits $1 trillion if it keeps its usual pace'],
+  ['Star and dud','Which stock you hold made the most this month, and which one cost the most'],
   ['Peak and drawdown','The fund\'s best point ever, and how far below it it is now'],
   ['System health','When live figures and your Torn log were last read; anything waiting on you']];
 function renderGlance(all){if(!$('#glK')||DATA.empty)return all?[]:undefined;{const names=new Set(GLANCE.map(x=>x[0]));if((LAY.glance||[]).some(l=>!names.has(l))){LAY.glance=LAY.glance.filter(l=>names.has(l));LAY.moveCards=(LAY.moveCards||[]).filter(m=>m.box!=='glK'||names.has(m.label))}}const K=[],on=all?GLANCE.map(x=>x[0]):(LAY.glance||[]),safe=f=>{try{const r=f();if(r&&on.includes(r[0]))K.push(r)}catch(e){}};
@@ -2318,6 +2322,27 @@ function renderGlance(all){if(!$('#glK')||DATA.empty)return all?[]:undefined;{co
   // how concentrated the fund is
   safe(()=>{const H=holdings().filter(h=>h.value>0);const tot=H.reduce((a,h)=>a+h.value,0);if(!tot)return null;const w=H.map(h=>h.value/tot).sort((a,b)=>b-a),eff=1/w.reduce((a,x)=>a+x*x,0),bigH=H.slice().sort((a,b)=>b.value-a.value)[0];
     return['Concentration',`${eff.toFixed(1)} stocks`,`Counting by size, the fund holds ${eff.toFixed(1)} stocks' worth (of ${H.length}) · Biggest bet: ${bigH.ac}, ${(w[0]*100).toFixed(0)}% of the trading pool`,eff<1.6?'amb':'cy']});
+  // the model's recent track record: its picks over the next 10 days, against all stocks
+  safe(()=>{const E=getEng();if(!E||!E.sp||!engP)return null;const{N:NS,n,C}=engP,N=opt.N,H=10;let hit=0,tot=0,edge=0;
+    for(let t=Math.max(0,n-1-H-90);t<=n-1-H;t++){const sc=E.sp[t];if(!sc)continue;const r=[];for(let i=0;i<NS;i++){const a=C[t*NS+i],b=C[(t+H)*NS+i];if(sc[i]!=null&&!isNaN(sc[i])&&a>0&&b>0)r.push([sc[i],b/a-1])}if(r.length<10)continue;
+      const all=r.reduce((s,x)=>s+x[1],0)/r.length,pk=r.sort((x,y)=>y[0]-x[0]).slice(0,N),pr=pk.reduce((s,x)=>s+x[1],0)/pk.length;tot++;if(pr>all)hit++;edge+=pr-all}
+    if(tot<20)return null;const hr=hit/tot,e=edge/tot;
+    return['Model report card',Math.round(hr*100)+'% hit rate',`Over the last 90 days, its top ${N} picks beat the average stock over the following 10 days on ${hit} of ${tot} days · Average edge ${pct(e)} per 10 days (about ${pct(Math.pow(1+e,3.04)-1)} a month)`,hr>=.6?'up':hr>=.5?'cy':'amb']});
+  // the most stretched-down stock today, and how dips that deep have done
+  safe(()=>{if(!engP||!engP.F)return null;const{N:NS,n,C,acs}=engP,F=engP.F.sma30,tl=n-1,H=10;let lo=null;
+    for(let i=0;i<NS;i++){const v=F[tl*NS+i];if(isFinite(v)&&(lo==null||v<F[tl*NS+lo]))lo=i}if(lo==null)return null;const d0=F[tl*NS+lo];
+    let w=0,c=0,rel=0;for(let t=Math.max(0,n-1-730);t<=n-1-H;t++){let all=0,k=0;for(let i=0;i<NS;i++){const a=C[t*NS+i],b=C[(t+H)*NS+i];if(a>0&&b>0){all+=b/a-1;k++}}if(k<10)continue;all/=k;
+      for(let i=0;i<NS;i++){const v=F[t*NS+i],a=C[t*NS+i],b=C[(t+H)*NS+i];if(isFinite(v)&&v<=d0&&a>0&&b>0){c++;const r=b/a-1-all;rel+=r;if(r>0)w++}}}
+    if(c<15)return['Snapback watch',acs[lo],`${pct(Math.exp(d0)-1)} below its 30-day average, deeper than almost anything in the last 2 years`,'amb'];
+    return['Snapback watch',acs[lo],`${pct(Math.exp(d0)-1)} vs its 30-day average, the deepest dip today · Dips this deep beat the market ${Math.round(w/c*100)}% of the time over the next 10 days (${c} cases in 2 years, average ${pct(rel/c)})`,w/c>=.55?'up':'cy']});
+  // when the fund reaches a trillion at its usual pace
+  safe(()=>{if(medRoi==null||medRoi<=0||!mtd||!mtd.base)return null;const V=fundTotal(mtd.roi);if(!(V>0))return null;if(V>=1e12)return['Trillion countdown','Made it!',`The fund is worth ${big(V)}`,'up'];
+    const m=Math.log(1e12/V)/Math.log(1+medRoi),d=new Date(Date.now()+m*30.44*864e5);
+    return['Trillion countdown',d.toLocaleDateString('en-US',{month:'short',year:'numeric'}),`${m.toFixed(1)} months from ${big(V)} at the fund's median month (${pct(medRoi)}), with no new deposits · ${big(1e12-V)} to go`,'vi']});
+  // this month's best and worst holding, for the shares held now
+  safe(()=>{const H=holdings().filter(h=>h.value>0);
+    const L=H.map(h=>{const p0=lastBefore(h.ac,m0d);return p0>0&&h.sh>0?{ac:h.ac,g:h.sh*(h.px-p0),r:h.px/p0-1}:null}).filter(Boolean).sort((x,y)=>y.g-x.g);if(!L.length)return null;
+    const s=L[0],w=L.at(-1);return['Star and dud',`${s.ac} ${sg(s.g)}`,`${s.ac} ${pct(s.r)} since ${ymL(cur)} began${L.length>1?` · Dud: ${w.ac} ${sg(w.g)} (${pct(w.r)})`:''} · For the shares you hold now, at their price change this month`,s.g>=0?'up':'dn']});
   if(all)return K;kpis('#glK',K);pins()}
 setInterval(()=>{if(!document.hidden)try{renderGlance()}catch(e){}},30e3);
 

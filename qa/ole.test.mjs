@@ -49,7 +49,7 @@ await page.locator('#oleChart').scrollIntoViewIfNeeded();await page.waitForTimeo
 await page.mouse.move(bb.x+bb.width*.62,bb.y+bb.height/2+3);await page.waitForTimeout(300);const tip=await page.evaluate(()=>{const t=document.querySelector('.tip');return t?(t.hidden?'[hidden]':'')+t.innerText:'(none)'});ok(/Your model/.test(tip),'  hovering the chart shows the figures: '+tip.replace(/\s+/g,' ').slice(0,120));
 // 2. the new + cards all work
 await page.click('#addBtn');await page.waitForTimeout(300);
-const NEW=["Ole's bots",'Month-end odds','Money clock','Fee meter','Beating the bank','Signal strength','Opportunity meter','Concentration'];
+const NEW=["Ole's bots",'Month-end odds','Money clock','Fee meter','Beating the bank','Signal strength','Opportunity meter','Concentration','Model report card','Snapback watch','Trillion countdown','Star and dud'];
 const have=await page.evaluate(()=>[...document.querySelectorAll('#addList [data-addr]')].map(b=>b.dataset.addr));
 ok(NEW.every(n=>have.includes(n)),'+ lists the new cards: '+NEW.filter(n=>have.includes(n)).length+' of '+NEW.length);
 for(const n of NEW){await page.locator(`#addList [data-addr="${n}"]`).click();await page.waitForTimeout(250)}
