@@ -1,9 +1,8 @@
 name: Model race
 # Every hour: five forecasting models run side by side as paper portfolios (see .github/scripts/models/run.py).
 # Results are locked with the Torn key and published to the "models" branch for the Terminal's Model race panel.
+# Hourly schedule paused Dec 20, 2026: Tornsy screens GitHub's runners, so the job needs another price source first.
 on:
-  schedule:
-    - cron: '7 * * * *'
   workflow_dispatch:
 permissions:
   contents: write

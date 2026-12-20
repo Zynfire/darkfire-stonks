@@ -75,6 +75,7 @@ th{font:600 13px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.07em;borde
 #board th{cursor:pointer;user-select:none}
 th.l,td.l{text-align:left}th.on{color:var(--cy)}
 tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--hi)}tr.sel{background:var(--hi);box-shadow:inset 3px 0 0 var(--cy)}
+.rsub{margin:4px 0 6px;font:600 15px Rajdhani,sans-serif;letter-spacing:.05em;color:var(--mut)}
 .ac{font-weight:700;font-size:17px;letter-spacing:.04em}.sub{display:block;font:400 13px "Exo 2",sans-serif;color:var(--mut);max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .star{background:none;border:0;cursor:pointer;font-size:18px;color:var(--mut);min-width:36px;min-height:36px}.star.on{color:var(--amb);text-shadow:0 0 10px var(--amb)}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
@@ -396,6 +397,18 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <div class="scroll" style="margin-top:12px"><table id="oleT"></table></div>
     <div class="scroll" style="margin-top:12px"><table id="oleM"></table></div>
     <p class="note" id="oleNote"></p>
+  </div>
+  <div class="panel" data-pid="p-race" data-title="Model race">
+    <div class="chead"><h2 style="margin:0">Model race</h2><span class="sp"></span><div class="legend" id="raceLeg"></div></div>
+    <div class="kpis" id="raceK" style="margin:10px 0 12px"></div>
+    <h3 class="rsub" id="raceH1">Growth since the race began, valued every hour</h3>
+    <div class="fig m"><svg id="raceChart" role="img" aria-label="Growth of each model since the Dec 6 close, hour by hour"></svg></div>
+    <div class="scroll" style="margin-top:12px"><table id="raceT"></table></div>
+    <h3 class="rsub" style="margin-top:16px">Day by day</h3>
+    <div class="fig s"><svg id="raceDay" role="img" aria-label="Each model's return for each day of the race"></svg></div>
+    <h3 class="rsub" style="margin-top:16px">Before the race: the blind test, Jan 2025 to Dec 6, 2026</h3>
+    <div class="fig s"><svg id="raceBlind" role="img" aria-label="Growth of each model in the blind test"></svg></div>
+    <p class="note" id="raceNote"></p>
   </div>
   <div class="panel" data-pid="p-rank" data-title="Forecast">
     <div class="tools"><h2 style="margin:0">Forecast</h2><span class="sp"></span><span class="note" style="margin:0" id="rankNote"></span></div>
@@ -1105,8 +1118,8 @@ function renderMoves(){
     [...rows].reverse().map(r=>`<tr><td class="l">${esc(new Date(r.day+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${esc(r.tr.map(t=>(t.act==='SELL'?'Sell ':'Buy ')+t.acr).join(', ')||'No moves')}</td><td>${(r.fol*100).toFixed(0)}%</td><td class="${cls(r.rm)}">${esc(pct(r.rm))}</td><td class="${cls(r.ry)}">${esc(pct(r.ry))}</td><td class="${cls(r.diff)}">${esc(sg(r.diff))}</td></tr>`).join('')+'</tbody>';
   $('#mhNote').textContent='Each row compares the model’s targets for that day with what you actually held the next day, valued at the next day’s close, with the 0.1% sell fee included.'}
 document.addEventListener('click',e=>{const mb=e.target.closest('#menuBtn'),m=$('#ctlMenu');if(!m)return;if(mb){const o=m.classList.toggle('open');mb.setAttribute('aria-expanded',o);return}if(m.classList.contains('open')&&e.target.closest('#ctlMenu button'))setTimeout(()=>{m.classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false')},50)});
-function render(){renderMarket();renderFund();renderPicks();renderInvestors(invRoi());for(const f of[renderTrillion,renderWrap,renderStatement,renderShellLB,renderDrop,renderDiv,renderMoves])try{f()}catch(e){console.warn(f.name,e)}}
-function redrawAll(){drawChart();drawRoi();drawVs();try{drawOle()}catch(e){}drawBT();drawCal();redrawInv()}
+function render(){renderMarket();renderFund();renderPicks();renderInvestors(invRoi());for(const f of[renderTrillion,renderWrap,renderStatement,renderShellLB,renderDrop,renderDiv,renderMoves,renderRace])try{f()}catch(e){console.warn(f.name,e)}}
+function redrawAll(){drawChart();drawRoi();drawVs();try{drawOle()}catch(e){}try{drawRace()}catch(e){}drawBT();drawCal();redrawInv()}
 function fitKpi(k){const s=k.querySelector('strong');if(!s)return;const w=s.clientWidth;if(!w)return;k._w=k.clientWidth;s.style.fontSize='';let f=parseFloat(getComputedStyle(s).fontSize),n=0;while(s.scrollWidth>w+1&&f>14&&n++<40){f-=1;s.style.fontSize=f+'px'}}
 const kpiRO=typeof ResizeObserver!=='undefined'?new ResizeObserver(es=>{for(const e of es)if(e.target.clientWidth!==e.target._w)fitKpi(e.target)}):null;
 function kpis(el,k){if(kpiRO)for(const o of $(el).querySelectorAll('.kpi'))kpiRO.unobserve(o);$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><button class="km" aria-label="Options for ${esc(a)}" title="Move or remove">⋯</button><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('');for(const k of $(el).querySelectorAll('.kpi')){fitKpi(k);kpiRO&&kpiRO.observe(k)}}
@@ -1458,6 +1471,84 @@ function drawOle(R){
   for(const l of lines)o+=`<polyline fill="none" stroke="${l.c}" stroke-width="${l.w}" opacity="${l.o}"${l.d?` stroke-dasharray="${l.d}"`:''} points="${l.g.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}"/>`;
   s.innerHTML=o;$('#oleLeg').innerHTML=[['var(--cy)','Your model'],['var(--up)','Your fund'],['var(--vi)',best?best.name+' (best bot)':'Best bot'],['var(--amb)',"Bots' average"],['var(--mut)','Other bots']].map(([c,t])=>`<span><i style="background:${c}"></i>${esc(t)}</span>`).join('');
   hover(s,['',...M].map((_,i)=>X(i)),i=>({y0:P.t,y1:Ht-P.b,html:`<div class="th">${i===0?'Start, '+esc(ymL(OLE_FROM)):'End of '+esc(ymL(M[i-1]))+(M[i-1]===R.cur?' (so far)':'')}</div>`+lines.slice().reverse().filter(l=>l.o>.5).map(l=>tipRow(l.r.name,pct(l.g[i]-1),l.c)).join('')+`<div class="tr"><span>Other bots</span><b>${esc(bots.filter(b=>b!==best).map(b=>b.name+' '+pct(grow(b.m)[i]-1)).join(', '))}</b></div>`}));
+}
+
+/* ---------- model race: five models as paper portfolios, valued every hour by the "Model race" job (models branch, locked with the Torn key) ---------- */
+const RACE_URL='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/models/models.json';
+const RACE_C={current:'var(--cy)',combined:'var(--up)',astra:'var(--vi)',fable:'var(--amb)',neon:'var(--ink)'};
+let RACE=null;
+async function pullRace(){if(!key)return;try{let r=null;
+  if(gh){try{r=await fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/models.json?ref=models',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'})}catch(e){}}
+  if(!r||!r.ok)r=await fetch(RACE_URL+'?t='+Date.now(),{cache:'no-store'});  // a GitHub token that stopped working shouldn't hide the race
+  if(r.ok){const j=await FUNDCORE.unlock(await r.json(),key);if(!RACE||j.at!==RACE.at){RACE=j;renderRace()}}}catch(e){console.warn('model race',e)}}
+const raceDay=t=>new Date(t*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const raceTime=t=>raceDay(t)+', '+new Date(t*1e3).toISOString().slice(11,16)+' TCT';
+function raceRows(){
+  const R=RACE;if(!R||!Array.isArray(R.models)||!R.models.length||!R.models.every(m=>m.hourly&&m.hourly.length&&m.days&&m.days.length))return null;
+  return R.models.map(m=>{const H=m.hourly,D=m.days,v=H.at(-1)[1],end=H.at(-1)[0];
+    const at=t=>{let x=H[0][1];for(const p of H){if(p[0]>t)break;x=p[1]}return x};  // value at time t (the last point at or before it)
+    const dr=D.slice(1).map((d,k)=>({t:d[0],r:d[1]/D[k][1]-1}));  // each finished day, close to close, after that close's fee
+    let pk=0,dd=0;for(const p of H){pk=Math.max(pk,p[1]);dd=Math.min(dd,p[1]/pk-1)}
+    return{key:m.key,name:m.name,who:m.who,c:RACE_C[m.key]||'var(--mut)',H,D,at,end,tot:v-1,today:v/D.at(-1)[1]-1,d1:v/at(end-86400)-1,w1:v/at(end-7*86400)-1,dr,
+      best:dr.length?Math.max(...dr.map(x=>x.r)):null,worst:dr.length?Math.min(...dr.map(x=>x.r)):null,dd,fees:1-D.reduce((a,d)=>a*(1-d[3]),1),
+      hold:Object.entries(D.at(-1)[2]||{}).sort((a,b)=>b[1]-a[1]),b:R.blind&&R.blind.models&&R.blind.models[m.key]}})}
+function renderRace(){
+  if(!$('#raceK'))return;const L=raceRows(),R=RACE;
+  if(!L){kpis('#raceK',[['Model race',key?'Waiting for the first run':'Connect your API key',key?'The Model race job runs every hour; its first run reads every stock\u2019s full price history.':'The race is locked with your Torn key, like the cash book.','']]);
+    for(const s of['#raceT','#raceChart','#raceDay','#raceBlind','#raceLeg'])$(s).innerHTML='';$('#raceNote').textContent='';return}
+  const by=f=>L.slice().sort((a,b)=>f(b)-f(a)),order=by(x=>x.tot),lead=order[0],cur=L.find(x=>x.key==='current')||L[0],rank=order.indexOf(cur)+1,
+    td=by(x=>x.today)[0],t24=by(x=>x.d1)[0],nDays=L[0].D.length-1,s0=raceDay(R.start)+' close',bl=R.blind&&R.blind.models,
+    bb=bl&&Object.entries(bl).sort((a,b)=>b[1].geo-a[1].geo)[0],nm=k=>(L.find(x=>x.key===k)||{name:k}).name;
+  kpis('#raceK',[
+    ['Leader',`${lead.name} ${pct(lead.tot)}`,`Since the ${s0}: ${nDays} full day${nDays===1?'':'s'} plus today`,lead===cur?'up':'vi'],
+    ['Your current model',`#${rank} of ${L.length}`,`${pct(cur.tot)} since the ${s0}`+(cur===lead?' · in front':` · ${pct(cur.tot-lead.tot)} vs ${lead.name}`),rank===1?'up':'cy'],
+    ['Today so far',`${td.name} ${pct(td.today)}`,`Since Torn's midnight · Current model ${pct(cur.today)}`,''],
+    ['Last 24 hours',`${t24.name} ${pct(t24.d1)}`,`Current model ${pct(cur.d1)}`,''],
+    ['Blind test',bb?`${nm(bb[0])} ${pct(bb[1].geo)}/mo`:'–',bl&&bl.current?`Jan 2025 to Dec 6, 2026 · Current model ${pct(bl.current.geo)}/mo`:'','amb']]);
+  const dot=c=>`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:7px;vertical-align:1px"></span>`,pm=v=>v==null?'–':pct(v)+'/mo';
+  $('#raceT').innerHTML=`<thead><tr><th class="l">Model</th><th>Since ${esc(s0)}</th><th>Today</th><th>Last 24 hours</th><th class="hide-s">Last 7 days</th><th class="hide-s">Best day</th><th class="hide-s">Worst day</th><th class="hide-s">Biggest drop</th><th class="hide-s">Fees paid</th><th class="hide-s">Blind test</th><th class="l">Holding since the last close</th></tr></thead><tbody>`+
+    order.map((r,i)=>`<tr${r===cur?' style="background:var(--hi)"':''}><td class="l" title="${esc(r.who||'')}">${dot(r.c)}${r===cur?`<b>${esc(r.name)}</b>`:esc(r.name)}${i===0?' <span class="pill c">leader</span>':''}</td><td class="${cls(r.tot)}">${esc(pct(r.tot))}</td><td class="${cls(r.today)}">${esc(pct(r.today))}</td><td class="${cls(r.d1)}">${esc(pct(r.d1))}</td><td class="hide-s ${cls(r.w1)}">${esc(pct(r.w1))}</td><td class="hide-s ${cls(r.best)}">${esc(r.best==null?'–':pct(r.best))}</td><td class="hide-s ${cls(r.worst)}">${esc(r.worst==null?'–':pct(r.worst))}</td><td class="hide-s ${cls(r.dd)}">${esc(pct(r.dd))}</td><td class="hide-s">${esc((r.fees*100).toFixed(2)+'%')}</td><td class="hide-s ${cls(r.b&&r.b.geo)}">${esc(pm(r.b&&r.b.geo))}</td><td class="l">${esc(r.hold.map(([t,w])=>`${t} ${Math.round(w*100)}%`).join(', ')||'cash')}</td></tr>`).join('')+'</tbody>';
+  $('#raceLeg').innerHTML=[cur,...L.filter(x=>x!==cur)].map(r=>`<span><i style="background:${r.c}"></i>${esc(r.name)}</span>`).join('');
+  const age=(Date.now()/1e3-R.at)/3600,lv=R.live||R.at;
+  $('#raceNote').textContent=`Each model trades $700b on paper once a day at Torn's midnight close, under the same rules as the blind test: a 0.1% fee on sales, long only, and at most 20% of any stock's shares. Between closes its holdings are valued at Tornsy's hourly prices, and the last point uses the latest 5-minute price. Every model carries straight on from its blind-test portfolio, so the race starts at the Dec 6 close where that test ended. Your current model runs here with the Terminal's own code, holding up to 3 stocks; your real fund can differ when you trade differently. Updated every hour; last run ${raceTime(R.at)}, prices to ${raceTime(lv)}.`+
+    (age>3?` The race job hasn't run for ${Math.round(age)} hours.`:'')+((R.stale||[]).length?` Some prices couldn't be refreshed on the last run (${R.stale.length}); they catch up on the next.`:'')+((R.missing||[]).length?` Waiting for Tornsy to finish yesterday for ${R.missing.join(', ')}.`:'');
+  drawRace(L);
+}
+function drawRace(L){L=L||raceRows();drawRaceLine(L);drawRaceDays(L);drawRaceBlind(L)}
+function drawRaceLine(L){
+  const s=$('#raceChart');if(!s)return;if(!L){s.innerHTML='';return}const W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  const P={l:50,r:12,t:10,b:22},t0=L[0].H[0][0],t1=Math.max(...L.map(r=>r.end)),X=t=>P.l+(t-t0)/Math.max(1,t1-t0)*(W-P.l-P.r);
+  const all=[1,...L.flatMap(r=>r.H.map(p=>p[1]))],hi=Math.max(...all),lo=Math.min(...all),pad=(hi-lo)*.06||.002,Y=v=>P.t+(hi+pad-v)/(hi-lo+2*pad)*(Ht-P.t-P.b);
+  const step=[.001,.0025,.005,.01,.02,.025,.05,.1,.2].find(x=>(hi-lo)/x<=6)||.5;let o='';
+  for(let g=Math.ceil((lo-1)/step)*step;g<=hi-1+1e-12;g+=step){const y=Y(1+g);o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"${Math.abs(g)<1e-12?' stroke-width="1.6"':''}/><text x="${P.l-5}" y="${y+4}" text-anchor="end">${g>0?'+':''}${(g*100).toFixed(step<.01?1:0)}%</text>`}
+  const nd=Math.floor((t1-t0)/86400),every=Math.max(1,Math.ceil(nd/Math.max(2,Math.floor((W-P.l-P.r)/70))));
+  for(let k=0,d=t0;d<=t1;k++,d+=86400){const x=X(d);if(k)o+=`<line x1="${x}" x2="${x}" y1="${P.t}" y2="${Ht-P.b}" stroke="var(--line)" opacity=".45"/>`;if(k%every===0&&x<W-P.r-24)o+=`<text x="${x}" y="${Ht-6}" text-anchor="${k?'middle':'start'}">${esc(raceDay(d))}</text>`}
+  const cur=L.find(r=>r.key==='current');for(const r of[...L.filter(x=>x!==cur),cur].filter(Boolean))
+    o+=`<polyline fill="none" stroke="${r.c}" stroke-width="${r===cur?2.6:1.7}" opacity="${r===cur?1:.85}" points="${r.H.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}"/>`;
+  s.innerHTML=o;const ts=[...new Set(L.flatMap(r=>r.H.map(p=>p[0])))].sort((a,b)=>a-b);
+  hover(s,ts.map(X),i=>{const t=ts[i],v=L.map(r=>({r,v:r.at(t)})).sort((a,b)=>b.v-a.v);
+    return{y0:P.t,y1:Ht-P.b,marks:v.map(x=>({y:Y(x.v),c:x.r.c})),html:`<div class="th">${esc(raceTime(t))}</div>`+v.map(x=>tipRow(x.r.name,pct(x.v-1),x.r.c)).join('')}});
+}
+function drawRaceDays(L){
+  const s=$('#raceDay');if(!s)return;if(!L){s.innerHTML='';return}const W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  const days=L[0].dr.map(x=>x.t),G=[...days.map(t=>({t,lab:raceDay(t),v:L.map(r=>(r.dr.find(x=>x.t===t)||{}).r)})),{t:null,lab:'Today',v:L.map(r=>r.today),live:true}].slice(-Math.max(4,Math.floor(W/(L.length*9+14))));
+  const all=[0,...G.flatMap(g=>g.v.filter(x=>x!=null))],hi=Math.max(...all),lo=Math.min(...all),P={l:50,r:8,t:10,b:22},Y=v=>P.t+(hi-v)/((hi-lo)||1)*(Ht-P.t-P.b),bw=(W-P.l-P.r)/G.length,w=bw*.78/L.length;
+  const step=[.001,.0025,.005,.01,.02,.025,.05].find(x=>(hi-lo)/x<=5)||.1;let o='';
+  for(let g=Math.ceil(lo/step)*step;g<=hi+1e-12;g+=step){const y=Y(g);o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"${Math.abs(g)<1e-12?' stroke-width="1.6"':''}/><text x="${P.l-5}" y="${y+4}" text-anchor="end">${g>0?'+':''}${(g*100).toFixed(step<.01?1:0)}%</text>`}
+  const lab=Math.max(1,Math.ceil(G.length/Math.max(2,Math.floor((W-P.l-P.r)/60))));
+  G.forEach((g,i)=>{const x0=P.l+i*bw+bw*.11;g.v.forEach((v,k)=>{if(v==null)return;const y=Y(Math.max(0,v)),h=Math.abs(Y(v)-Y(0));o+=`<rect x="${(x0+k*w).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1,w-1).toFixed(1)}" height="${Math.max(.5,h).toFixed(1)}" fill="${L[k].c}" opacity="${g.live?.45:.9}"/>`});
+    if(i%lab===0||g.live)o+=`<text x="${P.l+i*bw+bw/2}" y="${Ht-6}" text-anchor="middle">${esc(g.lab)}</text>`});
+  s.innerHTML=o;hover(s,G.map((_,i)=>P.l+i*bw+bw/2),i=>{const g=G[i];return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(g.live?'Today so far':g.lab)}</div>`+L.map((r,k)=>({r,v:g.v[k]})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v).map(x=>tipRow(x.r.name,pct(x.v),x.r.c)).join('')}});
+}
+function drawRaceBlind(L){
+  const s=$('#raceBlind');if(!s)return;const B=RACE&&RACE.blind&&RACE.blind.models;if(!L||!B){s.innerHTML='';return}const W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  const M=Object.keys((B.current||Object.values(B)[0]).monthly).sort(),lines=L.filter(r=>B[r.key]).map(r=>{let g=1;return{r,g:[1,...M.map(y=>(g*=1+(B[r.key].monthly[y]||0)))]}});
+  const P={l:50,r:12,t:10,b:22},X=i=>P.l+i*(W-P.l-P.r)/M.length,all=lines.flatMap(l=>l.g),hi=Math.max(...all),lo=Math.min(...all),Y=v=>P.t+(hi-v)/((hi-lo)||1)*(Ht-P.t-P.b);
+  const step=[.1,.2,.25,.5].find(x=>(hi-lo)/x<=6)||1;let o='';
+  for(let g=Math.ceil((lo-1)/step)*step;g<=hi-1+1e-9;g+=step)o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(1+g)}" y2="${Y(1+g)}" stroke="var(--line)"/><text x="${P.l-5}" y="${Y(1+g)+4}" text-anchor="end">${g>0?'+':''}${Math.round(g*100)}%</text>`;
+  ['',...M].forEach((y,i)=>{if(i===0||y.endsWith('-01')||y.endsWith('-07')||i===M.length)o+=`<text x="${X(i)}" y="${Ht-6}" text-anchor="${i===0?'start':i===M.length?'end':'middle'}">${esc(i===0?'Jan 2025':i===M.length?'Dec 6':ymL(y).split(' ')[0].slice(0,3)+(y.endsWith('-01')?' '+y.slice(0,4):''))}</text>`});
+  const cur=lines.find(l=>l.r.key==='current');for(const l of[...lines.filter(x=>x!==cur),cur].filter(Boolean))o+=`<polyline fill="none" stroke="${l.r.c}" stroke-width="${l===cur?2.4:1.5}" opacity="${l===cur?1:.8}" points="${l.g.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}"/>`;
+  s.innerHTML=o;hover(s,['',...M].map((_,i)=>X(i)),i=>({y0:P.t,y1:Ht-P.b,marks:lines.map(l=>({y:Y(l.g[i]),c:l.r.c})),html:`<div class="th">${i===0?'Start, Jan 1, 2025':'End of '+esc(ymL(M[i-1]))+(M[i-1]==='2026-12'?' (to Dec 6)':'')}</div>`+lines.slice().sort((a,b)=>b.g[i]-a.g[i]).map(l=>tipRow(l.r.name,pct(l.g[i]-1)+(i?` (month ${pct(B[l.r.key].monthly[M[i-1]])})`:''),l.r.c)).join('')}));
 }
 
 /* ---------- 39th shells ---------- */
@@ -2517,7 +2608,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
-if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();pullFlows();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);setInterval(()=>{if(!document.hidden)pullFlows()},6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()|familyInit()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
+if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();pullFlows();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);pullRace();setInterval(()=>{if(!document.hidden)pullRace()},5*6e4);setInterval(()=>{if(!document.hidden)pullFlows()},6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()|familyInit()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
 window.__qa={get LAY(){return LAY},saveLay,get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},set FLW(v){FLW=v},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,glanceAll:()=>renderGlance(true),publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
