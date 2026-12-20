@@ -1,0 +1,55 @@
+name: Model race
+# Every hour: five forecasting models run side by side as paper portfolios (see .github/scripts/models/run.py).
+# Results are locked with the Torn key and published to the "models" branch for the Terminal's Model race panel.
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: model-race
+  cancel-in-progress: false
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TORN_KEY: ${{ secrets.TORN_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: .github/scripts/models/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the models' libraries
+        run: pip install -q -r .github/scripts/models/requirements.txt
+      - name: Last run's prices and decisions
+        run: |
+          mkdir -p cache
+          if git fetch -q --depth 1 origin models 2>/dev/null; then
+            git show FETCH_HEAD:prices.json.gz > cache/prices.json.gz 2>/dev/null || rm -f cache/prices.json.gz
+            git show FETCH_HEAD:models.json > cache/models.json 2>/dev/null && node .github/scripts/models/lock.mjs unlock cache/models.json cache/prev.json || true
+          else
+            echo "No models branch yet: the first run reads every stock's full price history"
+          fi
+      - name: Run the race
+        env:
+          CACHE: cache
+          PREV: cache/prev.json
+          OUT: out
+        run: python -W ignore .github/scripts/models/run.py
+      - name: Publish
+        run: |
+          node .github/scripts/models/lock.mjs lock out/plain.json .github/scripts/models/blind.json out/models.json
+          cd out
+          git init -q -b models
+          git add models.json prices.json.gz
+          git -c user.name=fund-bot -c user.email=fund-bot@users.noreply.github.com commit -qm "Model race"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" models
