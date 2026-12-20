@@ -63,6 +63,13 @@ const G=await page.evaluate(()=>[...document.querySelectorAll('#glK .kpi')].map(
 for(const n of NEW){const c=G.find(g=>g.startsWith(n.toUpperCase())||g.toLowerCase().startsWith(n.toLowerCase()));ok(!!c&&!/NaN|undefined|Infinity/.test(c),`  ${n}: ${c?c.slice(0,140):'(not shown)'}`)}
 {const fm=await page.evaluate(()=>{const n=Math.floor(Date.now()/1e3)-3600;__qa.FLW={...(__qa.FLW||{}),trades:[[n,'ELT',1,1e8,3.2e10,0,null],[n,'LSC',-1,5e7,2.4975e10,2.5e7,null],[n,'IIL',-1,1e7,1e9,1e6,0]]};const c=__qa.glanceAll().find(k=>k[0]==='Fee meter');return c&&c.join(' | ')});
  ok(/\$25(\.0)?m/.test(fm||'')&&/\$25\.0b sold/.test(fm||'')&&/\$32\.0b bought/.test(fm||''),'  Fee meter with trades: counts only the fund\'s share: '+fm)}
+// 2b. a long card headline moved to another tab still fits its card (Month-end odds moved to the Fund tab overflowed on Dec 20)
+{const mv=page.locator('#glK .kpi').filter({hasText:'Month-end odds'}).first();await mv.locator('.km').click();await page.waitForTimeout(250);
+ await page.locator('button,[role=menuitem]').filter({hasText:/Fund/}).first().click();await page.waitForTimeout(800);
+ for(const[w,h]of[[1280,900],[390,844]]){await page.setViewportSize({width:w,height:h});for(const tb of['fund','terminal']){await tab(tb);await page.waitForTimeout(900);
+   const over=await page.evaluate(()=>[...document.querySelectorAll('.kpi')].filter(k=>k.offsetParent).map(k=>{const s=k.querySelector('strong');return s&&s.scrollWidth>s.clientWidth+1?k.querySelector('span').innerText+' ('+s.scrollWidth+'>'+s.clientWidth+')':null}).filter(Boolean));
+   ok(over.length===0,`  ${w}px ${tb} tab: every card's big number fits${over.length?': '+over.join(', '):''}`)}}
+ await page.setViewportSize({width:1280,height:900})}
 // 3. still there after a reload, and the snapshot stays in the records
 await load('terminal');ok(await page.evaluate(()=>!!(__qa.DATA.ole&&__qa.DATA.ole.bots.length===4)),'after a reload: the bot snapshot is still in the records');
 // 4. narrow screen: no sideways scroll of the page

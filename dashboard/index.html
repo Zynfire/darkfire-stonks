@@ -2179,8 +2179,9 @@ function pins(){const byG={};for(const m of LAY.moveCards||[])(byG[m.to]=byG[m.t
   for(const[g,bid]of Object.entries(DEST)){const box=document.getElementById(bid);if(!box)continue;const L=byG[g]||[],want=new Set();let changed=false;
     for(const m of L){const src=[...document.querySelectorAll('.kpi:not(.pinned)')].find(e=>e.parentElement&&window.__cid(e.parentElement)===m.box&&window.__key(e)===m.key);if(!src)continue;
       const id=m.box+'|'+m.key;want.add(id);let c=[...box.children].find(e=>e.classList.contains('pinned')&&e.dataset.pid2===id);
-      if(!c){c=src.cloneNode(true);c.classList.remove('umoved','uhide','cdrag');c.classList.add('pinned');c.dataset.from=m.box;c.dataset.fkey=m.key;c.dataset.pid2=id;box.appendChild(c);changed=true}
-      else if(c.innerHTML!==src.innerHTML){c.innerHTML=src.innerHTML}}  // same card, new numbers: it keeps its place
+      const fit=()=>{const s=c.querySelector('strong');if(s)s.style.fontSize='';c._w=undefined;fitKpi(c);kpiRO&&kpiRO.observe(c)};  // a moved card is sized for its own row, not the one it came from
+      if(!c){c=src.cloneNode(true);c.classList.remove('umoved','uhide','cdrag');c.classList.add('pinned');c.dataset.from=m.box;c.dataset.fkey=m.key;c.dataset.pid2=id;box.appendChild(c);changed=true;c._src=src.innerHTML;fit()}
+      else if(c._src!==src.innerHTML){c.innerHTML=c._src=src.innerHTML;fit()}}  // same card, new numbers: it keeps its place
     for(const e of [...box.children])if(e.classList.contains('pinned')&&!want.has(e.dataset.pid2)){e.remove();changed=true}
     if(changed&&window.__applyBox)window.__applyBox(box)}
   const gp=$('#glK')&&$('#glK').closest('.panel');if(gp)gp.classList.toggle('pempty',![...$('#glK').children].some(k=>k.classList.contains('kpi')&&!k.classList.contains('umoved')&&!k.classList.contains('uhide')))}
