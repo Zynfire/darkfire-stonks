@@ -4,14 +4,14 @@ Each model trades once a day at Torn's midnight close, exactly as in the blind t
 stock's shares, a $700b fund). Between closes its holdings are valued at Tornsy's hourly prices, and the latest point uses the last
 5-minute price. The race starts at the close of Dec 6, 2026, where the blind test (Jan 2025 to Dec 6, 2026) ended.
 
-Everything is recomputed from prices on each run (nothing carries over but the price cache and, to save time, each model's daily
-decisions for days already decided). Writes out/plain.json for lock.mjs to lock with the Torn key.
+Prices come from loop.py, which records Torn's own stock prices every minute (Tornsy screens GitHub's runners) on top of a copy
+of Tornsy's history up to Dec 20, 2026. Everything is recomputed from those prices on each run (nothing carries over but, to save
+time, each model's daily decisions for days already decided). Writes out/plain.json for lock.mjs to lock with the Torn key.
 
-Env: CACHE (folder with prices.json.gz from the last run), PREV (unlocked previous result, optional), OFFLINE=1 (no fetching),
-NOW (unix time, for tests), ONLY (comma list of model keys, for tests).
+Env: CACHE (folder with prices.json.gz), LIVE (json {ticker: [time, price]} of the latest prices, optional), PREV (unlocked previous
+result, optional), NOW (unix time, for tests), ONLY (comma list of model keys, for tests).
 """
-import gzip, hashlib, importlib.util, json, os, subprocess, sys, time, urllib.request
-from concurrent.futures import ThreadPoolExecutor
+import gzip, hashlib, importlib.util, json, os, subprocess, sys, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,11 +22,9 @@ DAY = 86400
 START = int(os.environ.get('START') or 1796515200)  # Dec 6, 2026 00:00 UTC: first decision at that day's close, straight on from the blind test
 WARM = 1735689600            # Jan 1, 2025: every model trades from here, exactly as in the blind test, so it reaches the race already holding
                               # its blind-test portfolio; the race measures from the START close on
-TSY = os.environ.get('TORNSY_BASE', 'https://tornsy.com/api/')
 CACHE = os.environ.get('CACHE', 'cache')
 OUT = os.environ.get('OUT', 'out')
 NOW = int(os.environ.get('NOW') or time.time())
-OFFLINE = os.environ.get('OFFLINE') == '1'
 TICKERS = ('ASS BAG CBD CNC ELT EVL EWM FHG GRN HRG IIL IOU IST LAG LOS LSC MCS MSG MUN PRN PTS SYM SYS TCC TCI TCM TCP TCSE '
            'TCT TGP THS TMI TSB WLT WSU YAZ').split()
 MODELS = [  # key, name, file, who built it
@@ -43,96 +41,6 @@ if os.environ.get('ONLY'):
 
 def log(*a):
     print(time.strftime('%H:%M:%S'), *a, flush=True)
-
-
-# ---------------------------------------------------------------- prices
-def get(url, tries=4):
-    for k in range(tries):
-        try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'darkfire-stonks model race (github actions)'})
-            with urllib.request.urlopen(req, timeout=30) as r:
-                j = json.loads(r.read())
-            if 'data' in j:
-                return j['data']
-            raise RuntimeError(j.get('error', 'no data'))
-        except Exception as e:
-            if k == tries - 1:
-                raise RuntimeError(f'{url}: {e}')
-            time.sleep(2 + 3 * k)
-
-
-def history(tk, iv, since=None):
-    """Bars from `since` (inclusive) to now, or the whole history when since is None. Tornsy returns at most 2000 bars a call."""
-    out = {}
-    if since is not None:
-        frm = since
-        while True:
-            rows = get(f'{TSY}{tk.lower()}?interval={iv}&from={frm}&limit=2000')
-            for r in rows:
-                out[int(r[0])] = r
-            if len(rows) < 2000:
-                break
-            frm = int(rows[-1][0]) + 1
-    else:
-        to = None
-        while True:
-            rows = get(f'{TSY}{tk.lower()}?interval={iv}&limit=2000' + (f'&to={to}' if to else ''))
-            for r in rows:
-                out[int(r[0])] = r
-            if len(rows) < 2000:
-                break
-            to = int(rows[0][0])
-    return [out[k] for k in sorted(out)]
-
-
-def refresh(cache):
-    """Bring every stock's d1, h4 and h1 bars up to date. The last cached bar is fetched again (it may have been unfinished)."""
-    jobs = []
-    for tk in TICKERS:
-        for iv in ('d1', 'h4', 'h1'):
-            have = cache.setdefault(iv, {}).get(tk) or []
-            if iv == 'h1':
-                since = int(have[-1][0]) if have else START - DAY
-            else:
-                since = int(have[-1][0]) if have else None
-            jobs.append((tk, iv, since))
-
-    def run(job):
-        tk, iv, since = job
-        return job, history(tk, iv, since)
-
-    bad = []
-    with ThreadPoolExecutor(6) as ex:
-        for (tk, iv, since), rows in ex.map(lambda j: _safe(run, j), jobs):
-            if rows is None:
-                bad.append(f'{tk} {iv}')
-                continue
-            old = [r for r in cache[iv].get(tk) or [] if since is None or int(r[0]) < since]
-            cache[iv][tk] = old + rows
-    for tk in TICKERS:  # keep the hourly bars to the race period only
-        cache['h1'][tk] = [r for r in cache['h1'].get(tk) or [] if int(r[0]) >= START - DAY]
-    return bad
-
-
-def _safe(fn, job):
-    try:
-        return fn(job)
-    except Exception as e:
-        log('fetch failed:', e)
-        return job, None
-
-
-def latest(tks):
-    """Last 5-minute price per stock: {ticker: (time, price)}."""
-    def one(tk):
-        try:
-            r = get(f'{TSY}{tk.lower()}?interval=m5&limit=1')[-1]
-            return tk, (int(r[0]) + 300, float(r[4]))
-        except Exception as e:
-            log('no live price for', tk, e)
-            return tk, None
-    with ThreadPoolExecutor(6) as ex:
-        return {tk: v for tk, v in ex.map(one, tks) if v}
 
 
 # ---------------------------------------------------------------- models
@@ -211,10 +119,7 @@ def main():
     if os.path.exists(cf):
         cache = json.load(gzip.open(cf, 'rt'))
         log('price cache', {k: sum(len(v) for v in cache[k].values()) for k in cache})
-    bad = [] if OFFLINE else refresh(cache)
-    if bad:
-        log('could not refresh:', ', '.join(bad))
-    json.dump(cache, gzip.open(os.path.join(OUT, 'prices.json.gz'), 'wt'))
+    bad = []
 
     today0 = NOW // DAY * DAY  # bars from today are unfinished; the models only see finished days
     raw = os.path.join(OUT, 'raw')
@@ -247,13 +152,16 @@ def main():
 
     close = {(D.tickers[j], int(D.dates[i])): float(D.close[i, j]) for i in range(len(D.dates)) if D.dates[i] >= START for j in range(len(D.tickers))
              if np.isfinite(D.close[i, j])}
-    h1 = {}
-    for tk in TICKERS:
-        for r in cache.get('h1', {}).get(tk) or []:
-            t = int(r[0]) + 3600
-            if t <= NOW:
-                h1.setdefault(tk, {})[t] = float(r[4])
-    live = {} if OFFLINE else latest(TICKERS)
+    h1 = {}  # prices between closes: 4-hour bars where hourly ones weren't recorded yet (before Dec 20, 2026), hourly after
+    for iv, size in (('h4', 4 * 3600), ('h1', 3600)):
+        for tk in TICKERS:
+            for r in cache.get(iv, {}).get(tk) or []:
+                t = int(r[0]) + size
+                if t <= NOW:
+                    h1.setdefault(tk, {})[t] = float(r[4])
+    live = {}
+    if os.environ.get('LIVE') and os.path.exists(os.environ['LIVE']):
+        live = {tk: (int(v[0]), float(v[1])) for tk, v in json.load(open(os.environ['LIVE'])).items()}
 
     res = []
     for key, name, file, who in MODELS:

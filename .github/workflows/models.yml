@@ -1,18 +1,21 @@
 name: Model race
-# Every hour: five forecasting models run side by side as paper portfolios (see .github/scripts/models/run.py).
-# Results are locked with the Torn key and published to the "models" branch for the Terminal's Model race panel.
-# Hourly schedule paused Dec 20, 2026: Tornsy screens GitHub's runners, so the job needs another price source first.
+# Five forecasting models run side by side as paper portfolios (see .github/scripts/models/). The recorder reads Torn's own stock
+# prices every minute with TORN_KEY (Tornsy screens GitHub's runners), runs the race every hour, and publishes the result, locked
+# with the Torn key, to the "models" branch for the Terminal's Model race panel. Each round runs about 5 h 45 min, then starts the next.
 on:
+  schedule:
+    - cron: '23 */6 * * *'   # a fallback: restarts the recorder if a round ever fails to start the next one
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: model-race
   cancel-in-progress: false
 jobs:
   race:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 360
     env:
       TORN_KEY: ${{ secrets.TORN_KEY }}
       GH_TOKEN: ${{ github.token }}
@@ -29,26 +32,17 @@ jobs:
           node-version: 20
       - name: Install the models' libraries
         run: pip install -q -r .github/scripts/models/requirements.txt
-      - name: Last run's prices and decisions
+      - name: Last round's prices and race
         run: |
           mkdir -p cache
-          if git fetch -q --depth 1 origin models 2>/dev/null; then
-            git show FETCH_HEAD:prices.json.gz > cache/prices.json.gz 2>/dev/null || rm -f cache/prices.json.gz
-            git show FETCH_HEAD:models.json > cache/models.json 2>/dev/null && node .github/scripts/models/lock.mjs unlock cache/models.json cache/prev.json || true
-          else
-            echo "No models branch yet: the first run reads every stock's full price history"
-          fi
-      - name: Run the race
+          git fetch -q --depth 1 origin models
+          git show FETCH_HEAD:prices.json.gz > cache/prices.json.gz
+          if git show FETCH_HEAD:models.json > cache/models.json 2>/dev/null; then node .github/scripts/models/lock.mjs unlock cache/models.json cache/prev.json || true; fi
+      - name: Record prices and run the race every hour, then start the next round
         env:
           CACHE: cache
-          PREV: cache/prev.json
-          OUT: out
-        run: python -W ignore .github/scripts/models/run.py
-      - name: Publish
         run: |
-          node .github/scripts/models/lock.mjs lock out/plain.json .github/scripts/models/blind.json out/models.json
-          cd out
-          git init -q -b models
-          git add models.json prices.json.gz
-          git -c user.name=fund-bot -c user.email=fund-bot@users.noreply.github.com commit -qm "Model race"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" models
+          rc=0; python -u .github/scripts/models/loop.py || rc=$?
+          # only a round that ran for a while starts the next one, so a failure at startup can't loop; the schedule above restarts it
+          if [ $SECONDS -ge 1800 ]; then gh workflow run models.yml -R "$GITHUB_REPOSITORY"; else echo "Round ended after ${SECONDS}s: not starting another"; fi
+          exit $rc
