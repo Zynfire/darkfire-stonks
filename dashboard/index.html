@@ -1261,7 +1261,9 @@ function renderPicks(){try{setTimeout(renderPreview,0);setTimeout(renderCosts,0)
   const E=getEng();
   if(!E){kpis('#pk',[['Forecast',demo||key?'Loading':'Needs data','Uses tornsy.com price history from November 2021 on']]);['#targets','#trades','#picks','#modelCard','#poolK'].forEach(x=>$(x).innerHTML='');return}
   const S=simsFor(opt.N),ok=E.ic>.05&&E.icT>3,MB=monthsAhead(S.full.curve),PB=book();
+  const MS=monthSoFar(S);
   kpis('#pk',[
+    ...(MS?[[`${ymL(MS.ym).split(' ')[0]} so far`,pct(MS.mo),`Model with ${opt.N} stock${opt.N>1?'s':''}, through the ${MS.day}${[,'st','nd','rd'][MS.day%10>3||Math.floor(MS.day/10)===1?0:MS.day%10]||'th'} · Typical by this day: ${MS.typ!=null?pct(MS.typ):'–'} (ahead of ${MS.beat} of ${MS.n} months) · Holding every stock: ${MS.ew!=null?pct(MS.ew):'–'}${mtd&&mtd.roi!=null?` · Your fund: ${pct(mtd.roi)}`:''}`,MS.mo>=0?(MS.typ!=null&&MS.mo>=MS.typ?'up':'cy'):'dn']]:[]),
     ['Last 12 months',pct(S.recent.mo)+'/mo',`After fees · holding every stock made ${pct(S.recent.moEW)}/mo`,S.recent.mo>0?'up':'dn'],
     ['Tested on unseen prices',pct(S.held.mo)+'/mo','2025 to now: prices the model never saw while it was being built',S.held.mo>0?'up':'dn'],
     ['Months ahead of the market',Math.round(MB.share*100)+'%',`${MB.ahead} of ${MB.n} months since 2023 beat holding every stock`,'cy'],
@@ -1499,10 +1501,18 @@ function renderReserve(){
   $('#reserve').innerHTML=`<thead><tr><th class="l">Stock</th><th>Kept for dividends</th><th>You hold</th><th>Tradable</th><th></th></tr></thead><tbody>`+
     rows.map(([a,v])=>`<tr><td class="l"><input data-resname="${esc(a)}" value="${esc(a)}" style="width:80px;text-align:left" aria-label="Acronym"></td><td><input inputmode="numeric" data-res="${esc(a)}" value="${esc(Number(v).toLocaleString('en-US'))}" aria-label="Dividend shares for ${esc(a)}"></td><td>${hm[a]!=null?esc(hm[a].toLocaleString()):'<span class="note">none</span>'}</td><td>${hm[a]!=null?esc(Math.max(0,hm[a]-v).toLocaleString()):''}</td><td><button class="star" data-resdel="${esc(a)}" aria-label="Remove ${esc(a)}">×</button></td></tr>`).join('')+'</tbody>';
 }
+// this month so far, from the model's daily replay: its return, the same for holding every stock, and what it usually has by this day of the month
+function monthSoFar(S){
+  const c=S&&S.full&&S.full.curve;if(!c||c.length<40)return null;const ym=p=>new Date(p.t*1e3).toISOString().slice(0,7),dom=p=>new Date(p.t*1e3).getUTCDate();
+  const last=c.at(-1),cur=ym(last),k0=c.findIndex(p=>ym(p)===cur);if(k0<1)return null;const base=c[k0-1],day=dom(last);
+  const ends={};for(let k=1;k<c.length;k++)if(ym(c[k])!==ym(c[k-1]))ends[ym(c[k])]=c[k-1];
+  const by=[];for(const y of Object.keys(ends)){if(y<'2025-01'||y>=cur)continue;const b=ends[y],ps=c.filter(p=>ym(p)===y&&dom(p)<=day);if(ps.length)by.push(ps.at(-1).s/b.s-1)}
+  by.sort((x,y)=>x-y);const typ=by.length?by[by.length>>1]:null;
+  return{ym:cur,day,mo:last.s/base.s-1,ew:base.e&&last.e?last.e/base.e-1:null,typ,beat:by.filter(x=>x<last.s/base.s-1).length,n:by.length}}
 function renderNCmp(){
   const rows=[1,2,3,4,5].map(N=>({N,S:simsFor(N)}));
-  $('#nCmp').innerHTML=`<thead><tr><th class="l">Stocks held</th><th>Last 12 months</th><th>Unseen prices, 2025 on</th><th>Worst drop</th><th class="hide-s">Fees</th><th class="l"></th></tr></thead><tbody>`+
-    rows.map(({N,S})=>`<tr class="${N===opt.N?'sel':''}" data-pickn="${N}" style="cursor:pointer"><td class="l"><b>${N}</b>${N===1?' <span class="note">all in one</span>':''}</td><td class="up">${esc(pct(S.recent.mo))}/mo</td><td class="up">${esc(pct(S.held.mo))}/mo</td><td class="amb">${esc(pct(S.full.dd,1))}</td><td class="hide-s">${esc((S.recent.feeMo*100).toFixed(2))}%/mo</td><td class="l">${N===opt.N?'<span class="pill c">SELECTED</span>':''}</td></tr>`).join('')+'</tbody>';
+  $('#nCmp').innerHTML=`<thead><tr><th class="l">Stocks held</th><th>${esc((()=>{const m=monthSoFar(simsFor(opt.N));return m?ymL(m.ym).split(' ')[0]+' so far':'This month'})())}</th><th>Last 12 months</th><th>Unseen prices, 2025 on</th><th>Worst drop</th><th class="hide-s">Fees</th><th class="l"></th></tr></thead><tbody>`+
+    rows.map(({N,S})=>`<tr class="${N===opt.N?'sel':''}" data-pickn="${N}" style="cursor:pointer"><td class="l"><b>${N}</b>${N===1?' <span class="note">all in one</span>':''}</td>${(()=>{const m=monthSoFar(S);return`<td class="${m?cls(m.mo):''}">${m?esc(pct(m.mo)):'–'}</td>`})()}<td class="up">${esc(pct(S.recent.mo))}/mo</td><td class="up">${esc(pct(S.held.mo))}/mo</td><td class="amb">${esc(pct(S.full.dd,1))}</td><td class="hide-s">${esc((S.recent.feeMo*100).toFixed(2))}%/mo</td><td class="l">${N===opt.N?'<span class="pill c">SELECTED</span>':''}</td></tr>`).join('')+'</tbody>';
 }
 function drawBT(){
   const s=$('#btChart'),W=s.clientWidth,Ht=s.clientHeight,E=eng,SS=E&&simsFor(opt.N);if(!W||!Ht||!SS||!SS.full||SS.full.curve.length<2)return;

@@ -47,6 +47,11 @@ const note=await page.evaluate(()=>document.querySelector('#oleNote').textConten
 // hover the chart
 await page.locator('#oleChart').scrollIntoViewIfNeeded();await page.waitForTimeout(300);const bb=await page.locator('#oleChart').boundingBox();await page.mouse.move(bb.x+bb.width*.6,bb.y+bb.height/2);await page.waitForTimeout(200);
 await page.mouse.move(bb.x+bb.width*.62,bb.y+bb.height/2+3);await page.waitForTimeout(300);const tip=await page.evaluate(()=>{const t=document.querySelector('.tip');return t?(t.hidden?'[hidden]':'')+t.innerText:'(none)'});ok(/Your model/.test(tip),'  hovering the chart shows the figures: '+tip.replace(/\s+/g,' ').slice(0,120));
+// 1b. Strategy track record: this month so far, as a card and a table column
+{await page.waitForFunction(()=>/so far/.test(document.querySelector('#pk .kpi')?.innerText||''),null,{timeout:60000}).catch(()=>{});
+ const r=await page.evaluate(()=>({k:document.querySelector('#pk .kpi')?.innerText.replace(/\s+/g,' ').replace(/^⋯ /,''),h:[...document.querySelectorAll('#nCmp thead th')].map(x=>x.innerText),c:[...document.querySelectorAll('#nCmp tbody tr')].map(r=>r.children[1]?.innerText)}));
+ ok(/so far/i.test(r.k||'')&&/Typical by this day/.test(r.k)&&/Holding every stock/.test(r.k)&&!/NaN|undefined/.test(r.k),'Strategy track record opens with this month so far: '+r.k);
+ ok(/so far/.test(r.h[1]||'')&&r.c.length===5&&r.c.every(x=>/^[+-]?\d+\.\d\d%$/.test(x)),'  table has a this-month column for 1 to 5 stocks: '+r.h[1]+' '+r.c.join(', '))}
 // 2. the new + cards all work
 await page.click('#addBtn');await page.waitForTimeout(300);
 const NEW=["Ole's bots",'Month-end odds','Money clock','Fee meter','Beating the bank','Signal strength','Opportunity meter','Concentration','Model report card','Snapback watch','Trillion countdown','Star and dud'];
