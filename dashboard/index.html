@@ -2240,7 +2240,7 @@ const GLANCE=[['Hindsight','Every trade this month against today\'s price: what 
   ['Payday countdown','Time until the month closes and investors are credited'],
   ['Next dividend','Which of your dividend stocks pays out next, and what'],
   ['Ole\'s bots','This month: your fund and model against Ole\'s 10 Ultimata bots, and who\'s winning'],
-  ['Month-end odds','The chance this month finishes green, from thousands of replays of the model\'s real daily swings'],
+  ['Month-end odds','The chance this month beats the fund\'s median month, from thousands of replays of the model\'s real daily swings'],
   ['Money clock','What the fund is earning per hour, per day and per minute this month'],
   ['Fee meter','Torn\'s sell fees this month: how much they ate out of the gains, and how much you traded'],
   ['Beating the bank','This month\'s gains next to what the Cayman bank would have paid on the same money'],
@@ -2306,9 +2306,9 @@ function renderGlance(all){if(!$('#glK')||DATA.empty)return all?[]:undefined;{co
     return["Ole's bots",fr?`#${fr} of ${L.length}`:'–',`This month: ${top.n} leads with ${pct(top.v)} · Your fund ${pct(mtd&&mtd.roi)} · Your model ${pct(R.rows[0].now)} · Bots as of ${new Date(R.O.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`,fr===1?'up':fr<=L.length/2?'cy':'dn']});
   // the odds this month ends green: replay the model's real daily moves for the days left
   safe(()=>{if(!mtd||mtd.roi==null)return null;const E=getEng(),S=E&&simsFor(opt.N);if(!S||!S.full)return null;const c=S.full.curve.filter(p=>p.t>=nowS-730*86400),d=[];for(let k=1;k<c.length;k++)d.push(c[k].s/c[k-1].s);if(d.length<100)return null;
-    const left=Math.max(0,Math.ceil((m1-nowS)/86400));if(!left)return['Month-end odds',mtd.roi>0?'Green':'Red','The month is over',''];let seed=12345;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
-    let up=0,big=0;const n=4000;for(let k=0;k<n;k++){let g=1+mtd.roi;for(let j=0;j<left;j++)g*=d[Math.floor(rnd()*d.length)];if(g>1)up++;if(g>1.02)big++}
-    const p=up/n;return['Month-end odds',Math.round(p*100)+'% green',`${pct(mtd.roi)} so far with ${left} day${left>1?'s':''} left · ${Math.round(big/n*100)}% chance of beating +2% · From ${n.toLocaleString()} replays of the model's daily moves over the last 2 years, if you keep following it`,p>=.7?'up':p>=.4?'cy':'dn']});
+    const left=Math.max(0,Math.ceil((m1-nowS)/86400));if(!left)return['Month-end odds',medRoi!=null?(mtd.roi>medRoi?'Beat it':'Missed it'):(mtd.roi>0?'Green':'Red'),`The month is over: ${pct(mtd.roi)}${medRoi!=null?` vs the median ${pct(medRoi)}`:''}`,''];let seed=12345;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+    const tgt=medRoi!=null?medRoi:.02;let up=0,big=0;const n=4000;for(let k=0;k<n;k++){let g=1+mtd.roi;for(let j=0;j<left;j++)g*=d[Math.floor(rnd()*d.length)];if(g>1)up++;if(g>1+tgt)big++}
+    const p=big/n;return['Month-end odds',Math.round(p*100)+'% to beat '+pct(tgt),`Chance this month ends above the fund's median month (${pct(tgt)}) · ${pct(mtd.roi)} so far with ${left} day${left>1?'s':''} left · ${Math.round(up/n*100)}% chance it ends green · From ${n.toLocaleString()} replays of the model's daily moves over the last 2 years, if you keep following it`,p>=.6?'up':p>=.35?'cy':'amb']});
   // what the fund earns per hour
   safe(()=>{if(!mtd||mtd.gain==null)return null;const h=(nowS-m0)/3600;if(h<6)return null;const ph=mtd.gain/h;
     return['Money clock',sg(ph)+'/hr',`${sg(ph*24)} a day · ${sg(ph/60)} a minute · ${sg(mtd.gain)} since ${ymL(cur)} began, for everyone in the fund`,ph>=0?'up':'dn']});
