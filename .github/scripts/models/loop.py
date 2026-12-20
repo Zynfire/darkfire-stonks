@@ -5,11 +5,10 @@ the race (run.py) in the background, so recording never pauses, and publishes th
 Runs for about 5 h 45 min, then the workflow starts the next round. Env: TORN_KEY, GH_TOKEN, GITHUB_REPOSITORY, CACHE (folder),
 DURATION (seconds, default 20700), ONCE=1 (one tick and one race, for tests), FAKE_TORN (a json file standing in for Torn, for tests).
 """
-import gzip, json, os, shutil, subprocess, sys, time, urllib.request
+import gzip, json, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.environ.get('CACHE', 'cache')
-KEY = os.environ.get('TORN_KEY', '')
 DURATION = int(os.environ.get('DURATION') or 20700)
 ONCE = os.environ.get('ONCE') == '1'
 BARS = (('h1', 3600), ('h4', 4 * 3600), ('d1', 86400))
@@ -25,8 +24,8 @@ def torn():
         if os.environ.get('FAKE_TORN'):
             j = json.load(open(os.environ['FAKE_TORN']))
         else:
-            with urllib.request.urlopen(f'https://api.torn.com/torn/?selections=stocks&key={KEY}', timeout=30) as r:
-                j = json.loads(r.read())
+            r = subprocess.run(['node', os.path.join(HERE, 'torn.mjs')], capture_output=True, text=True, timeout=45)
+            j = json.loads(r.stdout)
         if 'error' in j:
             log('Torn error', j['error'].get('code'), j['error'].get('error'))
             return None
