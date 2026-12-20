@@ -1,0 +1,24 @@
+name: Model race check
+# One-off: reads Torn's stock prices the way the race recorder does and reports what comes back (the key is never printed).
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TORN_KEY: ${{ secrets.TORN_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Read Torn once
+        run: |
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, '.github/scripts/models')
+          import loop
+          r = loop.torn()
+          print('stocks read:', None if r is None else len(r), 'sample:', None if not r else sorted(r.items())[:2])
+          PY
