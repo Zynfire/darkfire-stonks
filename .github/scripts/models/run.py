@@ -27,8 +27,10 @@ OUT = os.environ.get('OUT', 'out')
 NOW = int(os.environ.get('NOW') or time.time())
 TICKERS = ('ASS BAG CBD CNC ELT EVL EWM FHG GRN HRG IIL IOU IST LAG LOS LSC MCS MSG MUN PRN PTS SYM SYS TCC TCI TCM TCP TCSE '
            'TCT TGP THS TMI TSB WLT WSU YAZ').split()
+RACE_LIVE, FIRST_FIVE = 1797724800, ('current', 'combined', 'astra', 'fable', 'neon')
 MODELS = [  # key, name, file, who built it
     ('current', 'Current model', None, "The Terminal's own model (3 stocks)"),
+    ('supermodel', 'Supermodel', 'm_supermodel.py', 'Best parts of Fable, Astra and Neon; learns from recent months and watches for market changes; 65% cap per stock'),
     ('combined', 'Combined', 'm_combined.py', 'Best parts of all three, 50% cap per stock'),
     ('astra', 'Astra', 'm_astra.py', 'GPT-6.3 Astra Ultra'),
     ('fable', 'Fable', 'm_fable.py', 'Claude Fable 5.2'),
@@ -83,6 +85,38 @@ def paper(model, D, start):
             gross = (tw * r).sum() + (1 - tw.sum())
             E *= gross
             w = np.where(tw > 0, tw * r / gross, 0)
+    return out
+
+
+def splice(old, new, close):
+    """Keep the closes already published under the old code; from the next close on, follow the new code. The day after the
+    switch is earned on the old holdings, then the new code trades into its own portfolio (paying the 0.1% fee on what it sells)."""
+    last = old[-1][0]
+    nxt = [r for r in new if r[0] > last]
+    if not nxt:
+        return old
+    out = [list(r) for r in old]
+    E, hold = old[-1][1], old[-1][2]
+    newby = {r[0]: r for r in new}
+    for k, r in enumerate(nxt):
+        d = r[0]
+        if k == 0:
+            base = {tk: close.get((tk, last)) for tk in hold}
+            g = 1 - sum(hold.values())
+            drift = {}
+            for tk, w in hold.items():
+                b, q = base.get(tk), close.get((tk, d))
+                f = q / b if b and q else 1
+                g += w * f
+                drift[tk] = w * f
+            drift = {tk: v / g for tk, v in drift.items()}
+            fee = H.FEE * sum(max(0.0, v - r[2].get(tk, 0.0)) for tk, v in drift.items())
+            E = E * g * (1 - fee)
+            out.append([d, E, r[2], fee])
+        else:
+            prevE = newby[nxt[k - 1][0]][1]
+            E = E * r[1] / prevE  # the new code's own day, close to close (its fee included)
+            out.append([d, E, r[2], r[3]])
     return out
 
 
@@ -181,9 +215,17 @@ def main():
             days = [r for r in days if r[0] >= START]
             e0 = days[0][1] / (1 - days[0][3])  # value just before the START close's trades = 1
             days = [[d, E / e0, hold, fee] for d, E, hold, fee in days]
+            if p and p.get('days') and p.get('code') != code[key]:
+                days = splice(p['days'], days, close)  # new code: days already published stay as they were
+                log(key, 'code changed: published days kept, new code from', time.strftime('%Y-%m-%d', time.gmtime(days[-1][0])))
             log(key, f'{len(days)} closes in {time.time() - t0:.0f}s, value {days[-1][1]:.4f}, holds', days[-1][2])
         pts = hourly(days, close, h1, live)
-        res.append({'key': key, 'name': name, 'who': who, 'code': code[key], 'lastDay': last, 'h4last': h4last,
+        # the day it began trading live (earlier days are a replay): the race itself went live on Dec 20, 2026
+        joined = (p or {}).get('joined') or (RACE_LIVE if key in FIRST_FIVE else NOW // 3600 * 3600)
+        versions = list((p or {}).get('versions') or [[joined, code[key]]])
+        if versions[-1][1] != code[key]:
+            versions.append([last, code[key]])
+        res.append({'key': key, 'name': name, 'who': who, 'code': code[key], 'lastDay': last, 'h4last': h4last, 'joined': joined, 'versions': versions,
                     'days': [[d, round(E, 7), hold, round(fee, 7)] for d, E, hold, fee in days],
                     'hourly': [[t, round(v, 7)] for t, v in pts]})
 

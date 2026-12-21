@@ -76,6 +76,7 @@ th{font:600 13px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.07em;borde
 th.l,td.l{text-align:left}th.on{color:var(--cy)}
 tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--hi)}tr.sel{background:var(--hi);box-shadow:inset 3px 0 0 var(--cy)}
 .rsub{margin:4px 0 6px;font:600 15px Rajdhani,sans-serif;letter-spacing:.05em;color:var(--mut)}
+.rjoin{font-size:11px;line-height:1.3;color:var(--mut);font-weight:400;white-space:normal}
 .ac{font-weight:700;font-size:17px;letter-spacing:.04em}.sub{display:block;font:400 13px "Exo 2",sans-serif;color:var(--mut);max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .star{background:none;border:0;cursor:pointer;font-size:18px;color:var(--mut);min-width:36px;min-height:36px}.star.on{color:var(--amb);text-shadow:0 0 10px var(--amb)}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
@@ -1475,7 +1476,7 @@ function drawOle(R){
 
 /* ---------- model race: five models as paper portfolios, valued every hour by the "Model race" job (models branch, locked with the Torn key) ---------- */
 const RACE_URL='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/models/models.json';
-const RACE_C={current:'var(--cy)',combined:'var(--up)',astra:'var(--vi)',fable:'var(--amb)',neon:'var(--ink)'};
+const RACE_C={current:'var(--cy)',supermodel:'#ff6ad5',combined:'var(--up)',astra:'var(--vi)',fable:'var(--amb)',neon:'var(--ink)'};
 let RACE=null;
 async function pullRace(){if(!key)return;try{let r=null;
   if(gh){try{r=await fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/models.json?ref=models',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'})}catch(e){}}
@@ -1489,7 +1490,8 @@ function raceRows(){
     const at=t=>{let x=H[0][1];for(const p of H){if(p[0]>t)break;x=p[1]}return x};  // value at time t (the last point at or before it)
     const dr=D.slice(1).map((d,k)=>({t:d[0],r:d[1]/D[k][1]-1}));  // each finished day, close to close, after that close's fee
     let pk=0,dd=0;for(const p of H){pk=Math.max(pk,p[1]);dd=Math.min(dd,p[1]/pk-1)}
-    return{key:m.key,name:m.name,who:m.who,c:RACE_C[m.key]||'var(--mut)',H,D,at,end,tot:v-1,today:v/D.at(-1)[1]-1,d1:v/at(end-86400)-1,w1:v/at(end-7*86400)-1,dr,
+    const joined=m.joined&&m.joined>H[0][0]+86400?m.joined:null;  // joined the race late: its line before that is a replay of the blind-test rules
+    return{key:m.key,name:m.name,who:m.who,joined,c:RACE_C[m.key]||'var(--mut)',H,D,at,end,tot:v-1,today:v/D.at(-1)[1]-1,d1:v/at(end-86400)-1,w1:v/at(end-7*86400)-1,dr,
       best:dr.length?Math.max(...dr.map(x=>x.r)):null,worst:dr.length?Math.min(...dr.map(x=>x.r)):null,dd,fees:1-D.reduce((a,d)=>a*(1-d[3]),1),
       hold:Object.entries(D.at(-1)[2]||{}).sort((a,b)=>b[1]-a[1]),b:R.blind&&R.blind.models&&R.blind.models[m.key]}})}
 function renderRace(){
@@ -1507,10 +1509,10 @@ function renderRace(){
     ['Blind test',bb?`${nm(bb[0])} ${pct(bb[1].geo)}/mo`:'–',bl&&bl.current?`Jan 2025 to Dec 6, 2026 · Current model ${pct(bl.current.geo)}/mo`:'','amb']]);
   const dot=c=>`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:7px;vertical-align:1px"></span>`,pm=v=>v==null?'–':pct(v)+'/mo';
   $('#raceT').innerHTML=`<thead><tr><th class="l">Model</th><th>Since ${esc(s0)}</th><th>Today</th><th>Last 24 hours</th><th class="hide-s">Last 7 days</th><th class="hide-s">Best day</th><th class="hide-s">Worst day</th><th class="hide-s">Biggest drop</th><th class="hide-s">Fees paid</th><th class="hide-s">Blind test</th><th class="l">Holding since the last close</th></tr></thead><tbody>`+
-    order.map((r,i)=>`<tr${r===cur?' style="background:var(--hi)"':''}><td class="l" title="${esc(r.who||'')}">${dot(r.c)}${r===cur?`<b>${esc(r.name)}</b>`:esc(r.name)}${i===0?' <span class="pill c">leader</span>':''}</td><td class="${cls(r.tot)}">${esc(pct(r.tot))}</td><td class="${cls(r.today)}">${esc(pct(r.today))}</td><td class="${cls(r.d1)}">${esc(pct(r.d1))}</td><td class="hide-s ${cls(r.w1)}">${esc(pct(r.w1))}</td><td class="hide-s ${cls(r.best)}">${esc(r.best==null?'–':pct(r.best))}</td><td class="hide-s ${cls(r.worst)}">${esc(r.worst==null?'–':pct(r.worst))}</td><td class="hide-s ${cls(r.dd)}">${esc(pct(r.dd))}</td><td class="hide-s">${esc((r.fees*100).toFixed(2)+'%')}</td><td class="hide-s ${cls(r.b&&r.b.geo)}">${esc(pm(r.b&&r.b.geo))}</td><td class="l">${esc(r.hold.map(([t,w])=>`${t} ${Math.round(w*100)}%`).join(', ')||'cash')}</td></tr>`).join('')+'</tbody>';
+    order.map((r,i)=>`<tr${r===cur?' style="background:var(--hi)"':''}><td class="l" title="${esc(r.who||'')}">${dot(r.c)}${r===cur?`<b>${esc(r.name)}</b>`:esc(r.name)}${i===0?' <span class="pill c">leader</span>':''}${r.joined?`<div class="rjoin">live from ${esc(raceDay(r.joined))}; earlier days replayed</div>`:''}</td><td class="${cls(r.tot)}">${esc(pct(r.tot))}</td><td class="${cls(r.today)}">${esc(pct(r.today))}</td><td class="${cls(r.d1)}">${esc(pct(r.d1))}</td><td class="hide-s ${cls(r.w1)}">${esc(pct(r.w1))}</td><td class="hide-s ${cls(r.best)}">${esc(r.best==null?'–':pct(r.best))}</td><td class="hide-s ${cls(r.worst)}">${esc(r.worst==null?'–':pct(r.worst))}</td><td class="hide-s ${cls(r.dd)}">${esc(pct(r.dd))}</td><td class="hide-s">${esc((r.fees*100).toFixed(2)+'%')}</td><td class="hide-s ${cls(r.b&&r.b.geo)}">${esc(pm(r.b&&r.b.geo))}</td><td class="l">${esc(r.hold.map(([t,w])=>`${t} ${Math.round(w*100)}%`).join(', ')||'cash')}</td></tr>`).join('')+'</tbody>';
   $('#raceLeg').innerHTML=[cur,...L.filter(x=>x!==cur)].map(r=>`<span><i style="background:${r.c}"></i>${esc(r.name)}</span>`).join('');
   const age=(Date.now()/1e3-R.at)/3600,lv=R.live||R.at;
-  $('#raceNote').textContent=`Each model trades $700b on paper once a day at Torn's midnight close, under the same rules as the blind test: a 0.1% fee on sales, long only, and at most 20% of any stock's shares. Between closes its holdings are valued at Torn's own prices, which the race job records every minute: every hour from Dec 20, 2026, and every 4 hours before that (from Tornsy). Every model carries straight on from its blind-test portfolio, so the race starts at the Dec 6 close where that test ended. Your current model runs here with the Terminal's own code, holding up to 3 stocks; your real fund can differ when you trade differently. Updated every hour; last run ${raceTime(R.at)}, prices to ${raceTime(lv)}.`+
+  $('#raceNote').textContent=`Each model trades $700b on paper once a day at Torn's midnight close, under the same rules as the blind test: a 0.1% fee on sales, long only, and at most 20% of any stock's shares. Between closes its holdings are valued at Torn's own prices, which the race job records every minute: every hour from Dec 20, 2026, and every 4 hours before that (from Tornsy). Every model carries straight on from its blind-test portfolio, so the race starts at the Dec 6 close where that test ended. Your current model runs here with the Terminal's own code, holding up to 3 stocks; your real fund can differ when you trade differently.`+(L.some(r=>r.joined)?` A dashed line is a model that joined later: its days before it joined are a replay with the same rules, not live trading.`:'')+` Updated every hour; last run ${raceTime(R.at)}, prices to ${raceTime(lv)}.`+
     (age>3?` The race job hasn't run for ${Math.round(age)} hours.`:'')+((R.stale||[]).length?` Some prices couldn't be refreshed on the last run (${R.stale.length}); they catch up on the next.`:'')+((R.missing||[]).length?` Waiting for Tornsy to finish yesterday for ${R.missing.join(', ')}.`:'');
   drawRace(L);
 }
@@ -1524,7 +1526,8 @@ function drawRaceLine(L){
   const nd=Math.floor((t1-t0)/86400),every=Math.max(1,Math.ceil(nd/Math.max(2,Math.floor((W-P.l-P.r)/70))));
   for(let k=0,d=t0;d<=t1;k++,d+=86400){const x=X(d);if(k)o+=`<line x1="${x}" x2="${x}" y1="${P.t}" y2="${Ht-P.b}" stroke="var(--line)" opacity=".45"/>`;if(k%every===0&&x<W-P.r-24)o+=`<text x="${x}" y="${Ht-6}" text-anchor="${k?'middle':'start'}">${esc(raceDay(d))}</text>`}
   const cur=L.find(r=>r.key==='current');for(const r of[...L.filter(x=>x!==cur),cur].filter(Boolean))
-    o+=`<polyline fill="none" stroke="${r.c}" stroke-width="${r===cur?2.6:1.7}" opacity="${r===cur?1:.85}" points="${r.H.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}"/>`;
+  {const pl=(P_,dash)=>P_.length>1?`<polyline fill="none" stroke="${r.c}" stroke-width="${r===cur?2.6:1.7}" opacity="${r===cur?1:.85}"${dash?' stroke-dasharray="4 4"':''} points="${P_.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}"/>`:'';
+    if(r.joined){const k=r.H.findIndex(p=>p[0]>=r.joined);o+=k<0?pl(r.H,1):pl(r.H.slice(0,k+1),1)+pl(r.H.slice(k),0)}else o+=pl(r.H,0)}
   s.innerHTML=o;const ts=[...new Set(L.flatMap(r=>r.H.map(p=>p[0])))].sort((a,b)=>a-b);
   hover(s,ts.map(X),i=>{const t=ts[i],v=L.map(r=>({r,v:r.at(t)})).sort((a,b)=>b.v-a.v);
     return{y0:P.t,y1:Ht-P.b,marks:v.map(x=>({y:Y(x.v),c:x.r.c})),html:`<div class="th">${esc(raceTime(t))}</div>`+v.map(x=>tipRow(x.r.name,pct(x.v-1),x.r.c)).join('')}});
