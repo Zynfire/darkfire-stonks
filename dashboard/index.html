@@ -1486,11 +1486,12 @@ const raceDay=t=>new Date(t*1e3).toLocaleDateString('en-US',{month:'short',day:'
 const raceTime=t=>raceDay(t)+', '+new Date(t*1e3).toISOString().slice(11,16)+' TCT';
 function raceRows(){
   const R=RACE;if(!R||!Array.isArray(R.models)||!R.models.length||!R.models.every(m=>m.hourly&&m.hourly.length&&m.days&&m.days.length))return null;
+  const j0=Math.min(...R.models.map(m=>m.joined||Infinity));  // when the race itself went live; only later joiners are flagged
   return R.models.map(m=>{const H=m.hourly,D=m.days,v=H.at(-1)[1],end=H.at(-1)[0];
     const at=t=>{let x=H[0][1];for(const p of H){if(p[0]>t)break;x=p[1]}return x};  // value at time t (the last point at or before it)
     const dr=D.slice(1).map((d,k)=>({t:d[0],r:d[1]/D[k][1]-1}));  // each finished day, close to close, after that close's fee
     let pk=0,dd=0;for(const p of H){pk=Math.max(pk,p[1]);dd=Math.min(dd,p[1]/pk-1)}
-    const joined=m.joined&&m.joined>H[0][0]+86400?m.joined:null;  // joined the race late: its line before that is a replay of the blind-test rules
+    const joined=m.joined&&m.joined>j0+43200&&m.joined>H[0][0]+86400?m.joined:null;  // joined the race late: its line before that is a replay of the blind-test rules
     return{key:m.key,name:m.name,who:m.who,joined,c:RACE_C[m.key]||'var(--mut)',H,D,at,end,tot:v-1,today:v/D.at(-1)[1]-1,d1:v/at(end-86400)-1,w1:v/at(end-7*86400)-1,dr,
       best:dr.length?Math.max(...dr.map(x=>x.r)):null,worst:dr.length?Math.min(...dr.map(x=>x.r)):null,dd,fees:1-D.reduce((a,d)=>a*(1-d[3]),1),
       hold:Object.entries(D.at(-1)[2]||{}).sort((a,b)=>b[1]-a[1]),b:R.blind&&R.blind.models&&R.blind.models[m.key]}})}

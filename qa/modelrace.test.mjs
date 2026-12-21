@@ -19,7 +19,7 @@ const race=at=>({v:1,at,start,lastDay:today0-DAY,h4last:today0-4*3600,missing:[]
   const days=[],hourly=[];let E=1;for(let d=start;d<today0;d+=DAY){const fee=d===start?0:.0004;E*=1-fee;days.push([d,+E.toFixed(7),key==='astra'?{YAZ:1}:{YAZ:.5,LSC:.3,ELT:.2},fee]);
     hourly.push([d+DAY,+E.toFixed(7)]);let v=E;const end=Math.min(d+2*DAY,at);for(let t=d+DAY+3600;t<end&&t<d+2*DAY;t+=3600){v*=1+mu/24+rnd()*.002;hourly.push([t,+v.toFixed(7)])}
     if(d+DAY<today0-DAY)E=v*(1+rnd()*.001)}
-  return{key,name,who:'test',code:'x',lastDay:today0-DAY,h4last:0,days,hourly,joined:key==='supermodel'?today0-2*DAY:start}})});
+  return{key,name,who:'test',code:'x',lastDay:today0-DAY,h4last:0,days,hourly,joined:key==='supermodel'?today0-2*DAY:today0-7*DAY}})});
 const R0=race(now-300);let RACEBOX=JSON.stringify(await FC.lock(R0,KEY)),served=0;
 const srv=await serve(PORT);let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
 const br=await chromium.launch();const ctx=await br.newContext({viewport:{width:1300,height:900}});
