@@ -76,6 +76,9 @@ th{font:600 13px Rajdhani,sans-serif;color:var(--mut);letter-spacing:.07em;borde
 th.l,td.l{text-align:left}th.on{color:var(--cy)}
 tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--hi)}tr.sel{background:var(--hi);box-shadow:inset 3px 0 0 var(--cy)}
 .rsub{margin:4px 0 6px;font:600 15px Rajdhani,sans-serif;letter-spacing:.05em;color:var(--mut)}
+.only-s{display:none}@media(max-width:600px){.only-s{display:inline}}
+.hctl{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 8px}@media(max-width:600px){.hctl .sp{display:none}.hctl .seg{width:100%}.hctl .seg button{flex:1;padding:0 4px;font-size:14px}}
+#hold td .sub{max-width:none}#hold tfoot td{border-top:1px solid var(--line2);border-bottom:0}
 .rjoin{font-size:11px;line-height:1.3;color:var(--mut);font-weight:400;white-space:normal}
 .ac{font-weight:700;font-size:17px;letter-spacing:.04em}.sub{display:block;font:400 13px "Exo 2",sans-serif;color:var(--mut);max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .star{background:none;border:0;cursor:pointer;font-size:18px;color:var(--mut);min-width:36px;min-height:36px}.star.on{color:var(--amb);text-shadow:0 0 10px var(--amb)}
@@ -348,13 +351,23 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
       <div id="pvSplit" style="margin-top:12px"></div></div>
     <p class="note" id="pvNote">Worked out every 20 minutes with the same forecast and rules as tonight's real moves, as if today closed at the current prices. <b>Steady</b> moves have pointed the same way for 3 hours or more, so they're safe to make early: tonight's real moves are measured from today's plan, so anything you do early just comes off tonight's list (nothing is done twice). Moves that aren't steady may change before tonight; leave them for the real list.</p>
   </div>
+  <div class="panel" data-pid="p-hold" data-title="Current holdings" id="holdP" hidden>
+    <div class="chead"><h2 style="margin:0">Current holdings</h2><span class="sp"></span><div class="legend" id="holdLeg"></div></div>
+    <div class="kpis" id="holdK" style="margin:10px 0 12px"></div>
+    <div class="hctl"><div class="seg" id="holdMode" role="group" aria-label="What the chart shows"></div><span class="sp"></span><div class="seg" id="holdWin" role="group" aria-label="Time range"></div></div>
+    <h3 class="rsub" id="holdH1"></h3>
+    <div class="fig m"><svg id="holdChart" role="img" aria-label="Your current holdings over the chosen time range"></svg></div>
+    <div class="scroll" style="margin-top:12px"><table id="hold"></table></div>
+    <h3 class="rsub" style="margin-top:16px">Gain or loss each day</h3>
+    <div class="fig s"><svg id="holdDay" role="img" aria-label="What each holding made or lost each day"></svg></div>
+    <p class="note" id="holdNote"></p>
+  </div>
   <div class="panel" data-pid="p-trades" data-title="Today's targets">
     <h2>Today's targets</h2>
     <p class="note" style="margin-top:0">Where the model wants the trading pool, stock by stock. The pool is your shares above the dividend chunks plus any fund cash not in stocks yet (from the cash book, so nothing to type in).</p>
     <div class="kpis" id="poolK" style="margin-bottom:12px"></div>
     <div class="cards" id="targets"></div>
   </div>
-  <div class="panel" data-pid="m-hold" data-title="Your trading holdings" id="holdP" hidden><h2>Your trading holdings</h2><div class="scroll"><table id="hold"></table></div></div>
   <div class="panel" data-pid="p-costs" data-title="Trades and fees">
     <h2>Trades and fees</h2>
     <div class="kpis" id="costK" style="margin-bottom:12px"></div>
@@ -642,7 +655,7 @@ if(!LAY.v3){ // Dec 2026 reorganization: Terminal first; fresh default order in 
   for(const p of['p-bt','p-vs','p-model'])if(!LAY.collapsed.includes(p))LAY.collapsed.push(p);LAY.v3=true;saveLay()}
 if(!LAY.v4){LAY.order['sg-picks']=['p-trades','m-hold','p-rank','p-stats','p-bt','p-vs','p-model','p-res'];if(!LAY.collapsed.includes('p-res'))LAY.collapsed.push('p-res');LAY.v4=true;saveLay()}
 if(!LAY.v5){LAY.order['sg-picks']=['p-moves','p-trades','m-hold','p-rank','p-stats','p-bt','p-vs','p-model','p-res'];LAY.v5=true;saveLay()}
-if(!LAY.v6){LAY.order['sg-picks']=['p-moves','p-trades','m-hold','p-rank','p-hist','p-div','p-stats','p-bt','p-vs','p-model','p-res'];LAY.order['sg-fund2']=['m-chart','f-1t','f-recap','f-roi','f-shells','f-wrap','f-ledger'];if(!LAY.theme)LAY.theme='neon';LAY.v6=true;saveLay()}
+if(!LAY.v6){LAY.order['sg-picks']=['p-moves','p-hold','p-trades','p-rank','p-hist','p-div','p-stats','p-bt','p-vs','p-model','p-res'];LAY.order['sg-fund2']=['m-chart','f-1t','f-recap','f-roi','f-shells','f-wrap','f-ledger'];if(!LAY.theme)LAY.theme='neon';LAY.v6=true;saveLay()}
 if(!LAY.v7){LAY.order['sg-fund2']=(LAY.order['sg-fund2']||[]).filter(x=>x!=='f-ledger');const io=LAY.order['sg-inv']||['inv-rec','inv-table','inv-detail','inv-proj','inv-roi','inv-cmp','inv-pub'];if(!io.includes('f-ledger'))io.splice(io.indexOf('inv-table')+1,0,'f-ledger');LAY.order['sg-inv']=io;LAY.v7=true;saveLay()}
 function initLayout(){
   // each section goes to the tab it was moved to, or back to its own
@@ -786,11 +799,12 @@ const netFoot=(rows,tail,lead)=>{const s=rows.filter(r=>r.net!=null);if(!s.lengt
 function holdings(){ // trading holdings only: shares kept for dividends are left out entirely
   if(!mine)return[];
   return Object.values(mine).filter(s=>s.total_shares>0&&market[s.stock_id]).map(s=>{
-    const id=s.stock_id,m=market[id],px=price(id),tot=+s.total_shares,trd=Math.max(0,tot-(+reserve[m.acronym]||0));let lc=0,ls=0;
-    for(const t of Object.values(s.transactions||{})){lc+=t.shares*t.bought_price;ls+=t.shares}
+    const id=s.stock_id,m=market[id],px=price(id),tot=+s.total_shares,trd=Math.max(0,tot-(+reserve[m.acronym]||0));let lc=0,ls=0,skip=tot-trd;const lots=[];
+    // Torn lists every purchase still held. The dividend shares are the oldest ones, so they come off first and their (old, cheaper) price stays out of the fund's average.
+    for(const t of Object.values(s.transactions||{}).map(t=>({t:+t.time_bought||0,sh:+t.shares||0,p:+t.bought_price})).sort((a,b)=>a.t-b.t)){const k=Math.min(skip,t.sh);skip-=k;if(t.sh-k>0){lots.push({t:t.t,sh:t.sh-k,p:t.p});lc+=(t.sh-k)*t.p;ls+=t.sh-k}}
     const avgAll=ls?lc/ls:null,sh=trd,cost=avgAll!=null?avgAll*trd:0;
     const value=sh*px,avg=avgAll,fee=value*SELL_FEE,net=sh?value-fee-cost:null;
-    return{id,ac:m.acronym,name:m.name,sh,avg,px,value,cost,fee,net,roi:cost?net/cost:null};
+    return{id,ac:m.acronym,name:m.name,sh,avg,px,value,cost,fee,net,roi:cost?net/cost:null,lots};
   }).filter(h=>h.sh>0).sort((a,b)=>b.value-a.value);
 }
 
@@ -1120,7 +1134,7 @@ function renderMoves(){
   $('#mhNote').textContent='Each row compares the model’s targets for that day with what you actually held the next day, valued at the next day’s close, with the 0.1% sell fee included.'}
 document.addEventListener('click',e=>{const mb=e.target.closest('#menuBtn'),m=$('#ctlMenu');if(!m)return;if(mb){const o=m.classList.toggle('open');mb.setAttribute('aria-expanded',o);return}if(m.classList.contains('open')&&e.target.closest('#ctlMenu button'))setTimeout(()=>{m.classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false')},50)});
 function render(){renderMarket();renderFund();renderPicks();renderInvestors(invRoi());for(const f of[renderTrillion,renderWrap,renderStatement,renderShellLB,renderDrop,renderDiv,renderMoves,renderRace])try{f()}catch(e){console.warn(f.name,e)}}
-function redrawAll(){drawChart();drawRoi();drawVs();try{drawOle()}catch(e){}try{drawRace()}catch(e){}drawBT();drawCal();redrawInv()}
+function redrawAll(){drawChart();try{drawHold()}catch(e){}drawRoi();drawVs();try{drawOle()}catch(e){}try{drawRace()}catch(e){}drawBT();drawCal();redrawInv()}
 function fitKpi(k){const s=k.querySelector('strong');if(!s)return;const w=s.clientWidth;if(!w)return;k._w=k.clientWidth;s.style.fontSize='';let f=parseFloat(getComputedStyle(s).fontSize),n=0;while(s.scrollWidth>w+1&&f>14&&n++<40){f-=1;s.style.fontSize=f+'px'}}
 const kpiRO=typeof ResizeObserver!=='undefined'?new ResizeObserver(es=>{for(const e of es)if(e.target.clientWidth!==e.target._w)fitKpi(e.target)}):null;
 function kpis(el,k){if(kpiRO)for(const o of $(el).querySelectorAll('.kpi'))kpiRO.unobserve(o);$(el).innerHTML=k.map(([a,b,c,d])=>`<div class="kpi"><button class="km" aria-label="Options for ${esc(a)}" title="Move or remove">⋯</button><span>${esc(a)}</span><strong class="${d||''}">${esc(b)}</strong>${String(c||'').split(' · ').filter(Boolean).map(x=>`<small>${esc(x)}</small>`).join('')}</div>`).join('');for(const k of $(el).querySelectorAll('.kpi')){fitKpi(k);kpiRO&&kpiRO.observe(k)}}
@@ -1163,7 +1177,7 @@ function drawFundChart(){
   }
   if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${Ht/2}" text-anchor="middle">${mine||longW?'Loading fund history…':'Needs your API key'}</text>`;hover(s,[],null);return}
   const narrow=W<520,P={l:8,r:narrow?60:78,t:14,b:24},vals=pts.map(p=>p.v);if(!longW&&cost)vals.push(cost);
-  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*.08||hi*.002;lo-=pad;hi+=pad;if(longW)lo=Math.max(0,lo);
+  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*.08||hi*.002||1;lo-=pad;hi+=pad;if(longW)lo=Math.max(0,lo);
   const t0=pts[0].t,t1=pts.at(-1).t,X=t=>P.l+(t-t0)/(t1-t0||1)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/(hi-lo)*(Ht-P.t-P.b);
   const up=pts.at(-1).v>=pts[0].v,col=up?'var(--up)':'var(--dn)',gc=up?'#2dffb0':'#ff4f86';
   const line=pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1)).join('');
@@ -1211,10 +1225,93 @@ function spark(ac){
   const d=c.map((v,i)=>(i?'L':'M')+(i/(c.length-1)*W).toFixed(1)+' '+(H-2-(v-lo)/((hi-lo)||1)*(H-4)).toFixed(1)).join('');
   return`<svg width="${W}" height="${H}" style="display:block;margin-left:auto" aria-hidden="true"><path d="${d}" fill="none" stroke="${c.at(-1)>=c[0]?'var(--up)':'var(--dn)'}" stroke-width="1.6"/></svg>`;
 }
-function renderHold(h){
-  $('#holdP').hidden=!h.length;if(!h.length)return;
-  $('#hold').innerHTML=`<thead><tr><th class="l">Stock</th><th>Shares</th><th>Avg paid</th><th>Price</th><th>Value</th><th class="hide-s">Sell fee</th><th>Net profit</th><th>Net ROI</th></tr></thead><tbody>`+
-  h.map(x=>`<tr data-id="${esc(x.id)}" class="click ${x.id==sel?'sel':''}"><td class="l"><span class="ac">${esc(x.ac)}</span><span class="sub">${esc(x.name)}</span></td><td>${esc(x.sh.toLocaleString())}</td><td>${esc(money(x.avg))}</td><td>${esc(money(x.px))}</td><td>${esc(big(x.value))}</td><td class="hide-s">${esc(big(x.fee))}</td><td class="${cls(x.net)}">${esc((x.net>=0?'+':'')+big(x.net))}</td><td class="${cls(x.roi)}"><b>${esc(pct(x.roi))}</b></td></tr>`).join('')+'</tbody>';
+/* ---------- current holdings: value, net gain and price of each stock over a chosen time range ---------- */
+const HWINS={'1H':['the past hour',3600,'m1'],'1D':['the past 24 hours',86400,'m5'],'1W':['the past 7 days',7*86400,'h1'],'1M':['the past 30 days',30*86400,'h4'],'3M':['the past 90 days',90*86400,'d1'],'1Y':['the past year',365*86400,'d1'],'Held':['since you bought',0,null]};
+const HMODES={roi:['Net ROI','Net ROI: what each holding was up or down, after the 0.1% sell fee'],gain:['Net gain','Net gain in dollars, after the 0.1% sell fee'],price:['Price','Price change']};
+const HIV={m1:[62,0,55e3],m5:[290,300,15e4],h1:[245,3600,3e5],h4:[275,14400,9e5]};  // bars to ask for, seconds per bar, how long they stay fresh
+let hWin=LS.get('tst_hwin','1W'),hMode=LS.get('tst_hmode','roi'),HS={},hBusy=false;if(!HWINS[hWin])hWin='1W';if(!HMODES[hMode])hMode='roi';
+let hCol=LS.get('tst_hcol',{});const HPAL=['var(--amb)','var(--vi)','var(--up)','#ff6ad5','var(--ink)','#4da3ff','#ff9f43','#8be0c4'];
+function holdColors(H){const on=new Set(H.map(h=>h.ac)),o={};for(const a in hCol)if(on.has(a)&&hCol[a]<HPAL.length)o[a]=hCol[a];  // a stock keeps its color for as long as you hold it
+  for(const h of H)if(o[h.ac]==null){const used=new Set(Object.values(o));let i=0;while(used.has(i)&&i<HPAL.length-1)i++;o[h.ac]=i}
+  if(JSON.stringify(o)!==JSON.stringify(hCol)){hCol=o;if(!demo)LS.setLocal('tst_hcol',o)}return a=>HPAL[o[a]]}
+const holdFirst=H=>{const t=H.flatMap(h=>h.lots.map(l=>l.t)).filter(t=>t>0);return t.length?Math.min(...t):0};
+function holdRange(H,now){const[lab,sec,iv]=HWINS[hWin];if(sec)return{lab,t0:now-sec,iv};const f=holdFirst(H),t0=f||now-30*86400,d=(now-t0)/86400;return{lab,t0,iv:d<=.95?'m5':d<=10?'h1':d<=45?'h4':'d1'}}
+async function loadHold(){ // prices for the chosen range, only when the ones on hand are old
+  if(hBusy||document.hidden||view!=='picks')return;const H=holdings();if(!H.length)return;const{iv}=holdRange(H,Date.now()/1e3);if(iv==='d1')return;
+  const[n,,ttl]=HIV[iv],need=H.filter(h=>{const c=HS[h.ac+iv];return!c||Date.now()-c.at>(c.bad?6e4:ttl)});if(!need.length)return;hBusy=true;
+  await Promise.all(need.map(async h=>{const k=h.ac+iv,old=HS[k];try{const d=await tornsy(h.ac,iv,n);HS[k]=d.length?{at:Date.now(),d}:{at:Date.now(),d:old?old.d:[],bad:true}}catch(e){HS[k]={at:Date.now(),d:old?old.d:[],bad:true}}}));
+  hBusy=false;renderHold()}
+function holdView(){
+  const H=holdings();if(!H.length)return null;const now=Date.now()/1e3,today0=Math.floor(now/86400)*86400,G=holdRange(H,now),col=holdColors(H),t0=G.t0,step=G.iv==='d1'?86400:HIV[G.iv][1];
+  let ready=true,bad=false;
+  const rows=H.map(h=>{const c=G.iv==='d1'?{d:d1.d[h.ac]||[]}:HS[h.ac+G.iv];if(!c)ready=false;else if(!c.d.length||c.bad)bad=true;
+    // a bar's price is the one at its end; your own purchases and the live price are exact points too
+    const P=(c?c.d:[]).map(x=>[Math.min(x[0]+step,now),x[1]]).concat(h.lots.filter(l=>l.t>0).map(l=>[l.t,l.p]),[[now,h.px]]).sort((a,b)=>a[0]-b[0]);
+    const at=t=>{let lo=0,hi=P.length-1;if(P[0][0]>t)return P[0][1];while(lo<hi){const m=(lo+hi+1)>>1;if(P[m][0]<=t)lo=m;else hi=m-1}return P[lo][1]};
+    const held=t=>{let s=0,k=0;for(const l of h.lots)if(l.t<=t){s+=l.sh;k+=l.sh*l.p}return{s,k}},first=h.lots.length?h.lots[0].t:0;
+    const from=(t,base)=>{let g=0,k=0;for(const l of h.lots){const b=l.t>=t&&l.t>0?l.p:base;g+=l.sh*(h.px-b);k+=l.sh*b}return{g,k,r:k?g/k:null}};  // shares bought after t count from the price you paid
+    const cl=t=>{const d=d1.d[h.ac]||[];let v=null;for(let i=d.length-1;i>=0;i--)if(d[i][0]<t){v=d[i][1];break}return v},y=cl(today0);
+    let pk=0,dd=0;const a=Math.max(t0,first);for(const p of[[a,at(a)],...P.filter(p=>p[0]>a)]){pk=Math.max(pk,p[1]);dd=Math.min(dd,p[1]/pk-1)}
+    return Object.assign({},h,{c:col(h.ac),P,at,held,first,cl,dd,rg:from(t0,at(t0)),td:y?from(today0,y):{g:null,k:0,r:null}})});
+  const sum=f=>rows.reduce((a,r)=>a+(f(r)||0),0),T={value:sum(r=>r.value),cost:sum(r=>r.cost),net:sum(r=>r.net),rg:sum(r=>r.rg.g),rk:sum(r=>r.rg.k),td:sum(r=>r.td.g),tk:sum(r=>r.td.k)};T.roi=T.cost?T.net/T.cost:null;
+  return{rows,T,now,today0,t0,lab:G.lab,iv:G.iv,ready,bad,first:holdFirst(H)}}
+const heldFor=(s)=>s<5400?Math.max(1,Math.round(s/60))+' min':s<129600?Math.round(s/3600)+' hours':s<60*86400?Math.round(s/86400)+' days':Math.round(s/2629800)+' months';
+function renderHold(){
+  const V=holdView();$('#holdP').hidden=!V;if(!V)return;const{rows,T}=V,cap=x=>x[0].toUpperCase()+x.slice(1),one=rows.length===1;
+  $('#holdMode').innerHTML=Object.entries(HMODES).map(([k,v])=>`<button data-m="${k}" class="${k===hMode?'on':''}" aria-pressed="${k===hMode}">${v[0]}</button>`).join('');
+  $('#holdWin').innerHTML=Object.keys(HWINS).map(k=>`<button data-w="${k}" class="${k===hWin?'on':''}" aria-pressed="${k===hWin}">${k==='Held'?'<span class="hide-s">Since bought</span><span class="only-s">Held</span>':k}</button>`).join('');
+  const by=rows.filter(r=>r.roi!=null).sort((a,b)=>b.roi-a.roi),b=by[0],w=by.at(-1),tb=rows.filter(r=>r.td.g!=null).sort((x,y)=>y.td.g-x.td.g)[0],wait=!V.ready,tw=rows.some(r=>r.td.g==null);  // yesterday's closes load a moment after the holdings do
+  kpis('#holdK',[
+    ['Net gain',sg(T.net),`If you sold it all now, after the 0.1% fee · ${big(T.value)} in ${rows.length} stock${one?'':'s'}, ${big(T.cost)} paid`,cls(T.net)],
+    ['Net ROI',pct(T.roi),`On what you paid · ${pct(T.cost?T.value/T.cost-1:null)} before the sell fee`,cls(T.roi)],
+    ['Today so far',tw?'…':sg(T.td),tw?'Loading prices':`${pct(T.tk?T.td/T.tk:null)} since Torn's midnight`+(tb&&!one?` · Most from ${tb.ac}: ${sg(tb.td.g)}`:''),tw?'':cls(T.td)],
+    ['This range',wait?'…':sg(T.rg),wait?'Loading prices':`${pct(T.rk?T.rg/T.rk:null)} · ${cap(V.lab)}, before the sell fee`,wait?'':cls(T.rg)],
+    ['Best holding',b?`${b.ac} ${pct(b.roi)}`:'–',b?`${sg(b.net)} net`+(w!==b?` · Weakest: ${w.ac} ${pct(w.roi)} (${sg(w.net)})`:''):'',b?cls(b.roi):'']]);
+  $('#holdLeg').innerHTML=(hMode==='price'||one?'':'<span><i style="background:var(--cy)"></i>All holdings</span>')+rows.map(r=>`<span><i style="background:${r.c}"></i>${esc(r.ac)}</span>`).join('');
+  const clip=hMode!=='price'&&V.first>V.t0+60;
+  $('#holdH1').textContent=`${HMODES[hMode][1]}, ${V.lab}`+(clip&&hWin!=='Held'?` (starts ${raceDay(V.first)}, your oldest purchase still held)`:'');
+  const E=getEng(),L=E?todayList(E):[],dot=c=>`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:7px;vertical-align:1px"></span>`;
+  const two=(a,b_,c,x='')=>`<td class="${x} ${c||''}">${esc(a)}${b_?`<span class="sub ${c||''}">${esc(b_)}</span>`:''}</td>`,rl=hWin==='Held'?'Since bought':cap(V.lab.replace('the ',''));
+  $('#hold').innerHTML=`<thead><tr><th class="l">Stock</th><th>Value</th><th class="hide-s">Shares</th><th class="hide-s">Avg paid</th><th class="hide-s">Price</th><th>Net gain</th><th>Net ROI</th><th>Today</th><th>${esc(rl)}</th><th class="hide-s">Biggest drop</th><th class="hide-s">Held</th><th class="hide-s">Forecast ${HZ}d</th></tr></thead><tbody>`+
+    rows.map(r=>{const m=market[r.id]||{},f=L.find(x=>x.acr===r.ac),own=+m.total_shares?r.sh/m.total_shares:null;
+      return`<tr data-id="${esc(r.id)}" class="click ${r.id==sel?'sel':''}"><td class="l">${dot(r.c)}<span class="ac">${esc(r.ac)}</span><span class="sub">${esc(r.name)}</span></td>`+two(big(r.value),T.value?(r.value/T.value*100).toFixed(0)+'% of holdings':'')+two(r.sh.toLocaleString(),own!=null?(own*100).toFixed(2)+'% of company':'','','hide-s')+two(money(r.avg),r.avg?'even at '+money(r.avg/(1-SELL_FEE)):'','','hide-s')+two(money(r.px),'','','hide-s')+
+        `<td class="${cls(r.net)}"><b>${esc(sg(r.net))}</b></td><td class="${cls(r.roi)}"><b>${esc(pct(r.roi))}</b></td>`+two(r.td.g==null?'…':sg(r.td.g),r.td.r==null?'':pct(r.td.r),cls(r.td.g))+two(wait?'…':sg(r.rg.g),wait?'':pct(r.rg.r),wait?'':cls(r.rg.g))+
+        `<td class="hide-s ${wait?'':cls(r.dd)}">${wait?'…':esc(pct(r.dd))}</td>`+two(r.first?heldFor(V.now-r.first):'–',r.first?'since '+raceDay(r.first):'','','hide-s')+two(f?pct(f.exp):'–',f?`ranked ${L.indexOf(f)+1} of ${L.length}`:'',f?cls(f.exp):'','hide-s')+'</tr>'}).join('')+'</tbody>'+
+    (one?'':`<tfoot><tr><td class="l"><b>All holdings</b></td><td><b>${esc(big(T.value))}</b></td><td class="hide-s"></td><td class="hide-s"></td><td class="hide-s"></td><td class="${cls(T.net)}"><b>${esc(sg(T.net))}</b></td><td class="${cls(T.roi)}"><b>${esc(pct(T.roi))}</b></td>`+two(tw?'…':sg(T.td),tw?'':pct(T.tk?T.td/T.tk:null),tw?'':cls(T.td))+two(wait?'…':sg(T.rg),wait?'':pct(T.rk?T.rg/T.rk:null),wait?'':cls(T.rg))+'<td class="hide-s"></td><td class="hide-s"></td><td class="hide-s"></td></tr></tfoot>');
+  $('#holdNote').textContent=`Only the shares you hold now; ones you already sold, and your dividend shares, aren't counted. Each purchase counts from the exact price and time you bought it. Net gain and Net ROI take off the 0.1% you'd pay to sell; Today, ${rl==='Since bought'?'Since bought':'the chosen range'} and the daily bars don't, since nothing has been sold yet.`+(hMode==='price'?' Dashed: before you bought it.':'')+(V.bad?' Some prices didn\'t load from Tornsy; trying again in a minute.':'');
+  drawHold(V);loadHold()}
+function holdAxis(P,W,Ht,t0,t1){ // time labels on round Torn times
+  const n=Math.max(2,Math.floor((W-P.l-P.r)/84)),D=86400,step=[300,600,900,1800,3600,7200,10800,14400,21600,43200,D,2*D,3*D,7*D,14*D,30*D,61*D,91*D].find(x=>(t1-t0)/x<=n)||182*D;let o='';
+  for(let t=Math.ceil(t0/step)*step;t<=t1;t+=step){const x=P.l+(t-t0)/Math.max(1,t1-t0)*(W-P.l-P.r);o+=`<line x1="${x}" x2="${x}" y1="${P.t}" y2="${Ht-P.b}" stroke="var(--line)" opacity=".45"/>`;if(x>P.l+14&&x<W-P.r-18)o+=`<text x="${x}" y="${Ht-6}" text-anchor="middle">${esc(step<D&&t%D?new Date(t*1e3).toISOString().slice(11,16):raceDay(t))}</text>`}return o}
+const holdStep=(span,usd)=>{if(!(span>0))return usd?1e6:.001;const k=Math.pow(10,Math.floor(Math.log10(span/5)));return[1,2,2.5,5,10].map(m=>m*k).find(x=>span/x<=6)};
+function holdGrid(lo,hi,Y,P,W,usd){const st=holdStep(hi-lo,usd),dp=Math.min(3,Math.max(0,-Math.floor(Math.log10(st*100)+1e-9)+(Math.abs(st*100/Math.pow(10,Math.floor(Math.log10(st*100)+1e-9))-2.5)<1e-6?1:0)));let o='';
+  for(let i=Math.ceil(lo/st-1e-9);i*st<=hi+st*1e-6;i++){const g=i*st,y=Y(g);o+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"${i?'':' stroke-width="1.6"'}/><text x="${P.l-5}" y="${y+4}" text-anchor="end">${usd?(i?esc((g>0?'+':'')+big(g)):'$0'):(g>0&&i?'+':'')+(i?g*100:0).toFixed(dp)+'%'}</text>`}return o}
+function drawHold(V){V=V&&V.rows?V:holdView();drawHoldLine(V);drawHoldDays(V)}
+function drawHoldLine(V){
+  const s=$('#holdChart');if(!s)return;if(!V){s.innerHTML='';return}const W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  if(!V.ready){s.innerHTML=`<text x="${W/2}" y="${Ht/2}" text-anchor="middle">Loading prices…</text>`;hover(s,[],null);return}
+  const pr=hMode==='price',usd=hMode==='gain',t0=pr?V.t0:Math.max(V.t0,V.first),t1=V.now,ts=[...new Set([t0,...V.rows.flatMap(r=>r.P.map(p=>p[0])),t1])].filter(t=>t>=t0&&t<=t1).sort((a,b)=>a-b);
+  if(ts.length<2){s.innerHTML='';hover(s,[],null);return}
+  const val=(q,k)=>usd?q-k:k?q/k-1:null,LN=V.rows.map(r=>{const p0=r.at(t0);return{n:r.ac,c:r.c,v:ts.map(t=>{if(pr)return r.at(t)/p0-1;const h=r.held(t);return h.s?val(h.s*r.at(t)*(1-SELL_FEE),h.k):null}),dash:pr?ts.map(t=>!r.held(t).s):null}});
+  if(!pr&&V.rows.length>1)LN.unshift({n:'All holdings',c:'var(--cy)',all:true,v:ts.map(t=>{let q=0,k=0;for(const r of V.rows){const h=r.held(t);q+=h.s*r.at(t)*(1-SELL_FEE);k+=h.k}return k?val(q,k):null})});
+  const all=[0,...LN.flatMap(l=>l.v.filter(v=>v!=null))],hi0=Math.max(...all),lo0=Math.min(...all),pad=(hi0-lo0)*.06||(usd?1e6:.001),hi=hi0+pad,lo=lo0-pad,P={l:usd?62:54,r:12,t:10,b:22},X=t=>P.l+(t-t0)/(t1-t0)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/(hi-lo)*(Ht-P.t-P.b);
+  let o=holdGrid(lo,hi,Y,P,W,usd)+holdAxis(P,W,Ht,t0,t1);
+  for(const l of[...LN.filter(x=>!x.all),...LN.filter(x=>x.all)]){let run=[],d0=null;const out=()=>{if(run.length>1)o+=`<polyline fill="none" stroke="${l.c}" stroke-width="${l.all?2.6:1.8}" stroke-linejoin="round" opacity="${l.all?1:.9}"${d0?' stroke-dasharray="4 4"':''} points="${run.join(' ')}"/>`};
+    l.v.forEach((v,i)=>{if(v==null)return;const pt=X(ts[i]).toFixed(1)+','+Y(v).toFixed(1),d=!!(l.dash&&l.dash[i]);if(d0!==null&&d!==d0){run.push(pt);out();run=[]}d0=d;run.push(pt)});out()}
+  s.innerHTML=o;const f=v=>usd?sg(v):pct(v);
+  hover(s,ts.map(X),i=>{const L=LN.map(l=>({l,v:l.v[i]})).filter(x=>x.v!=null).sort((a,b)=>(b.l.all?1:0)-(a.l.all?1:0)||b.v-a.v);
+    return{y0:P.t,y1:Ht-P.b,marks:L.map(x=>({y:Y(x.v),c:x.l.c})),html:`<div class="th">${esc(raceTime(ts[i]))}</div>`+L.map(x=>{const r=V.rows.find(y=>y.ac===x.l.n);return tipRow(x.l.n,f(x.v)+(r?' at '+money(r.at(ts[i])):''),x.l.c)}).join('')}});
+}
+function holdDays(V){ // each Torn day's change for the shares you hold now: from the price you paid on the day you bought, from the last close after that
+  const f=V.first?Math.floor(V.first/86400)*86400:V.today0-13*86400,out=[];
+  for(let d=f;d<=V.today0;d+=86400)out.push({t:d,live:d===V.today0,v:V.rows.map(r=>{const c1=d===V.today0?r.px:r.cl(d+86400),c0=r.cl(d);if(c1==null)return null;let g=0,on=false;for(const l of r.lots)if(l.t<d+86400){on=true;g+=l.sh*(c1-(l.t>=d&&l.t>0?l.p:c0??l.p))}return on?g:null})});return out}
+function drawHoldDays(V){
+  const s=$('#holdDay');if(!s)return;if(!V){s.innerHTML='';return}const W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
+  const L=V.rows,G=holdDays(V).slice(-Math.max(4,Math.floor(W/(L.length*9+14)))),all=[0,...G.flatMap(g=>g.v.filter(x=>x!=null))],hi=Math.max(...all),lo=Math.min(...all),P={l:62,r:8,t:10,b:22},Y=v=>P.t+(hi-v)/((hi-lo)||1)*(Ht-P.t-P.b),bw=Math.min(150,(W-P.l-P.r)/G.length),w=bw*.78/L.length;
+  let o=holdGrid(lo,hi,Y,P,W,true);const lab=Math.max(1,Math.ceil(G.length/Math.max(2,Math.floor((W-P.l-P.r)/60)))),nm=g=>g.live?'Today':raceDay(g.t);
+  G.forEach((g,i)=>{const x0=P.l+i*bw+bw*.11;g.v.forEach((v,k)=>{if(v==null)return;const h=Math.abs(Y(v)-Y(0));o+=`<rect x="${(x0+k*w).toFixed(1)}" y="${Y(Math.max(0,v)).toFixed(1)}" width="${Math.max(1,w-1).toFixed(1)}" height="${Math.max(.5,h).toFixed(1)}" fill="${L[k].c}" opacity="${g.live?.5:.9}"/>`});
+    if(g.live||(i%lab===0&&G.length-1-i>=lab))o+=`<text x="${P.l+i*bw+bw/2}" y="${Ht-6}" text-anchor="middle">${esc(nm(g))}</text>`});
+  s.innerHTML=o;hover(s,G.map((_,i)=>P.l+i*bw+bw/2),i=>{const g=G[i],v=L.map((r,k)=>({r,v:g.v[k]})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);return{y0:P.t,y1:Ht-P.b,band:{x:P.l+i*bw,w:bw},html:`<div class="th">${esc(g.live?'Today so far':raceDay(g.t))}</div>`+(v.length>1?tipRow('All holdings',sg(v.reduce((a,x)=>a+x.v,0)),'var(--cy)'):'')+v.map(x=>tipRow(x.r.ac,sg(x.v),x.r.c)).join('')}});
 }
 const COLS=[['star',''],['ac','Stock'],['px','Price'],['ch','Today'],['tr','30 days'],['m30','30-day change'],['cap','Market cap'],['inv','Investors']];
 function renderBoard(h){if(!$('#board'))return;
@@ -1822,7 +1919,7 @@ const curYmNow=()=>{const d=new Date();return d.getUTCFullYear()+'-'+String(d.ge
 let DATA=(()=>{const l=LS.get('tst_data',null);return l&&l.v?l:{v:1,cur:curYmNow(),hist:{},months:[],tx:[],updated:0,empty:true}})();
 const saveData=()=>{if(DATA.empty)return;DATA.updated=Date.now();LS.set('tst_data',DATA)};
 /* ---------- synced settings: stored (locked) inside the records, newest change wins per setting ---------- */
-const SYNC_KEYS=['tst_N','tst_logIgnore','tst_res','tst_int','tst_win','tst_layout','tst_moveAck','tst_dropAck','tst_proj','tst_invSel','tst_invSort'];
+const SYNC_KEYS=['tst_N','tst_logIgnore','tst_res','tst_int','tst_win','tst_hwin','tst_hmode','tst_layout','tst_moveAck','tst_dropAck','tst_proj','tst_invSel','tst_invSort'];
 let syncT=LS.get('tst_syncT',{}),setTimer=null;
 let userAt=0;['pointerdown','keydown','change','input','dragend','drop'].forEach(ev=>document.addEventListener(ev,()=>{userAt=Date.now()},true));
 const sameV=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -1847,6 +1944,7 @@ function applySettings(){ // bring this browser in line with the synced settings
   if(ch.has('tst_N'))opt.N=LS.get('tst_N',3);
   if(ch.has('tst_res'))reserve=LS.get('tst_res',null)||{...RES0};
   if(ch.has('tst_win'))win=LS.get('tst_win','1M');
+  if(ch.has('tst_hwin'))hWin=LS.get('tst_hwin','1W');if(ch.has('tst_hmode'))hMode=LS.get('tst_hmode','roi');
   if(ch.has('tst_invSel'))invSel=LS.get('tst_invSel',null);
   if(ch.has('tst_invSort'))invSort=LS.get('tst_invSort',['bal',-1]);
   if(ch.has('tst_proj'))proj=Object.assign({start:null,dep:0,years:3,basis:'all',custom:1.5},LS.get('tst_proj',{}));
@@ -2481,6 +2579,8 @@ $('#moveGo').onclick=e=>{e.preventDefault();$('[data-pid="p-moves"]').scrollInto
 $('#recapM').onchange=e=>{recapSel=e.target.value;recapPicked=true;renderRecap()};
 $('#recapImg').onclick=recapImage;
 $('#toFund').onclick=async()=>{termChart=false;sel='fund';LS.set('tst_sel2',sel);placeChart();await loadIntra();renderMarket();redrawAll()};
+$('#holdWin').onclick=e=>{const b=e.target.closest('button');if(!b)return;hWin=b.dataset.w;LS.set('tst_hwin',hWin);renderHold()};
+$('#holdMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;hMode=b.dataset.m;LS.set('tst_hmode',hMode);renderHold()};
 $('#win').onclick=async e=>{const b=e.target.closest('button');if(!b)return;win=b.dataset.w;LS.set('tst_win',win);await loadIntra();renderMarket()};
 $('#optN').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.N=+b.dataset.n;LS.set('tst_N',opt.N);renderPicks()};
 document.addEventListener('click',e=>{const r=e.target.closest('tr[data-pickn]');if(r){opt.N=+r.dataset.pickn;LS.set('tst_N',opt.N);renderPicks()}});
@@ -2605,7 +2705,7 @@ document.addEventListener('click',async e=>{
   const cd=e.target.closest('.card[data-acr]');if(cd){const m=byAcr(cd.dataset.acr);if(m){sel=m.stock_id+'';LS.set('tst_sel2',sel);if(view!=='picks')location.hash='fund';else termChart=true;placeChart();await loadIntra();renderMarket();redrawAll();$('[data-pid="m-chart"]').scrollIntoView({behavior:'smooth',block:'start'})}return}
   const tr=e.target.closest('tbody tr.click[data-id]');if(tr&&!e.target.closest('input,button')){sel=tr.dataset.id;LS.set('tst_sel2',sel);if(view!=='fund'&&view!=='picks')location.hash='fund';if(view==='picks'){termChart=true;const cp=document.querySelector('[data-pid="m-chart"]');if(cp&&cp.classList.contains('collapsed')){cp.classList.remove('collapsed');LAY.collapsed=LAY.collapsed.filter(x=>x!=='m-chart');LS.setLocal('tst_layout',LAY)}}placeChart();await loadIntra();renderMarket();redrawAll();$('#chart').scrollIntoView({behavior:'smooth',block:'center'})}
 });
-const ro=new ResizeObserver(()=>redrawAll());['#chart','#roiChart','#btChart','#oleChart','#calChart','#invChart','#projChart','#invRoi'].forEach(x=>ro.observe($(x)));
+const ro=new ResizeObserver(()=>redrawAll());['#chart','#holdChart','#roiChart','#btChart','#oleChart','#calChart','#invChart','#projChart','#invRoi'].forEach(x=>ro.observe($(x)));
 setInterval(tick,1000);
 window.addEventListener('hashchange',route);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&Date.now()>nextAt)refresh()});
