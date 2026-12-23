@@ -41,6 +41,8 @@ const read=pg=>pg.evaluate(()=>({k:[...document.querySelectorAll('#holdK .kpi')]
 const num=s=>{const m=String(s).match(/([+-]?)\$?(-?)\$?([\d.,]+)([tbmk]?)/);return(m[1]==='-'||m[2]==='-'?-1:1)*parseFloat(m[3].replace(/,/g,''))*({t:1e12,b:1e9,m:1e6,k:1e3}[m[4]]||1)},near=(a,b,tol)=>Math.abs(a-b)<=tol;
 // ---- right answers, worked out here ----
 const mine=a=>{let sk=DIV[a]||0;return LOTS[a].map(l=>{const k=Math.min(sk,l.shares);sk-=k;return{t:l.time_bought,sh:l.shares-k,p:l.bought_price}}).filter(l=>l.sh>0)};
+// a range starts from the last price bar before it, so its start can be up to one bar old: how much money that could move
+const slack=(a,t0,step)=>{let d=0;for(let k=0;k<=20;k++)d=Math.max(d,Math.abs(px(a,t0)-px(a,t0-step*k/20)));return d*mine(a).reduce((x,l)=>x+l.sh,0)*1.05+6e6};
 const want=(a,t0)=>{const L=mine(a),P=STATE.prices[a],sh=L.reduce((x,l)=>x+l.sh,0),c=L.reduce((x,l)=>x+l.sh*l.p,0),net=sh*P*.999-c,f=(t,b)=>{let g=0,k=0;for(const l of L){const q=l.t>=t?l.p:b;g+=l.sh*(P-q);k+=l.sh*q}return[g,g/k,k]};return{sh,c,v:sh*P,net,roi:net/c,avg:c/sh,td:f(today0,px(a,today0)),rg:f(t0,px(a,t0))}};
 const order=await page.evaluate(()=>[...document.querySelectorAll('#sg-picks>.panel')].filter(p=>p.offsetParent).map(p=>p.dataset.pid));
 ok(order.indexOf('p-hold')===order.indexOf('p-trades')-1,'sits right above Today\'s targets, even with a layout saved before it existed ('+order.slice(0,6).join(', ')+')');
@@ -52,7 +54,7 @@ exp.forEach((e,i)=>{const r=D.r[i];ok(near(num(r[1]),e.v,e.v*.006)&&r[2].startsW
   ok(near(num(r[3]),e.avg,.0051),`${e.a}: average paid ${r[3]} leaves the old dividend shares out (want ${e.avg.toFixed(2)})`);
   ok(near(num(r[5]),e.net,Math.abs(e.net)*.006+1e6)&&near(parseFloat(r[6]),e.roi*100,.0051),`${e.a}: net gain ${r[5]}, net ROI ${r[6]} (want ${(e.net/1e9).toFixed(3)}b, ${(e.roi*100).toFixed(2)}%)`);
   ok(near(num(r[7]),e.td[0],Math.abs(e.td[0])*.006+3e6),`${e.a}: today ${r[7]} (want ${(e.td[0]/1e6).toFixed(0)}m; shares bought today count from what was paid)`);
-  ok(near(num(r[8]),e.rg[0],Math.abs(e.rg[0])*.006+e.v*.0007)&&/%/.test(r[8]),`${e.a}: past 7 days ${r[8]} (want ${(e.rg[0]/1e6).toFixed(0)}m)`)});
+  ok(near(num(r[8]),e.rg[0],Math.abs(e.rg[0])*.006+slack(e.a,now-7*DAY,3600))&&/%/.test(r[8]),`${e.a}: past 7 days ${r[8]} (want ${(e.rg[0]/1e6).toFixed(0)}m)`)});
 const net=exp.reduce((x,e)=>x+e.net,0),cost=exp.reduce((x,e)=>x+e.c,0);
 ok(near(num(D.k[0].replace(/^net gain/i,'')),net,Math.abs(net)*.006+1e6)&&near(parseFloat(D.k[1].replace(/^net roi/i,'')),net/cost*100,.0051),'cards: total net gain and net ROI ('+D.k[0].slice(0,18)+', '+D.k[1].slice(0,16)+')');
 ok(near(num(D.f[5]),net,Math.abs(net)*.006+1e6)&&/All holdings/.test(D.f[0]),'the total row matches the cards: '+D.f.filter(Boolean).join(' | '));
@@ -69,7 +71,7 @@ const tp=await tipAt(.995);ok(/TCT All holdings/.test(tp)&&near(parseFloat(tp.sp
 const seen={};for(const w of['1H','1D','1W','1M','3M','1Y','Held']){asked=[];await page.click(`#holdWin [data-w="${w}"]`);await page.waitForFunction(w=>document.querySelector(`#holdWin [data-w="${w}"].on`)&&document.querySelectorAll('#holdChart polyline').length&&!/…/.test(document.querySelector('#hold').innerText),w,{timeout:20000}).catch(()=>{});await page.waitForTimeout(150);
   const d=await read(page);seen[w]=d;const sec={'1H':3600,'1D':DAY,'1W':7*DAY,'1M':30*DAY,'3M':90*DAY,'1Y':365*DAY}[w],t0=sec?now-sec:T(8.2),W=want('IST',t0),r=d.r.find(r=>r[0].startsWith('IST'));
   ok(d.ln.length===4&&!/NaN|undefined|Infinity|n\/a/.test(JSON.stringify(d)),`${w}: 4 lines, clean numbers; ${d.t}; axis ${d.ax.slice(-4).join(' ')}`);
-  ok(near(num(r[8]),W.rg[0],Math.abs(W.rg[0])*.01+(sec===3600?6e6:sec===DAY?2e7:7e7)),`  IST over this range ${r[8]} (want ${(W.rg[0]/1e6).toFixed(0)}m)`);
+  ok(near(num(r[8]),W.rg[0],Math.abs(W.rg[0])*.01+slack('IST',t0,{'1H':60,'1D':300,'1W':3600,'1M':14400,'3M':DAY,'1Y':DAY,Held:3600}[w])),`  IST over this range ${r[8]} (want ${(W.rg[0]/1e6).toFixed(0)}m)`);
   if(w==='Held')ok(/Since bought/i.test(d.h[8])&&near(num(d.k[3].replace(/this range/i,'')),net+exp.reduce((x,e)=>x+e.v,0)*.001,3e7),'  since you bought = net gain plus the unpaid sell fee: '+d.k[3])}
 ok(/starts/.test(seen['1Y'].t)&&/oldest purchase/.test(seen['1Y'].t),'a range longer than you\'ve held says where the line starts: '+seen['1Y'].t);
 const ivs=[...new Set(asked.map(x=>x.split(' ')[1]))];asked=[];await page.click('#holdWin [data-w="1W"]');await page.waitForTimeout(700);ok(asked.length===0,'going back to a range already loaded asks Tornsy for nothing');

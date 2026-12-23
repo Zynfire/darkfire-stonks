@@ -1,7 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>39th Street Stock Fund · Investors</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#03050b"><link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png?v=3"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3"><link rel="apple-touch-icon" href="icons/icon-180.png?v=3"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="39th Fund">
+<title>39th Street Stock Fund · Investors</title>
+<meta name="description" content="Got money sitting around in Torn? Put it to work. One shared pool of stocks, managed for the best net return each month. Free for the 39th family.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="39th Street"><meta property="og:url" content="https://39th.darkfire.digital/">
+<meta property="og:title" content="39th Street Stock Fund"><meta property="og:description" content="Got money sitting around in Torn? Put it to work. One shared pool of stocks, managed for the best net return each month. Free for the 39th family.">
+<meta property="og:image" content="https://39th.darkfire.digital/icons/preview.png?v=1"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="39th Street Stock Fund">
+<meta name="twitter:card" content="summary_large_image"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#03050b"><link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png?v=3"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3"><link rel="apple-touch-icon" href="icons/icon-180.png?v=3"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="39th Fund">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&family=Exo+2:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -209,6 +214,10 @@ body.light .ccard{background:rgba(0,0,0,.03)}
 body.light .rstats div{background:rgba(0,0,0,.03)}body.light .rstats b{text-shadow:none}
 @media(max-width:560px){.rstats{grid-template-columns:repeat(2,1fr)}}
 .ckey{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px;font-size:14px;color:var(--mut)}.ckey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}.ckey b{color:var(--ink);margin-left:4px}
+#startBtn{border-radius:6px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
+html.secret #startBtn,html.secret #discBar{display:none}  /* someone with a private link already invests */
+@media(max-width:760px){html:not(.secret) header .live{display:none}#startBtn{order:2;min-height:38px;padding:0 11px;font-size:14px}html:not(.secret) header h1{white-space:normal;line-height:1.2}html:not(.secret) header h1 b:first-of-type::before{content:"\A";white-space:pre}}
+.movebar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:14px 18px;border:1px solid rgba(255,79,134,.7);border-left:4px solid var(--dn);border-radius:4px;background:linear-gradient(90deg,rgba(255,79,134,.22),rgba(255,79,134,.06));color:var(--ink);font:600 17px/1.35 Rajdhani,sans-serif;letter-spacing:.03em}.movebar[hidden]{display:none}.movebar b{color:#ff8fb0;letter-spacing:.08em}.movebar span{flex:1 1 260px}
 html:not(.secret) #ikP{display:contents}html:not(.secret) #ikH{display:none}#ikP{padding-top:16px}#ikH{margin-bottom:14px}
 html{scroll-padding-top:var(--hdrH,90px)}
 .kpis>.kpi,.shells>.shell,.intro-g>li{cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.cdrag{opacity:.9;outline:2px dashed var(--cy);outline-offset:3px;cursor:grabbing!important;z-index:5;position:relative;box-shadow:0 0 28px rgba(var(--cyrgb),.35)}
@@ -266,6 +275,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   <span class="live" style="font-size:16px">Investor report</span>
   <span class="sp"></span>
   <button id="menuBtn" class="btn" aria-label="Menu" aria-expanded="false">☰</button>
+  <a class="btn" id="startBtn" href="https://discord.com/users/535834530393751554" target="_blank" rel="noopener" title="Message Darkfire on Discord">Start Investing</a>
   <div class="ctl" id="ctlMenu"><button id="custBtn" aria-label="Customize layout">Customize</button><button id="reloadBtn" class="menuOnly" aria-label="Reload the page">Refresh</button></div>
 </header>
 <main class="view on" id="v-investors">
@@ -289,6 +299,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <div class="tools" style="margin-top:20px"><h2 style="margin:0;font-size:17px">Monthly statement</h2><span class="sp"></span><select id="stmtM" class="btn" aria-label="Month"></select><button class="btn" id="stmtImg">Save statement</button></div>
     <div class="recap" id="stmt" style="margin-top:10px"></div>
   </div>
+  <div class="movebar" id="discBar" role="note"><b>DISCLAIMER:</b><span>If you don't already have $2b in the bank and all the stock dividends that yield a higher return than the 39th fund, do that first!</span></div>
   <div class="panel" data-pid="inv-cmp" data-title="How the fund compares">
     <h2>How the fund compares</h2>
     <div class="scroll"><table id="cmpT"></table></div>
@@ -678,15 +689,18 @@ document.addEventListener('change',e=>{if(e.target.id==='wrapY'){wrapYear=e.targ
 document.addEventListener('click',e=>{if(e.target.id==='wrapImg')saveImg($('#wrap'),`39th Street Stock Fund ${wrapYear} in review`,e.target);
   if(e.target.id==='stmtImg'){const p=invSel||'Investor';saveImg($('#stmt'),`39th Street Stock Fund ${p} ${ymL(stmtSel||'')} statement`,e.target)}});
 document.addEventListener('click',e=>{const mb=e.target.closest('#menuBtn'),m=document.getElementById('ctlMenu');if(!m)return;if(mb){const o=m.classList.toggle('open');mb.setAttribute('aria-expanded',o);return}if(m.classList.contains('open')&&e.target.closest('#ctlMenu button'))setTimeout(()=>m.classList.remove('open'),50)});
+function projMonth(M){ // where the month would end: the return so far, then the fund's median month spread over the days left
+  const[y,m]=M.cur.split('-').map(Number),a=monthTs(y,m),b=monthTs(m===12?y+1:y,m===12?1:m+1),left=Math.min(b-a,Math.max(0,b-Date.now()/1e3));
+  return{left:Math.ceil(left/86400),v:M.roi==null?M.med:(1+M.roi)*Math.pow(1+M.med,left/(b-a))-1}}
 function renderInvestors(roi){setTimeout(()=>{for(const f of[renderTrillion,renderWrap])try{f()}catch(e){console.warn(e)}},0);
-  const M=IM=invModel(roi),live=M.roi!=null,F=fundInfo();
+  const M=IM=invModel(roi),live=M.roi!=null,F=fundInfo(),PJ=projMonth(M),LV=LIVE&&LIVE.cur===M.cur&&LIVE.v>0;  // LIVE.v: what the fund's stocks and cash are worth right now, the same number as the dashboard's Fund balance
   kpis('#ik',[
-    ['Fund at start of '+ymL(F.cur),big(F.start),`39th family fund + private investors`,'cy'],
+    ['Fund balance',big(LV?LIVE.v:F.start+F.dep),`39th family fund + private investors · `+(LV?`Including ${ymL(M.cur)} so far`:`At the start of ${ymL(M.cur)}`),'cy'],
     ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
     ['Yearly return',pct(M.yr,1),`Last 12 months compounded · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`,'up'],
     ['Positive months',`${M.pos} of ${M.closed.length}`,'Months the fund made money','cy'],
     ['Earned for investors',big(F.earned+(live?F.base*M.roi:0)),'Fund returns only, all investors, all time','amb'],
-    ['Current investors',String(F.nAct),`${F.nFormer} former investor${F.nFormer===1?'':'s'}`,'']]);
+    [ymL(M.cur).slice(0,3)+' projected ROI',pct(PJ.v),live?`${pct(M.roi)} so far, ${PJ.left} day${PJ.left===1?'':'s'} left · If the rest of the month goes at the fund's median pace`:`The fund's median month`,cls(PJ.v)]]);
   if($('#invAsOf'))$('#invAsOf').textContent=live?`Balances include ${ymL(M.cur)} returns so far${typeof key==='undefined'&&LIVE&&LIVE.at?' · updated '+new Date(LIVE.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}`:`Balances as of the start of ${ymL(M.cur)}`;
   const[sk,sd]=invSort,val=p=>({n:p.n.toLowerCase(),bal:p.bal,share:p.share,mtd:p.mtdE??-Infinity,last:p.lastE??-Infinity,life:p.lifetime,net:p.netIn??-Infinity,twr:p.twr,since:p.since})[sk];
   const rows=[...M.act].sort((a,b)=>{const A=val(a),B=val(b);return(typeof A==='string'?A.localeCompare(B):A-B)*sd});
@@ -853,14 +867,14 @@ function drawCmp(){ // what $10b becomes over 12 months in each option (the Torn
 function renderCompare(){
   const el=$('#cmpT');if(!el||!IM)return;const C=typeof LIVE!=='undefined'&&LIVE&&LIVE.compare;
   const yr=mo=>Math.pow(1+mo,12)-1,TERM={'1w':'1-week','2w':'2-week','1m':'1-month','2m':'2-month','3m':'3-month'};
-  const rows=[{n:'39th Street Stock Fund',mo:IM.med,y:IM.yr,sub:'Median month since '+ymL(IM.closed[0]?IM.closed[0][0]:IM.cur)+'',lim:'No limit',acc:'Any time (withdrawals pay Torn’s 0.1% sell fee)',me:true,y:Math.pow(1+IM.med,12)-1,act:IM.yr}];
+  const rows=[{n:'39th Street Stock Fund',mo:IM.med,y:IM.yr,sub:'Median month since '+ymL(IM.closed[0]?IM.closed[0][0]:IM.cur)+'',lim:'No limit',acc:'Any time (withdrawals pay Torn’s 0.1% sell fee)',me:true,gm:Math.pow(1+IM.yr,1/12)-1}];
   if(C&&C.bank)rows.push({n:'Torn City Bank',mo:C.bank.mo,sub:`${TERM[C.bank.term]||C.bank.term} term, ${C.bank.apr.toFixed(2)}% APR before merits`,lim:'$2b per player ($3b with an Oil Rig job)',acc:`Locked until the ${TERM[C.bank.term]||''} term ends`});
   if(C&&C.cayman)rows.push({n:'Cayman Islands bank',mo:C.cayman.mo,sub:`Up to ${(C.cayman.max*100).toFixed(3)}% with job and faction perks`,lim:'No limit',acc:'Money must stay the whole month'});
   if(C&&C.pi)rows.push({n:'Renting out a Private Island',mo:C.pi.mo,sub:`Rent ${big(C.pi.rent)}/day on a ${big(C.pi.price)} maxed island`,lim:'One island per purchase',acc:'Sell the island to get your money back',y:C.pi.mo*12});
   el.innerHTML=`<thead><tr><th class="l">Where your money goes</th><th>A month</th><th>A year</th><th class="l hide-s">How much you can put in</th><th class="l hide-s">Getting it out</th></tr></thead><tbody>`+
     rows.map(r=>`<tr${r.me?' class="sel"':''}><td class="l"><b class="${r.me?'cy':''}">${esc(r.n)}</b><span class="sub">${esc(r.sub)}</span></td><td class="${cls(r.mo)}"><b>${esc(pct(r.mo))}</b></td><td>${esc(pct(r.y!=null?r.y:yr(r.mo),1))}</td><td class="l hide-s">${esc(r.lim)}</td><td class="l hide-s">${esc(r.acc)}</td></tr>`).join('')+'</tbody>';
-  {const sv=$('#cmpChart');if(sv){sv._rows=rows.map(r=>({n:r.n,mo:r.mo,me:r.me,lin:r.n.startsWith('Renting'),bank:r.n==='Torn City Bank'}));drawCmp()}}
-  $('#cmpNote').textContent=C?`Bank and island figures update automatically from Torn${C.at?', last checked '+new Date(C.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}. A year is 12 months of the monthly figure, reinvested each month for the fund and the banks; island rent can't be reinvested in the same island, so it isn't compounded.${IM&&IM.yr!=null?` The fund's actual last 12 months: ${pct(IM.yr,1)}.`:''} Past fund returns don't guarantee future returns.`:'Loading the latest bank and island rates…';
+  {const sv=$('#cmpChart');if(sv){sv._rows=rows.map(r=>({n:r.n,mo:r.gm??r.mo,me:r.me,lin:r.n.startsWith('Renting'),bank:r.n==='Torn City Bank'}));drawCmp()}}
+  $('#cmpNote').textContent=C?`Bank and island figures update automatically from Torn${C.at?', last checked '+new Date(C.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}. The fund's year is what it really returned over the last 12 months, and the chart uses that too. For the banks, a year is 12 months of the monthly figure, reinvested each month; island rent can't be reinvested in the same island, so it isn't compounded. Past fund returns don't guarantee future returns.`:'Loading the latest bank and island rates…';
 }
 
 const invRoi=()=>LIVE&&LIVE.cur===DATA.cur&&LIVE.roi!=null?LIVE.roi:null;
@@ -868,6 +882,8 @@ function redrawAll(){redrawInv()}
 $('#custBtn').onclick=openCustom;$('#custClose').onclick=()=>$('#custDlg').close();$('#custReset').onclick=resetLayout;
 const ro=new ResizeObserver(()=>redrawAll());['#invChart','#projChart','#invRoi'].forEach(x=>ro.observe($(x)));
 initLayout();
+{const g=$('#sg-inv'),d=$('#discBar'),c=g.querySelector('[data-pid="inv-cmp"]'),put=()=>{if(c.previousElementSibling!==d)c.before(d);d.hidden=c.classList.contains('uhide')};put();  // the bar follows its panel when sections are dragged or hidden
+  new MutationObserver(put).observe(g,{childList:true,subtree:true,attributes:true,attributeFilter:['class']})}
 load().then(ok=>{if(!ok){$('#ik').innerHTML='<p class="note">Loading the fund’s figures…</p>';return}renderInvestors(invRoi());if(DATA.name)$('#invName').textContent=DATA.name+'’s account'});
 setInterval(()=>load().then(ok=>{if(ok){renderInvestors(invRoi());if(DATA.name)$('#invName').textContent=DATA.name+'’s account'}}),120e3);
 window.addEventListener('hashchange',()=>{TOKEN=location.hash.slice(1);load().then(ok=>{if(ok){renderInvestors(invRoi());if(DATA.name){$('#invName').textContent=DATA.name+'’s account';$('#invDetailP').scrollIntoView({behavior:'smooth',block:'start'})}}})});
