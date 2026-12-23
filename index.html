@@ -681,7 +681,7 @@ document.addEventListener('click',e=>{const mb=e.target.closest('#menuBtn'),m=do
 function renderInvestors(roi){setTimeout(()=>{for(const f of[renderTrillion,renderWrap])try{f()}catch(e){console.warn(e)}},0);
   const M=IM=invModel(roi),live=M.roi!=null,F=fundInfo();
   kpis('#ik',[
-    ['Fund at start of '+ymL(F.cur),big(F.start),`39th fund + private investors · ${big(F.base)} earning this month`,'cy'],
+    ['Fund at start of '+ymL(F.cur),big(F.start),`39th family fund + private investors`,'cy'],
     ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
     ['Yearly return',pct(M.yr,1),`Last 12 months compounded · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`,'up'],
     ['Positive months',`${M.pos} of ${M.closed.length}`,'Months the fund made money','cy'],
