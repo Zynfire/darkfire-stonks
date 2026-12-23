@@ -2216,7 +2216,7 @@ function drawCmp(){ // what $10b becomes over 12 months in each option (the Torn
 function renderCompare(){
   const el=$('#cmpT');if(!el||!IM)return;const C=typeof LIVE!=='undefined'&&LIVE&&LIVE.compare;
   const yr=mo=>Math.pow(1+mo,12)-1,TERM={'1w':'1-week','2w':'2-week','1m':'1-month','2m':'2-month','3m':'3-month'};
-  const rows=[{n:'39th Street Stock Fund',mo:IM.med,y:IM.yr,sub:'Median month since '+ymL(IM.closed[0]?IM.closed[0][0]:IM.cur)+'',lim:'No limit',acc:'Any time (withdrawals pay the 0.1% sell fee)',me:true,y:Math.pow(1+IM.med,12)-1,act:IM.yr}];
+  const rows=[{n:'39th Street Stock Fund',mo:IM.med,y:IM.yr,sub:'Median month since '+ymL(IM.closed[0]?IM.closed[0][0]:IM.cur)+'',lim:'No limit',acc:'Any time (withdrawals pay Torn’s 0.1% sell fee)',me:true,y:Math.pow(1+IM.med,12)-1,act:IM.yr}];
   if(C&&C.bank)rows.push({n:'Torn City Bank',mo:C.bank.mo,sub:`${TERM[C.bank.term]||C.bank.term} term, ${C.bank.apr.toFixed(2)}% APR before merits`,lim:'$2b per player ($3b with an Oil Rig job)',acc:`Locked until the ${TERM[C.bank.term]||''} term ends`});
   if(C&&C.cayman)rows.push({n:'Cayman Islands bank',mo:C.cayman.mo,sub:`Up to ${(C.cayman.max*100).toFixed(3)}% with job and faction perks`,lim:'No limit',acc:'Money must stay the whole month'});
   if(C&&C.pi)rows.push({n:'Renting out a Private Island',mo:C.pi.mo,sub:`Rent ${big(C.pi.rent)}/day on a ${big(C.pi.price)} maxed island`,lim:'One island per purchase',acc:'Sell the island to get your money back',y:C.pi.mo*12});
