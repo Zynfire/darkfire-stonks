@@ -161,13 +161,20 @@ async function compare(){
     out.bank=best}catch(e){}
   try{const v2=async q=>(await fetch(BASE+'v2/'+q+'&key='+KEY)).json();
     const sal=(await v2('market/13/properties?limit=100')).properties?.listings||[],ren=(await v2('market/13/rentals?limit=100')).rentals?.listings||[];
+    // the rent you'd really get: a new landlord has to match the cheap end of the identical islands on offer, so take the level the lowest tenth ask
+    // (the middle asking price is what islands nobody has rented yet are asking). The renter pays the upkeep.
     const hmax=Math.max(0,...sal.map(x=>+x.happy||0)),price=Math.min(...sal.filter(x=>+x.happy===hmax).map(x=>+x.cost)),rents=ren.filter(x=>+x.happy===hmax).map(x=>+x.cost_per_day).sort((a,b)=>a-b);
-    if(rents.length&&isFinite(price)&&price>0){const rent=rents[Math.floor(rents.length/2)];out.pi={rent,price,mo:rent*30.44/price}}}catch(e){}
+    if(rents.length&&isFinite(price)&&price>0){const rent=rents[Math.floor(rents.length/10)];out.pi={rent,price,mo:rent*30.44/price}}}catch(e){}
   return out;
 }
 let cmp=null;try{const old=JSON.parse(fs.readFileSync('out-prev-compare.json','utf8'));if(Date.now()-old.at<15*60e3)cmp=old}catch(e){}
 if(!cmp){cmp=await compare();fs.writeFileSync('out-prev-compare.json',JSON.stringify(cmp))}
-const live={cur:F.cur,gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),cash:Math.round(CASH),at:Date.now(),keyok,compare:cmp,...(WAIT?{closeWait:WAIT}:{})};
+// where the month is heading: the return so far plus what the model expects for the days left (the same sums as the dashboard's Projected net ROI)
+function projection(){let S;try{S=JSON.parse(fs.readFileSync('proj-state.json','utf8'))}catch(e){return null}
+  if(!base||!SNAP||now-S.day>3*86400)return null;const dl=Math.max(0,(mEnd-now)/86400);let inv=0,w=0,ex=0;
+  for(const[a,sh]of Object.entries(SNAP.hold)){const v=sh*(SNAP.px[a]||0);if(!(v>0))continue;inv+=v;if(S.exp[a]!=null){w+=v;ex+=v*S.exp[a]}}
+  const e10=w?ex/w-.001:0,d1=Math.min(10,dl),g1=inv*(Math.pow(1+e10,d1/10)-1),g2=(V+g1)*(Math.pow(1+S.mo,(dl-d1)/30.44)-1);return+((gain+g1+g2)/base).toFixed(6)}
+const live={cur:F.cur,proj:projection(),gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),cash:Math.round(CASH),at:Date.now(),keyok,compare:cmp,...(WAIT?{closeWait:WAIT}:{})};
 fs.writeFileSync('out/live.json',JSON.stringify(live));
 console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);
 // keep the public totals current (includes 39th's family-fund numbers for the investor page)

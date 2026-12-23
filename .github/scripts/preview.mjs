@@ -14,7 +14,7 @@ fs.mkdirSync('out',{recursive:true});
 let ST=null;try{ST=JSON.parse(fs.readFileSync('preview-state.json','utf8'))}catch(e){}
 if(!ST&&!process.env.NOW_TS){try{const r=await fetch('https://raw.githubusercontent.com/'+(process.env.GITHUB_REPOSITORY||'Zynfire/darkfire-stonks')+'/live/preview.json?t='+Date.now());if(r.ok)ST=await FUNDCORE.unlock(await r.json(),KEY)}catch(e){}}
 const out=async()=>{const p={...ST};delete p.series;fs.writeFileSync('out/preview.json',JSON.stringify(await FUNDCORE.lock(p,KEY)))};
-if(ST&&ST.snaps&&ST.snaps.length&&now-ST.snaps.at(-1).at/1e3<EVERY&&!process.env.PREVIEW_FORCE){await out();process.exit?.(0)}
+if(ST&&ST.snaps&&ST.snaps.length&&now-ST.snaps.at(-1).at/1e3<EVERY&&!process.env.PREVIEW_FORCE&&fs.existsSync('proj-state.json')){await out();process.exit?.(0)}
 async function api(q){
   for(let k=0;k<4;k++){let j;try{j=await (await fetch(TORN+q+(q.includes('?')?'&':'?')+'key='+KEY)).json()}catch(e){await sleep(5000);continue}
     if(j.error){if(j.error.code===5||j.error.code===9){await sleep(15000);continue}throw new Error('Torn API error '+j.error.code+': '+j.error.error)}return j}
@@ -36,6 +36,12 @@ for(const s of Object.values(mine)){const m=market[s.stock_id];if(!m)continue;co
 if(!ST||ST.day!==today||!ST.series){const series={},acs=[...Object.keys(byAcr),'TCSE'];let q=0;
   await Promise.all(Array.from({length:4},async()=>{while(q<acs.length){const a=acs[q++];series[a]=(await tornsy(a)).filter(r=>r[0]<today);await sleep(300)}}));
   ST={day:today,series,snaps:(ST&&ST.day===today&&ST.snaps)||[]}}
+// for the "Projected net ROI" on the public page (live.mjs turns it into one number each minute): each stock's expected 10-day change and the
+// backtest's typical month, from completed days only, exactly like the dashboard's Fund tab. Changes once a day; this file is never published.
+{let old=null;try{old=JSON.parse(fs.readFileSync('proj-state.json','utf8'))}catch(e){}
+  if(!old||old.day!==today||old.N!==N){try{const p=ENGINE.panel(ST.series);p.F=ENGINE.features(p);p.X=ENGINE.design(p,p.F);const e=ENGINE.run(p,{H:HZ,policy:POLICY(3),F:p.F,X:p.X}),sp=ENGINE.smooth(e.pred,5),s=sp[p.n-1]||[],exp={};
+    p.acs.forEach((a,k)=>{const v=s[k];if(v!=null&&!isNaN(v))exp[a]=e.ca+e.cb*v});const r=ENGINE.sim(p,sp,p.T[p.n-1]-365*86400,Infinity,POLICY(N));
+    if(Object.keys(exp).length)fs.writeFileSync('proj-state.json',JSON.stringify({day:today,N,exp,mo:r?r.mo:0}))}catch(e){console.log('projection: '+e.message)}}}
 const series={};for(const[a,r]of Object.entries(ST.series)){series[a]=r.slice();if(px[a]>0)series[a].push([today,px[a],tot[a]||(r.at(-1)||[])[2]||0])}
 const P=ENGINE.panel(series);P.F=ENGINE.features(P);P.X=ENGINE.design(P,P.F);
 const Eg=ENGINE.run(P,{H:HZ,policy:POLICY(3),F:P.F,X:P.X});Eg.sp=ENGINE.smooth(Eg.pred,5);

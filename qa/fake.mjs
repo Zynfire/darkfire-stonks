@@ -19,6 +19,7 @@ export function handle(u){ // u: URL object; returns [status, body, type]
   if(p.startsWith('/torn/')&&u.search.includes('selections=stocks'))return[200,JSON.stringify(market()),'application/json'];
   if(p.startsWith('/torn/'))return[200,'{}','application/json'];
   if(p.startsWith('/user/')&&u.search.includes('selections=stocks'))return[200,JSON.stringify(user()),'application/json'];
+  if(STATE.homes&&/^\/v2\/market\/13\//.test(p)){const k=p.split('/').pop();return[200,JSON.stringify({[k]:{property:{id:13,name:'Private Island'},listings:STATE.homes[k]}}),'application/json']}
   if(p==='/v2/user/log'&&STATE.logDown)return[200,JSON.stringify({error:{code:17,error:'Backend error occurred, please try again'}}),'application/json'];
   if(p==='/v2/user/log'&&(u.searchParams.get('log')||'').split(',').filter(Boolean).length>10)return[200,JSON.stringify({log:[],_metadata:{links:{prev:null,next:null}}}),'application/json'];  // like Torn: more than 10 types silently returns nothing
   if(p==='/v2/user/log'){const types=(u.searchParams.get('log')||'').split(',').filter(Boolean).map(Number),from=+u.searchParams.get('from')||0;
