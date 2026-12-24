@@ -771,9 +771,33 @@ async function loadHistory(){
 }
 const WINS={'1H':['m1',60],'1D':['m5',288],  // 1H: every minute, like Torn's own charts
 '1W':['h1',168],'1M':['h4',180],'1Y':['d1',365],'All':['w1',400]};
+const FUND_LOG0=Date.UTC(2026,11,1)/1e3;  // the trade log goes back to Dec 1, 2026, when the fund started counting at today's value
+function fundHist(){ // rolls the fund back through its trades: what it held, its cash, and the money added after any moment
+  if(!FLW||!FLW.trades||!FLW.hold||!DATA||DATA.empty)return null;
+  const now=Date.now()/1e3,start=Math.max(FUND_LOG0,Math.ceil((now-61*86400)/86400)*86400),
+    T=FLW.trades.filter(t=>t[0]>=start&&t[6]!==0).map(t=>{const f=t[6]==null?1:t[6];return{ts:t[0],ac:t[1],n:t[2]*t[3]*f,c:-t[2]*t[4]*f}}).sort((a,b)=>b.ts-a.ts),
+    cb=FUNDCORE.cashBook(DATA,FLW,now),tx=(DATA.tx||[]).filter(t=>!t.auto&&t.ts>=start&&t.amt>0).map(t=>[t.ts,t.type==='dep'?t.amt:-t.amt]),
+    ev=(FLW.flows||[]).concat(tx.filter(x=>x[0]>=FLW.start)).sort((a,b)=>a[0]-b[0]);
+  for(const t of cb.tx){if(t.ts<start)continue;const d=Math.floor(t.ts/86400);let q=0,m=0,at=t.ts;const E=ev.filter(x=>Math.floor(x[0]/86400)===d);for(const x of E){q+=x[1];m=Math.min(m,q)}q=0;for(const x of E){q+=x[1];if(m<0&&q<=m*.9){at=x[0];break}}tx.push([at,t.amt])}  // his own cash went in at the buy that needed it, not at the end of the day
+  tx.sort((a,b)=>b[0]-a[0]);
+  const added=t=>{let q=0;for(const x of tx){if(x[0]<=t)break;q+=x[1]}return q};
+  return{start,tx,added,hold:t=>{const h={...FLW.hold};for(const x of T){if(x.ts<=t)break;h[x.ac]=(h[x.ac]||0)-x.n}return h},
+    cash:t=>{let c=cb.cash-added(t);for(const x of T){if(x.ts<=t)break;c-=x.c}return c},
+    now:()=>Object.entries(FLW.hold).reduce((q,[a,n])=>{const m=byAcr(a);return q+(m?n*price(m.stock_id):0)},cb.cash),
+    stocks:from=>{const o=new Set(Object.keys(FLW.hold).filter(a=>FLW.hold[a]>0));for(const x of T)if(x.ts>=from)o.add(x.ac);return[...o]}};
+}
 async function loadIntra(){
   if(sel==='fund'){
     const[iv,n]=WINS[win];if(iv==='d1'||iv==='w1'){intra={ac:'fund',w:win,d:[]};return}
+    const w0=win,F=fundHist(),step={m1:0,m5:300,h1:3600,h4:14400}[iv]||0,nowS=Date.now()/1e3;
+    if(F){const ser={}; // the fund's real value over time: the shares it held then, at the prices then, plus its cash
+      const from=Math.max(F.start,nowS-n*(step||60)),acs=F.stocks(from);
+      await Promise.all(acs.map(async a=>{try{ser[a]=(await tornsy(a,iv,n+2)).map(x=>[Math.min(x[0]+step,nowS),x[1]])}catch(e){ser[a]=[]}}));  // a bar's price is the one at its end
+      if(win!==w0||sel!=='fund')return;
+      const ts=[...new Set(Object.values(ser).flatMap(r=>r.map(x=>x[0])))].filter(t=>t>=from&&t<nowS-5).sort((a,b)=>a-b),idx={},last={},d=[];
+      for(const t of ts){for(const a of acs){const r=ser[a];let i=idx[a]||0;while(i<r.length&&r[i][0]<=t){last[a]=r[i][1];i++}idx[a]=i}
+        const h=F.hold(t);let v=F.cash(t),ok=true;for(const a in h)if(h[a]>.5){if(last[a]==null){ok=false;break}v+=h[a]*last[a]}if(ok)d.push([t,v,F.added(t)])}
+      intra={ac:'fund',w:win,d,real:F};return}
     const H=holdings(),ser={};
     await Promise.all(H.map(async h=>{try{ser[h.ac]=(await tornsy(h.ac,iv,n)).slice(-n)}catch(e){ser[h.ac]=[]}}));
     const ts=[...new Set(Object.values(ser).flatMap(r=>r.map(x=>x[0])))].sort((a,b)=>a-b),idx={},last={};
@@ -1151,7 +1175,7 @@ function renderMarket(){
     const[iv]=WINS[win],longW=iv==='d1'||iv==='w1',J=mtd;
     $('#cTitle').innerHTML=`Fund ${esc(big(fundBal()))}`+(J?` <span class="${cls(J.roi)}" style="font-size:.55em">${esc(pct(J.roi))} this month</span>`:'');
     $('#cName').textContent='39th Street Stock Fund';
-    $('#cNote').textContent=longW?'Fund balance at the end of each month, from the fund records, and now. Hover for each month\'s return.':`Live value of your trading holdings (${h.length} stock${h.length===1?'':'s'}, dividend shares left out) over this range, at today's share counts. Click a stock in the tables below to chart it on its own.`;
+    $('#cNote').textContent=longW?'Fund balance at the end of each month, from the fund records, and now. Hover for each month\'s return.':`Live value of your trading holdings (${h.length} stock${h.length===1?'':'s'}, dividend shares left out) over this range, at today's share counts, because the trade log isn't loaded. Click a stock in the tables below to chart it on its own.`;
   }else if(m){
     const c=dayChange(m.acronym,sel);
     $('#cTitle').innerHTML=`${esc(m.acronym)} ${esc(money(price(sel)))} <span class="${cls(c)}" style="font-size:.55em">${esc(pct(c))} today</span>`;
@@ -1168,28 +1192,34 @@ function fundBal(){ // fund balance now, from the records plus this month's retu
 }
 function drawFundChart(){
   const s=$('#chart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht)return;
-  const[iv]=WINS[win],longW=iv==='d1'||iv==='w1',B=book(),H=holdings(),cost=H.reduce((a,h)=>a+(h.cost||0),0);let pts;
+  const[iv]=WINS[win],longW=iv==='d1'||iv==='w1',B=book(),H=holdings(),cost=H.reduce((a,h)=>a+(h.cost||0),0);let pts,real=null;
   if(longW){ // month-end fund balances from the records
     const rows=DATA.months.filter(r=>r[3]!=null),from=win==='1Y'?ymAdd(DATA.cur,-12):'0000';
     pts=rows.filter(r=>r[0]>=from).map(r=>{const[y,m]=ymAdd(r[0],1).split('-').map(Number);return{t:Date.UTC(y,m-1,1),v:r[1]+r[2],ym:r[0],g:r[2],r:r[3]/100}});
     pts.push({t:Date.now(),v:fundBal(),live:true,g:mtd?mtd.gain:null,r:mtd?mtd.roi:null,ym:DATA.cur});
   }else{
     pts=(intra&&intra.ac==='fund'&&intra.w===win?intra.d:[]).map(([t,v])=>({t:t*1e3,v}));
-    if(pts.length)pts.push({t:Date.now(),v:B.inv});
+    real=intra&&intra.ac==='fund'&&intra.w===win&&intra.real;if(real){pts=intra.d.map(([t,v,a])=>({t:t*1e3,v,a}));if(pts.length)pts.push({t:Date.now(),v:real.now(),a:0})}
+    else if(pts.length)pts.push({t:Date.now(),v:B.inv});
   }
   if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${Ht/2}" text-anchor="middle">${mine||longW?'Loading fund history…':'Needs your API key'}</text>`;hover(s,[],null);return}
-  const narrow=W<520,P={l:8,r:narrow?60:78,t:14,b:24},vals=pts.map(p=>p.v);if(!longW&&cost)vals.push(cost);
-  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*.08||hi*.002||1;lo-=pad;hi+=pad;if(longW)lo=Math.max(0,lo);
+  const narrow=W<520,P={l:8,r:narrow?60:78,t:14,b:24},vals=pts.map(p=>p.v);
+  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*.08||hi*.002||1;lo-=pad;hi+=pad;if(real)hi+=pad*1.5;if(longW)lo=Math.max(0,lo);
   const t0=pts[0].t,t1=pts.at(-1).t,X=t=>P.l+(t-t0)/(t1-t0||1)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/(hi-lo)*(Ht-P.t-P.b);
-  const up=pts.at(-1).v>=pts[0].v,col=up?'var(--up)':'var(--dn)',gc=up?'#2dffb0':'#ff4f86';
+  // gained since the start of the chart: the change in value, less money added or taken out along the way
+  const made=p=>p.v-pts[0].v-(real?pts[0].a-p.a:0),up=made(pts.at(-1))>=0,col=up?'var(--up)':'var(--dn)',gc=up?'#2dffb0':'#ff4f86';
   const line=pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1)).join('');
   let g='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${y+4}">${esc(big(v))}</text>`}
   const long=t1-t0>3*864e5,tf=t=>new Date(t).toLocaleString([],long?{month:'short',day:'numeric',year:t1-t0>300*864e5?'2-digit':undefined}:{hour:'numeric',minute:'2-digit'});
-  let ref='';if(!longW&&cost){const y=Y(cost);ref=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--amb)" stroke-dasharray="5 4"/><text x="${P.l+4}" y="${y-5}" style="fill:var(--amb)">What you paid ${esc(big(cost))}</text>`}
+  let ref='';if(real){ // money added or taken out ($1b or more in a day)
+    const by={};for(const[t,amt]of real.tx){const ms=t*1e3;if(ms<=t0||ms>t1)continue;const d=new Date(ms).toDateString(),o=by[d]||(by[d]={a:0,t:ms,m:0});o.a+=amt;if(Math.abs(amt)>o.m){o.m=Math.abs(amt);o.t=ms}}
+    let lx=1e9;for(const o of Object.values(by).sort((a,b)=>b.t-a.t)){if(Math.abs(o.a)<1e9)continue;const x=X(o.t),end=x>W*.6,txt=(o.a>0?'+':'-')+big(Math.abs(o.a))+(o.a>0?' added':' out'),w=txt.length*7.4+8,fit=end?x<lx:x+w<lx;
+      ref+=`<line class="dep" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${P.t}" y2="${Ht-P.b}" stroke="var(--amb)" stroke-dasharray="4 5" opacity=".75"/>`+(fit?`<text class="depT" x="${(x+(end?-5:5)).toFixed(1)}" y="${P.t+11}" text-anchor="${end?'end':'start'}" style="fill:var(--amb)">${esc(txt)}</text>`:'');if(fit)lx=end?x-w:x-4}}
   s.innerHTML=`<defs>${GLOW}<linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${gc}" stop-opacity=".30"/><stop offset="1" stop-color="${gc}" stop-opacity="0"/></linearGradient></defs>${g}<path d="${line}L${X(t1).toFixed(1)} ${Ht-P.b}L${X(t0).toFixed(1)} ${Ht-P.b}Z" fill="url(#ga)"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" filter="url(#glow)"/>${ref}<circle cx="${X(t1)}" cy="${Y(pts.at(-1).v)}" r="4.5" fill="${col}"/><text x="${P.l}" y="${Ht-6}">${esc(tf(t0))}</text><text x="${W-P.r}" y="${Ht-6}" text-anchor="end">${esc(longW?'Now':tf(t1))}</text>`;
   const v0=pts[0].v;hover(s,pts.map(p=>X(p.t)),i=>{const p=pts[i];
     if(longW)return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(p.v),c:col}],html:`<div class="th">${p.live?'Now ('+esc(ymL(p.ym))+' so far)':'End of '+esc(ymL(p.ym))}</div>`+tipRow('Fund balance',big(p.v))+(p.r!=null?tipRow('Month return',pct(p.r)):'')+(p.g!=null?tipRow('Net gain',(p.g>=0?'+':'')+big(p.g)):'')};
-    return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(p.v),c:col}],html:`<div class="th">${esc(new Date(p.t).toLocaleString([],long?{month:'short',day:'numeric',year:'numeric'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</div>`+tipRow('Trading holdings',big(p.v))+tipRow('vs. start of chart',pct(p.v/v0-1))+(cost?tipRow('vs. what you paid',pct(p.v/cost-1)):'')}});
+    return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(p.v),c:col}],html:`<div class="th">${esc(new Date(p.t).toLocaleString([],long?{month:'short',day:'numeric',year:'numeric'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</div>`+tipRow(real?'Fund value':'Trading holdings',big(p.v))+tipRow(real?'Gained since start of chart':'vs. start of chart',(real?(made(p)>=0?'+':'-')+big(Math.abs(made(p)))+' ('+pct(made(p)/v0)+')':pct(p.v/v0-1)))+(real&&Math.abs(pts[0].a-p.a)>=1e6?tipRow('Money added',(pts[0].a>=p.a?'+':'-')+big(Math.abs(pts[0].a-p.a))):'')}});
+  if(real){const e=pts.at(-1),g=made(e),ad=pts[0].a-e.a;$('#cNote').textContent=`The fund's real value over time, from your trade log: ${g>=0?'+':'-'}${big(Math.abs(g))} gained after fees${Math.abs(ad)>=1e6?`, ${ad>=0?'+':'-'}${big(Math.abs(ad))} ${ad>=0?'added':'taken out'}`:''}.`+(win==='1M'&&t0-real.start*1e3<864e5?` This history starts ${new Date(real.start*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})}.`:'')+' Click a stock in the tables below to chart it on its own.'}
 }
 function projDec(){ // this month's net ROI so far plus what the forecast expects for the rest of the month
   if(!mtd)return null;const MS=monthState(null),base=MS.base;if(!base)return null;
@@ -1851,7 +1881,7 @@ function ensureAuto(){if(!FLW||!DATA||DATA.empty)return 0;const r=FUNDCORE.cashB
 const fundCash=()=>ensureAuto();
 async function pullFlows(){if(!key)return;try{let r=null;if(gh){try{r=await fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/flows.json?ref=live',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'})}catch(e){}}
   if(!r||!r.ok)r=await fetch(LIVE_URL.replace('live.json','flows.json')+'?t='+Date.now(),{cache:'no-store'});  // a GitHub token that stopped working shouldn't hide the cash book
-  if(r.ok){const f=await FUNDCORE.unlock(await r.json(),key),ch=JSON.stringify([f.flows,f.trades,f.money,f.divs,f.names])!==JSON.stringify(FLW&&[FLW.flows,FLW.trades,FLW.money,FLW.divs,FLW.names]);FLW=f;if(ch){ensureAuto();await updateMtd();for(const fn of [renderRecords,renderCosts,renderDiv,renderPicks])try{fn()}catch(e){}}}}catch(e){}}  // Today's targets and the preview use the fund's cash too
+  if(r.ok){const f=await FUNDCORE.unlock(await r.json(),key),ch=JSON.stringify([f.flows,f.trades,f.money,f.divs,f.names])!==JSON.stringify(FLW&&[FLW.flows,FLW.trades,FLW.money,FLW.divs,FLW.names]);FLW=f;if(ch){ensureAuto();if(sel==='fund')loadIntra().then(()=>{if(sel==='fund')renderMarket()}).catch(()=>{});await updateMtd();for(const fn of [renderRecords,renderCosts,renderDiv,renderPicks])try{fn()}catch(e){}}}}catch(e){}}  // Today's targets and the preview use the fund's cash too
 // ---------- from the Torn log (read by the live job with the Full Access key): trades and fees, money to confirm ----------
 const ymTs=ym=>{const[y,m]=ym.split('-').map(Number);return Date.UTC(y,m-1,1)/1e3};
 const dayLabel=ts=>new Date(ts*1e3).toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'});  // Torn time
@@ -2718,7 +2748,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
 if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();pullFlows();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);pullRace();setInterval(()=>{if(!document.hidden)pullRace()},5*6e4);setInterval(()=>{if(!document.hidden)pullFlows()},6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()|familyInit()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
-window.__qa={get LAY(){return LAY},saveLay,get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},set FLW(v){FLW=v},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,glanceAll:()=>renderGlance(true),publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
+window.__qa={fundHist,loadIntra,redrawFund:()=>{sel='fund';renderMarket()},get intra(){return intra},get LAY(){return LAY},saveLay,get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},set FLW(v){FLW=v},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,glanceAll:()=>renderGlance(true),publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
 

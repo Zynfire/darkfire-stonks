@@ -7,8 +7,8 @@ run fees fees-ui moves preview record
 run dividends drag-dash cut wdall close
 run spare chart logkey log race ole
 run modelrace  # draws charts while the page loads: runs alone
-run holdings public projection
+run holdings public projection fundchart
 run cards  # clicks through menus on a live-updating page: runs alone
 run drag   # timing-sensitive touch test: runs alone
-for t in fees fees-ui moves preview record dividends drag-dash drag cut wdall spare chart logkey log close race ole modelrace holdings public projection cards; do rc=$(cat /tmp/qa-logs/$t.rc);if [ "$rc" = "0" ];then echo "PASS $t";else echo "FAIL $t";grep FAIL /tmp/qa-logs/$t.log|head -5;fail=1;fi;done
+for t in fees fees-ui moves preview record dividends drag-dash drag cut wdall spare chart logkey log close race ole modelrace holdings public projection cards fundchart; do rc=$(cat /tmp/qa-logs/$t.rc);if [ "$rc" = "0" ];then echo "PASS $t";else echo "FAIL $t";grep FAIL /tmp/qa-logs/$t.log|head -5;fail=1;fi;done
 exit $fail
