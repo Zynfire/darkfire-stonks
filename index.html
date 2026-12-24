@@ -329,7 +329,7 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
   
 </div></section>
 </main>
-<footer class="band note" style="padding-top:0">Figures come from the fund's records and update as deposits, withdrawals and returns are recorded. Past returns don't guarantee future returns.</footer>
+<footer class="band note" style="padding-top:0">Figures come from the fund's records and update as deposits, withdrawals and returns are recorded.</footer>
 <dialog id="custDlg">
   <h2>Customize</h2>
   <p class="note" style="margin-top:0">Show, hide or reorder the sections on this tab. You can also drag a section by its ⠿ handle, or collapse it with ▾. Saved on this device.</p>
@@ -661,7 +661,7 @@ function renderWrap(){
     <div><span>Median month</span><strong class="cy">${esc(pct(medOf(R.map(r=>r.roi))))}</strong><small>Typical month this year</small></div>
     <div><span>Fund in ${esc(mo(R[0].ym))}</span><strong class="cy">${esc(big(startV))}</strong><small>Start of the year</small></div>
     <div><span>Fund ${live?'now':'at year end'}</span><strong class="cy">${esc(big(endV))}</strong><small>${startV?esc(pct(endV/startV-1,0))+' bigger':''}</small></div></div>
-    <div class="rc-f">Returns are after fees.${extra} Past returns don’t guarantee future returns.</div>`}
+    <div class="rc-f">Returns are after fees.${extra}</div>`}
 let stmtSel=null;
 function renderStatement(){
   const el=$('#stmt');if(!el)return;const p=IM&&IM.people.find(x=>x.n===invSel);if(!p){el.innerHTML='';return}
