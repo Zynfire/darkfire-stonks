@@ -3,8 +3,9 @@
 // Keeps the day's snapshots so the dashboard can tell which moves have pointed the same way for hours ("steady").
 // Writes out/preview.json (locked with the Torn key) for the "live" branch; keeps its state in preview-state.json between rounds.
 import fs from 'fs';
+import {dailyHistory} from './history.mjs';
 {const f0=globalThis.fetch;globalThis.fetch=(u,o={})=>f0(u,{...o,signal:o.signal||AbortSignal.timeout(+process.env.FETCH_TIMEOUT||30000)})}  // no web request waits more than 30 seconds: a stalled connection fails, and the next round tries again
-const KEY=process.env.TORN_KEY,TORN=process.env.TORN_BASE||'https://api.torn.com/',TSY=process.env.TORNSY_BASE||'https://tornsy.com/api/',EVERY=+(process.env.PREVIEW_EVERY||1200);
+const KEY=process.env.TORN_KEY,TORN=process.env.TORN_BASE||'https://api.torn.com/',EVERY=+(process.env.PREVIEW_EVERY||1200);
 const HZ=10,POLICY=n=>({N:n,power:n>1?2:0,bonus:0,ema:5,band:.12,part:.6});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const now=+(process.env.NOW_TS||Date.now()/1e3),today=Math.floor(now/86400)*86400;
@@ -19,7 +20,6 @@ async function api(q){
   for(let k=0;k<4;k++){let j;try{j=await (await fetch(TORN+q+(q.includes('?')?'&':'?')+'key='+KEY)).json()}catch(e){await sleep(5000);continue}
     if(j.error){if(j.error.code===5||j.error.code===9){await sleep(15000);continue}throw new Error('Torn API error '+j.error.code+': '+j.error.error)}return j}
   throw new Error('Torn API not reachable')}
-async function tornsy(ac){for(let k=0;k<5;k++){try{const j=await (await fetch(`${TSY}${ac.toLowerCase()}?interval=d1&limit=2000`)).json();return(j.data||[]).map(x=>[+x[0],+x[4],+x[5]])}catch(e){await sleep(3000*(k+1))}}return[]}
 const dir=['dashboard',...fs.readdirSync('.').filter(d=>d.startsWith('fund-'))].find(d=>fs.existsSync(d+'/index.html'));
 const html=fs.readFileSync(dir+'/index.html','utf8');
 const i=html.indexOf('const ENGINE=(()=>{'),j=html.indexOf('})();',html.indexOf('return{FEATS,panel,features,design,run,weights,sim,smooth,applyBand,partial,anchor,follow};',i))+5;
@@ -33,8 +33,7 @@ const byAcr={},px={},tot={};for(const m of Object.values(market)){byAcr[m.acrony
 const pos={},hold={};let pool=0;
 for(const s of Object.values(mine)){const m=market[s.stock_id];if(!m)continue;const sh=Math.max(0,(+s.total_shares||0)-(RES0[m.acronym]||0));if(sh>0){pos[m.acronym]={sh,v:sh*px[m.acronym]};hold[m.acronym]=sh;pool+=sh*px[m.acronym]}}
 // price history: completed days (fetched once a day), plus today so far at the current price, as if the day closed now
-if(!ST||ST.day!==today||!ST.series){const series={},acs=[...Object.keys(byAcr),'TCSE'];let q=0;
-  await Promise.all(Array.from({length:4},async()=>{while(q<acs.length){const a=acs[q++];series[a]=(await tornsy(a)).filter(r=>r[0]<today);await sleep(300)}}));
+if(!ST||ST.day!==today||!ST.series){const series=await dailyHistory([...Object.keys(byAcr),'TCSE'],today);
   ST={day:today,series,snaps:(ST&&ST.day===today&&ST.snaps)||[]}}
 // for the "Projected net ROI" on the public page (live.mjs turns it into one number each minute): each stock's expected 10-day change and the
 // backtest's typical month, from completed days only, exactly like the dashboard's Fund tab. Changes once a day; this file is never published.

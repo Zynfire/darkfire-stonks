@@ -4,7 +4,7 @@ import pw from '/opt/npm-tools/node_modules/playwright/index.js';const {chromium
 import {STATE,initPrices,serve,handle} from './fake.mjs';
 const SRC=process.env.SRC||'/home/claude/darkfire-stonks',KEY='FAKEKEYFAKEKEY12',PORT=8795,BASE=`http://127.0.0.1:${PORT}`;
 const repo=fs.mkdtempSync(path.join(os.tmpdir(),'qa-'));
-for(const f of ['dashboard/index.html','.github/scripts/fundcore.js','.github/scripts/moves.mjs','CNAME'])fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true}),fs.copyFileSync(path.join(SRC,f),path.join(repo,f));
+for(const f of ['dashboard/index.html','.github/scripts/fundcore.js','.github/scripts/moves.mjs','.github/scripts/history.mjs','CNAME'])fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true}),fs.copyFileSync(path.join(SRC,f),path.join(repo,f));
 fs.writeFileSync(path.join(repo,'.github/scripts/moves-old.mjs'),fs.readFileSync(path.join(SRC,'qa/fixtures/moves-before-follow.mjs'),'utf8').replace('partial,anchor};','partial,anchor,follow};'));  // the old job's logic, reading today's engine
 fs.mkdirSync(path.join(repo,'investors'),{recursive:true});STATE.repo=repo;
 const FC=new Function(fs.readFileSync(path.join(SRC,'.github/scripts/fundcore.js'),'utf8')+'\nreturn FUNDCORE;')();

@@ -4,7 +4,7 @@ import {execFile} from 'child_process';import {promisify} from 'util';const run=
 import {STATE,initPrices,serve,handle} from './fake.mjs';
 const SRC=process.env.SRC||'/home/claude/darkfire-stonks',KEY='FAKEKEYFAKEKEY12',PORT=8794,BASE=`http://127.0.0.1:${PORT}`;
 const repo=fs.mkdtempSync(path.join(os.tmpdir(),'qa-'));
-for(const f of ['dashboard/index.html','.github/scripts/fundcore.js','.github/scripts/moves.mjs','.github/scripts/preview.mjs','CNAME'])fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true}),fs.copyFileSync(path.join(SRC,f),path.join(repo,f));
+for(const f of ['dashboard/index.html','.github/scripts/fundcore.js','.github/scripts/moves.mjs','.github/scripts/history.mjs','.github/scripts/preview.mjs','CNAME'])fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true}),fs.copyFileSync(path.join(SRC,f),path.join(repo,f));
 fs.mkdirSync(path.join(repo,'investors'),{recursive:true});STATE.repo=repo;
 const FUNDCORE=new Function(fs.readFileSync(path.join(SRC,'.github/scripts/fundcore.js'),'utf8')+'\nreturn FUNDCORE;')();
 const RES0=JSON.parse(fs.readFileSync(path.join(SRC,'dashboard/index.html'),'utf8').match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));
@@ -28,6 +28,14 @@ for(const h of [4,2,0])console.log(`preview -${h}h:`,await job('preview.mjs',{NO
 const pv=await unlock('out/preview.json'),last=pv.snaps.at(-1);
 ok(pv.snaps.length===3&&!pv.series,'preview keeps its updates and leaves the price history out of the published file');
 ok(last.tr.length>0,'preview shows moves after prices moved: '+last.tr.map(t=>t.act+' '+t.acr+' '+t.sh).join(', '));
+// 2b. Tornsy turns this machine away: the same moves come out of our own recorder's history, for the preview and the daily plan
+{const {gzipSync}=await import('zlib'),http=await import('http'),d1={};for(const x of [...Object.keys(STATE.prices),'TCSE']){try{const d=JSON.parse(handle(new URL('/tornsy/'+x+'?interval=d1','http://x'))[1]).data;if(d&&d.length){const sh=T0-86400-d.at(-1)[0];d1[x]=d.map(q=>[+q[0]+sh,...q.slice(1)])}}catch(e){}}  // the made-up history, moved up to end yesterday
+ let up=true;const h=http.createServer((q,r)=>{const ac=q.url.split('/').pop().split('?')[0].toUpperCase();if(up&&d1[ac]){r.end(JSON.stringify({data:d1[ac]}))}else if(q.url.includes('prices.json.gz')){r.end(gzipSync(JSON.stringify({d1})))}else{r.statusCode=403;r.end('<html>Access denied</html>')}});await new Promise(r=>h.listen(8893,r));
+ const x={TORNSY_BASE:'http://127.0.0.1:8893/no/',MODELS_RAW:'http://127.0.0.1:8893/models/',TORNSY_WAIT:'20',NOW_TS:NOW,PREVIEW_FORCE:'1'},sf=path.join(repo,'preview-state.json'),keep=fs.readFileSync(sf),pf=path.join(repo,'out/preview.json'),kp=fs.readFileSync(pf);
+ const s0=JSON.parse(keep);delete s0.series;s0.day=0;const go=async()=>{fs.writeFileSync(sf,JSON.stringify(s0));const o=await job('preview.mjs',x);return[o,(await unlock('out/preview.json')).snaps.at(-1)]},[oa,a]=await go();up=false;const[o,b]=await go();
+ ok(!/recorder/.test(oa)&&/used our own recorder/.test(o)&&JSON.stringify([b.tr,b.tw,b.top])===JSON.stringify([a.tr,a.tw,a.top])&&b.top.length===6,'Tornsy refuses this machine: the preview uses our own recorder and gets the same moves');
+ for(const a in d1)d1[a]=d1[a].slice(0,-5);fs.writeFileSync(sf,JSON.stringify(s0));let bad='';try{bad=await job('preview.mjs',x)}catch(e){bad=String(e.stderr||e)}ok(/not guessing/.test(bad),'  and if the recorder is days behind, it stops instead of guessing');
+ fs.writeFileSync(sf,keep);fs.writeFileSync(pf,kp);h.close()}
 fs.mkdirSync(path.join(repo,'live'),{recursive:true});fs.copyFileSync(path.join(repo,'out/preview.json'),path.join(repo,'live/preview.json'));
 // 3. the dashboard panel
 const br=await chromium.launch();const ctx=await br.newContext({viewport:{width:1300,height:900}});

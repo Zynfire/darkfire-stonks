@@ -797,12 +797,15 @@ function rawShares(){const o={};if(mine)for(const s of Object.values(mine)){cons
 function sellNet(acr,sh,px,HL){const h=(HL||holdings()).find(y=>y.ac===acr);if(!h||!h.avg||!sh)return{net:null,roi:null,cost:0};const cost=sh*h.avg,net=sh*px*(1-SELL_FEE)-cost;return{net,roi:net/cost,cost}}
 const netFoot=(rows,tail,lead)=>{const s=rows.filter(r=>r.net!=null);if(!s.length)return'';const n=s.reduce((a,r)=>a+r.net,0),c=s.reduce((a,r)=>a+r.cost,0);
   return `<tfoot><tr><td class="l" colspan="${lead}"><b>Total from sells</b></td><td class="${cls(n)}"><b>${esc((n>=0?'+':'')+big(n))}</b></td><td class="${cls(n)}"><b>${esc(pct(c?n/c:0))}</b></td>${tail}</tr></tfoot>`};
+// Dec 24, 2026: Evan sold 1m EWM of his own, but Torn took the shares out of the fund's newest purchase and kept his old lot (bought Oct 10, 2025 at $279.12).
+// Here that old lot goes back to the fund's newest purchase, so his own gain on it never shows as the fund's.
+const OWNLOTS=[{ac:'EWM',t:1760122936,sh:1e6}];
 function holdings(){ // trading holdings only: shares kept for dividends are left out entirely
   if(!mine)return[];
   return Object.values(mine).filter(s=>s.total_shares>0&&market[s.stock_id]).map(s=>{
     const id=s.stock_id,m=market[id],px=price(id),tot=+s.total_shares,trd=Math.max(0,tot-(+reserve[m.acronym]||0));let lc=0,ls=0,skip=tot-trd;const lots=[];
     // Torn lists every purchase still held. The dividend shares are the oldest ones, so they come off first and their (old, cheaper) price stays out of the fund's average.
-    for(const t of Object.values(s.transactions||{}).map(t=>({t:+t.time_bought||0,sh:+t.shares||0,p:+t.bought_price})).sort((a,b)=>a.t-b.t)){const k=Math.min(skip,t.sh);skip-=k;if(t.sh-k>0){lots.push({t:t.t,sh:t.sh-k,p:t.p});lc+=(t.sh-k)*t.p;ls+=t.sh-k}}
+    for(const t of Object.values(s.transactions||{}).map(t=>({t:+t.time_bought||0,sh:+t.shares||0,p:+t.bought_price})).sort((a,b)=>a.t-b.t).map((t,i,A)=>{const o=OWNLOTS.find(o=>o.ac===m.acronym&&o.t===t.t),n=A[A.length-1];return o&&!(+reserve[m.acronym]>0)&&n!==t?{t:n.t,sh:t.sh,p:n.p}:t}).sort((a,b)=>a.t-b.t)){const k=Math.min(skip,t.sh);skip-=k;if(t.sh-k>0){lots.push({t:t.t,sh:t.sh-k,p:t.p});lc+=(t.sh-k)*t.p;ls+=t.sh-k}}
     const avgAll=ls?lc/ls:null,sh=trd,cost=avgAll!=null?avgAll*trd:0;
     const value=sh*px,avg=avgAll,fee=value*SELL_FEE,net=sh?value-fee-cost:null;
     return{id,ac:m.acronym,name:m.name,sh,avg,px,value,cost,fee,net,roi:cost?net/cost:null,lots};
@@ -2089,7 +2092,7 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   renderWdAll(p);
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
   $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
-    txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`).join('')+'</tbody></table></div>':'';
+    txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'&&t.amt<1e8?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`).join('')+'</tbody></table></div>':'';
   renderInvShells(p);
   {let run=0;const rows=p.months.map(r=>{const roi=r.live?(r.gain==null?null:IM.roi):(r.s>0&&r.e>0?r.gain/r.s:null);run+=r.gain||0;return{...r,roi,run}});
   $('#invFlows').className='hist';
@@ -2238,7 +2241,7 @@ function renderRecords(){try{renderLogInbox()}catch(e){}
   $('#recApply').hidden=!recRows.some(r=>r.on);
   fundCash();const tx=[...(DATA.tx||[]),...(DATA.autoTx||[]).filter(a=>!(DATA.tx||[]).some(t=>t.id===a.id))].filter(t=>t.ym>=DATA.cur).sort((a,b)=>b.ts-a.ts);
   $('#recList').innerHTML=tx.length?`<thead><tr><th class="l">Date (Torn)</th><th class="l">Investor</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th><th></th></tr></thead><tbody>`+
-    tx.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}))}</td><td class="l"><span class="ac">${esc(t.name)}</span></td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}${t.shell?' · '+esc(shellName(t.shell)):''}${t.rcpt?` · <a href="#" data-rcpt="${esc(t.rcpt)}">Screenshot</a>`:''}${t.ym>DATA.cur?' · counts from '+esc(ymL(t.ym)):''}</td><td>${t.auto?'':`<button class="star" data-txdel="${esc(t.id)}" aria-label="Delete this entry">×</button>`}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="note">Nothing recorded yet this month.</td></tr></tbody>';
+    tx.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}))}</td><td class="l"><span class="ac">${esc(t.name)}</span></td><td class="l">${t.kind==='topup'&&t.amt<1e8?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.kind==='topup'&&t.amt>=1e8?'Your own money added to the fund, from your Torn log':t.desc||'')}${t.shell?' · '+esc(shellName(t.shell)):''}${t.rcpt?` · <a href="#" data-rcpt="${esc(t.rcpt)}">Screenshot</a>`:''}${t.ym>DATA.cur?' · counts from '+esc(ymL(t.ym)):''}</td><td>${t.auto?'':`<button class="star" data-txdel="${esc(t.id)}" aria-label="Delete this entry">×</button>`}</td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="note">Nothing recorded yet this month.</td></tr></tbody>';
   renderPub();
 }
 function renderPub(){

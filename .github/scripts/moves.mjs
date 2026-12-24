@@ -2,8 +2,9 @@
 // logs them with your holdings and prices to investors/moves.json (locked with the Torn key, like the records) for the
 // dashboard's Move history, and posts them to Discord when a DISCORD_WEBHOOK secret is set (only on days with trades).
 import fs from 'fs';
+import {dailyHistory} from './history.mjs';
 {const f0=globalThis.fetch;globalThis.fetch=(u,o={})=>f0(u,{...o,signal:o.signal||AbortSignal.timeout(+process.env.FETCH_TIMEOUT||30000)})}  // no web request waits more than 30 seconds: a stalled connection fails, and the next round tries again
-const KEY=process.env.TORN_KEY,HOOK=process.env.DISCORD_WEBHOOK,TORN=process.env.TORN_BASE||'https://api.torn.com/',TSY=process.env.TORNSY_BASE||'https://tornsy.com/api/';
+const KEY=process.env.TORN_KEY,HOOK=process.env.DISCORD_WEBHOOK,TORN=process.env.TORN_BASE||'https://api.torn.com/';
 const FILE='investors/moves.json',HZ=10,N0=+(process.env.PICKS_N||3),POLICY=n=>({N:n,power:n>1?2:0,bonus:0,ema:5,band:.12,part:.6});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const now=+(process.env.NOW_TS||Date.now()/1e3),today=Math.floor(now/86400)*86400,day=new Date(today*1e3).toISOString().slice(0,10);
@@ -28,7 +29,6 @@ async function api(q){
   for(let k=0;k<4;k++){let j;try{j=await (await fetch(TORN+q+(q.includes('?')?'&':'?')+'key='+KEY)).json()}catch(e){await sleep(5000);continue}
     if(j.error){if(j.error.code===5||j.error.code===9){await sleep(15000);continue}throw new Error('Torn API error '+j.error.code+': '+j.error.error)}return j}
   throw new Error('Torn API not reachable')}
-async function tornsy(ac){for(let k=0;k<5;k++){try{const j=await (await fetch(`${TSY}${ac.toLowerCase()}?interval=d1&limit=2000`)).json();return(j.data||[]).map(x=>[+x[0],+x[4],+x[5]])}catch(e){await sleep(3000*(k+1))}}return[]}
 // the forecast code and dividend list from the dashboard page in this repo
 const dir=['dashboard',...fs.readdirSync('.').filter(d=>d.startsWith('fund-'))].find(d=>fs.existsSync(d+'/index.html'));
 const html=fs.readFileSync(dir+'/index.html','utf8');
@@ -40,8 +40,7 @@ const market=(await api('torn/?selections=stocks')).stocks||{},mine=(await api('
 const byAcr={},px={};for(const m of Object.values(market)){byAcr[m.acronym]=m;px[m.acronym]=+m.current_price}
 const pos={},hold={};let pool=0;
 for(const s of Object.values(mine)){const m=market[s.stock_id];if(!m)continue;const sh=Math.max(0,(+s.total_shares||0)-(RES0[m.acronym]||0));if(sh>0){pos[m.acronym]={sh,v:sh*px[m.acronym]};hold[m.acronym]=sh;pool+=sh*px[m.acronym]}}
-const series={},acs=[...Object.keys(byAcr),'TCSE'];let q=0;
-await Promise.all(Array.from({length:4},async()=>{while(q<acs.length){const a=acs[q++];series[a]=(await tornsy(a)).filter(r=>r[0]<today);await sleep(300)}}));
+const series=await dailyHistory([...Object.keys(byAcr),'TCSE'],today);
 const P=ENGINE.panel(series);P.F=ENGINE.features(P);P.X=ENGINE.design(P,P.F);
 const Eg=ENGINE.run(P,{H:HZ,policy:POLICY(3),F:P.F,X:P.X});Eg.sp=ENGINE.smooth(Eg.pred,5);
 const sc0=Eg.sp[P.n-1]||[],L=[];P.acs.forEach((a,k)=>{const v=sc0[k];if(v==null||isNaN(v))return;L.push({acr:a,i:k,score:v,exp:Eg.ca+Eg.cb*v})});L.sort((a,b)=>b.score-a.score);
