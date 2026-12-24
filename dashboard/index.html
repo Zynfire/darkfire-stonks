@@ -2046,7 +2046,7 @@ function renderInvestors(roi){
   kpis('#ik',[
     ['Fund at start of '+ymL(F.cur),big(F.start),`39th family fund + private investors`,'cy'],
     ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
-    ['Yearly return',pct(avgYear(M),1),M.closed.length?`Average since ${ymL(M.closed[0][0])}`+(typYear(M)!=null?` · A typical 12-month period earns ${pct(typYear(M),1)}`:'')+` · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`:'','up'],
+    ['Yearly return',pct(avgYear(M),1),M.closed.length?`Average since ${ymL(M.closed[0][0])}`+(typYear(M)!=null?` · A typical 12-month period earns ${pct(typYear(M),1)}`:''):'','up'],
     ['Positive months',`${M.pos} of ${M.closed.length}`,'Months the fund made money','cy'],
     ['Earned for investors',big(F.earned+(live?F.base*M.roi:0)),'Fund returns only, all investors, all time','amb'],
     ['Current investors',String(F.nAct),`${F.nFormer} former investor${F.nFormer===1?'':'s'}`,'']]);

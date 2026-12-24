@@ -40,6 +40,25 @@ trade(true,dv,100000,Math.floor(Date.now()/1e3));J=await job();ok(Math.abs(J.top
  J=await job();ok(J.tops===t0&&/waiting/.test(J.out),'log down: the job waits instead of guessing');
  STATE.logDown=false;STATE.prices.ELT*=0.97;J=await job();ok(Math.abs(J.tops-t0-(cst-(g-fe)))<2,`log back: the switch is booked once, at the log's prices: +${B(J.tops-t0)} (exact ${B(cst-(g-fe))})`);
  J=await job();ok(Math.abs(J.tops-t0-(cst-(g-fe)))<2,'  and not again on the next round')}
+// 2d. Evan sells dividend blocks and puts the money in the fund: whichever he does first, selling or editing the dividend list, it's his deposit, never a gain
+{const setKeep=async k=>{rec.settings={...rec.settings,tst_res:{v:k,t:Date.now()}};fs.writeFileSync(path.join(repo,'investors/records.json'),JSON.stringify(await FC.lock(rec,KEY)))};
+ const T=()=>Math.floor(Date.now()/1e3),sell=(a,n)=>{const g=trade(false,a,n,T());return g-Math.ceil(g*.001)},buy=(a,usd)=>trade(true,a,Math.floor(usd/STATE.prices[a]),T()),P=STATE.prices;
+ // V: the fund's value; put: money it was given (top-ups less what sits as cash is already in V). gain = V - V0 - put must not move
+ const gain=J=>J.L.v-J.tops,near=(a,b,t,m)=>ok(Math.abs(a-b)<t,`${m} (off by ${B(a-b)})`);
+ buy('EWM',60e9);J=await job();await job();J=await job();let g0=gain(J),t0=J.tops,c0=J.cash,K={...RES0};
+ // list first, then sell
+ K={...K,BAG:3e6};await setKeep(K);J=await job();near(gain(J),g0,5,'list first: 6m BAG moved into the fund is not a gain');near(J.tops-J.cash-(t0-c0),6e6*P.BAG,5,'  it is his deposit, at today\'s price');ok(/dividend list: 6000000 BAG moved into/.test(J.out),'  the job says so');
+ let t1=J.tops-J.cash,got=sell('BAG',6e6),cst=buy('ELT',got);J=await job();near(gain(J),g0-(6e6*P.BAG-got),1e4,'  then sold and reinvested: only the sell fee comes off');near(J.tops-J.cash,t1+cst-got,1e4,'  and nothing is deposited twice');
+ // sell first, list later
+ g0=gain(J);t1=J.tops-J.cash;got=sell('FHG',4e6);cst=buy('ELT',got);J=await job();near(gain(J),g0,1e4,'sell first: FHG block sold and reinvested is not a gain');near(J.tops-J.cash-t1,cst,1e4,'  what he put in is his deposit');
+ t1=J.tops-J.cash;K={...K,FHG:2e6};await setKeep(K);J=await job();near(gain(J),g0,1e4,'  editing the list afterwards changes nothing');near(J.tops-J.cash,t1,2,'  no second deposit');
+ // the fund trades the same stock (EWM), and the list is edited in the same minute as the trades
+ g0=gain(J);t1=J.tops-J.cash;got=sell('EWM',1e6);cst=buy('ELT',got);K={...K,EWM:0};await setKeep(K);J=await job();near(gain(J),g0-(1e6*P.EWM-got),1e4,'EWM, which the fund also holds, sold and edited in the same minute: no gain, only the sell fee');near(J.tops-J.cash-t1,1e6*P.EWM+cst-got,1e4,'  his deposit is the block he gave up');
+ // TCI goes off the list, then back on with the fund's money
+ g0=gain(J);const tci=K.TCI;got=sell('TCI',tci);cst=buy('ELT',got);K={...K,TCI:0};await setKeep(K);J=await job();near(gain(J),g0,1e4,'TCI sold for the bank term and reinvested: no gain');
+ g0=gain(J);c0=J.cash;cst=trade(true,'TCI',tci,T());K={...K,TCI:tci};await setKeep(K);J=await job();near(gain(J),g0,1e4,'TCI bought back and put on the list: no loss');
+ // the log is down when the list changes
+ g0=gain(J);STATE.logDown=true;K={...K,PRN:1e6};await setKeep(K);J=await job();near(gain(J),g0,5,'list edited while the log is down: the value waits too');STATE.logDown=false;J=await job();near(gain(J),g0,5,'  and it is a deposit once the log is back');J=await job();near(gain(J),g0,5,'  counted once');}
 // 3. money in and out, and dividends
 const ts=Math.floor(Date.now()/1e3);STATE.names={2029519:'JDWV',2199593:'NDG',3426956:'Busy',777:'Zentiq'};
 logAdd(4441,'Trade money incoming',{money:1000000000,parsed_trade_id:1,trade_id:'[view]',user:2029519},ts-40);
@@ -52,7 +71,7 @@ J=await job();
 ok(J.FL.money&&J.FL.money.length===5&&J.FL.money.filter(m=>m.dir>0).length===4,`money in/out kept: ${J.FL.money&&J.FL.money.map(m=>(m.dir>0?'+':'-')+B(m.amt)+' '+m.via).join(', ')}`);
 ok(J.FL.names&&J.FL.names[2029519]==='JDWV'&&J.FL.names[2199593]==='NDG','  player names looked up: '+JSON.stringify(J.FL.names));
 ok(J.FL.divs&&J.FL.divs.length===2&&J.FL.divs.some(d=>d.money===12000000),'  dividends kept: '+JSON.stringify(J.FL.divs));
-J=await job();ok(J.FL.money.length===5&&J.FL.trades.length===9&&J.FL.divs.length===2,`a second round doesn't count anything twice (${J.FL.money.length} money, ${J.FL.trades.length} trades, ${J.FL.divs.length} dividends)`);
+const nT0=J.FL.trades.length;J=await job();ok(J.FL.money.length===5&&J.FL.trades.length===nT0&&J.FL.divs.length===2,`a second round doesn't count anything twice (${J.FL.money.length} money, ${J.FL.trades.length} trades, ${J.FL.divs.length} dividends)`);
 // 4. without the log key the job still works (minute prices)
 // upgrade from the first version: logOk and mAt already set but nothing filled in. The fix fills in the month once, without duplicates
 {const FF=path.join(repo,'flows-state.json');if(fs.existsSync(FF)){const S=JSON.parse(fs.readFileSync(FF,'utf8'));const nT=J.FL.trades.length,nM=J.FL.money.length,nD=J.FL.divs.length;

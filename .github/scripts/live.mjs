@@ -119,13 +119,21 @@ if(V==null){V=await tradingCost();
   // shares is priced at this minute's price. Dividend shares: a trade is the fund's only while the holding stays at or above the kept amount.
   if(V!=null&&FL&&SNAP&&!ended){
     const cut=SNAP.at,LG=LOGKEY&&FL.hold?await logSince('5510,5511',Math.min(FL.pend||Infinity,(FL.at||cut))-120):null,wait=LOGKEY&&FL.hold&&!LG;
+    // The dividend list changed on the dashboard: shares moving off the list into the fund are Evan putting them in (booked like a buy with his own
+    // money), and shares moving onto it are the fund handing them over (booked like a sale), at this minute's price. Never a gain or a loss.
+    // Trades since the last round are booked under the old list first, so it doesn't matter whether he trades or edits the list first.
+    let OLD=null;if(FL.hold&&FL.res&&FL.res!==SNAP.res)try{OLD=JSON.parse(FL.res)}catch(e){}
+    const above=(tot,keep)=>{const o={};for(const[k,t]of Object.entries(tot)){const n=Math.max(0,t-((keep||{})[k]||0));if(n>0)o[k]=n}return o},
+      moved=tot=>{const o=above(tot,OLD),n=above(tot,SNAP.keep),r=[];for(const k of new Set([...Object.keys(o),...Object.keys(n)])){const d=(n[k]||0)-(o[k]||0);if(d)r.push([k,d,d*(SNAP.px[k]||0)])}return r};
+    const KEEP=OLD||SNAP.keep||{},HOLD=OLD?above(SNAP.tot,OLD):SNAP.hold;
+    if(wait&&OLD)V-=moved(SNAP.tot).reduce((q,x)=>q+x[2],0);  // not booked yet, so not in the value yet either
     if(wait)console.log('cash book: log not readable this round; waiting (nothing booked)');
     else{
       const seen=new Set((FL.seenT||[]).map(x=>x[0])),T=(LG||[]).filter(l=>!seen.has(l.id)).sort((a,b)=>a.timestamp-b.timestamp||String(a.id).localeCompare(String(b.id)))
         .map(l=>({id:l.id,ts:l.timestamp,ac:SNAP.acr[l.data.stock],buy:l.details.id===5510,n:+l.data.amount||0,w:+l.data.worth||0,fee:+l.data.fees||0,fund:0}));  // Torn's sell 'worth' is already after the 0.1% fee (checked against a real sale: 50,419,833 x $660.18 - 33,286,166 fee = worth)
-      const nHold={...SNAP.hold},nTot={...SNAP.tot},booked=[];let a=0,pend=null;
-      if(FL.hold&&FL.res===SNAP.res){const ks=new Set([...Object.keys(FL.hold),...Object.keys(FL.tot||{}),...Object.keys(SNAP.tot),...T.map(x=>x.ac)]);
-        for(const k of ks){const keep=(SNAP.keep||{})[k]||0,h0=FL.hold[k]||0,h1=SNAP.hold[k]||0,d=h1-h0;
+      let nHold={...HOLD};const nTot={...SNAP.tot},booked=[];let a=0,pend=null;
+      if(FL.hold&&(FL.res===SNAP.res||OLD)){const ks=new Set([...Object.keys(FL.hold),...Object.keys(FL.tot||{}),...Object.keys(SNAP.tot),...T.map(x=>x.ac)]);
+        for(const k of ks){const keep=KEEP[k]||0,h0=FL.hold[k]||0,h1=HOLD[k]||0,d=h1-h0;
           if(!LG||!FL.tot){if(d){const c=d>0?-d*(SNAP.px[k]||0):-d*(SNAP.px[k]||0)*.999;FL.flows.push([cut,Math.round(c)]);a+=c}continue}  // no log: this minute's price
           // reconcile: book the earliest trades whose shares add up exactly to the change in holdings (the longest such run)
           const t0=FL.tot[k]||0,t1=SNAP.tot[k]||0,dt=t1-t0,c=T.filter(x=>x.ac===k);let m=-1,q=0;if(dt===0)m=-1;
@@ -136,8 +144,9 @@ if(V==null){V=await tradingCost();
           else if(d){const s2=use.filter(x=>x.buy===(d>0)),N=s2.reduce((q2,x)=>q2+x.n,0),v=d>0?-d*(N?s2.reduce((q2,x)=>q2+x.w,0)/N:SNAP.px[k]||0):-d*(N?s2.reduce((q2,x)=>q2+x.w,0)/N:(SNAP.px[k]||0)*.999);
             FL.flows.push([s2.length?s2.at(-1).ts:cut,Math.round(v)]);a+=v;for(const x of s2)x.fund=Math.min(1,Math.abs(d)/N||0)}
           booked.push(...use)}
-        if(Math.abs(a)>=1)console.log(`cash book: ${a>0?'sold':'bought'} ${Math.round(Math.abs(a)/1e6)}m net${LG?' (exact, from the log)':''}`)}
-      else if(LG)booked.push(...T.filter(x=>x.ts<=cut));  // first round or dividend list changed: start from here
+        if(Math.abs(a)>=1)console.log(`cash book: ${a>0?'sold':'bought'} ${Math.round(Math.abs(a)/1e6)}m net${LG?' (exact, from the log)':''}`);
+        if(OLD){for(const[k,d,v]of moved(nTot)){FL.flows.push([cut,-Math.round(v)]);console.log(`dividend list: ${Math.abs(d)} ${k} ${d>0?'moved into':'taken out of'} the fund (${Math.round(Math.abs(v)/1e6)}m, not a gain or loss)`)}nHold=above(nTot,SNAP.keep)}}
+      else if(LG)booked.push(...T.filter(x=>x.ts<=cut));  // first round: start from here
       if(LG&&!FL.filled){const m0=Math.floor(Date.UTC(+F.cur.slice(0,4),+F.cur.slice(5)-1,1)/1e3),cut0=(FL.at||cut)-120,H=await logSince('5510,5511',m0);
         if(H){const have=new Set((FL.trades||[]).map(t=>t[0]+'|'+t[3]+'|'+t[4])),old=H.filter(l=>l.timestamp<cut0&&!booked.some(x=>x.id===l.id)&&!have.has(l.timestamp+'|'+(+l.data.amount||0)+'|'+(+l.data.worth||0))).map(l=>[l.timestamp,SNAP.acr[l.data.stock],l.details.id===5510?1:-1,+l.data.amount||0,+l.data.worth||0,+l.data.fees||0,null]);
           FL.trades=(FL.trades||[]).concat(old).sort((a,b)=>a[0]-b[0]);console.log(`log: filled in ${old.length} earlier trades this month (shown on Trades and fees; their cash was already counted)`);FL.filled=1}}

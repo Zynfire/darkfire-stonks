@@ -695,10 +695,10 @@ function renderInvestors(roi){setTimeout(()=>{for(const f of[renderTrillion,rend
   kpis('#ik',[
     ['Fund balance',big(LV?LIVE.v:F.start+F.dep),`39th family fund + private investors · `+(LV?`Including ${ymL(M.cur)} so far`:`At the start of ${ymL(M.cur)}`),'cy'],
     ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
-    ['Yearly return',pct(avgYear(M),1),M.closed.length?`Average since ${ymL(M.closed[0][0])}`+(typYear(M)!=null?` · A typical 12-month period earns ${pct(typYear(M),1)}`:'')+` · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`:'','up'],
+    ['Yearly return',pct(avgYear(M),1),M.closed.length?`Average since ${ymL(M.closed[0][0])}`+(typYear(M)!=null?` · A typical 12-month period earns ${pct(typYear(M),1)}`:''):'','up'],
     ['Positive months',`${M.pos} of ${M.closed.length}`,'Months the fund made money','cy'],
     ['Earned for investors',big(F.earned+(live?F.base*M.roi:0)),'Fund returns only, all investors, all time','amb'],
-    ['Projected '+ymL(M.cur).slice(0,3)+' net ROI',PJ!=null?pct(PJ):'…',PJ!=null?`${pct(M.roi)} so far, plus what the model expects for the rest of the month`:'Updating',PJ!=null?cls(PJ):'']]);
+    ['Projected '+ymL(M.cur).slice(0,3)+' net ROI',PJ!=null?pct(PJ):'…',PJ!=null?`${pct(M.roi)} so far, plus expected gains for the rest of the month`:'Updating',PJ!=null?cls(PJ):'']]);
   if($('#invAsOf'))$('#invAsOf').textContent=live?`Balances include ${ymL(M.cur)} returns so far${typeof key==='undefined'&&LIVE&&LIVE.at?' · updated '+new Date(LIVE.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}`:`Balances as of the start of ${ymL(M.cur)}`;
   const[sk,sd]=invSort,val=p=>({n:p.n.toLowerCase(),bal:p.bal,share:p.share,mtd:p.mtdE??-Infinity,last:p.lastE??-Infinity,life:p.lifetime,net:p.netIn??-Infinity,twr:p.twr,since:p.since})[sk];
   const rows=[...M.act].sort((a,b)=>{const A=val(a),B=val(b);return(typeof A==='string'?A.localeCompare(B):A-B)*sd});
