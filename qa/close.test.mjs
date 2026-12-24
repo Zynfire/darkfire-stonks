@@ -52,4 +52,16 @@ const g=J.D.months.find(x=>x[0]===ym);ok(g&&Math.abs(g[2]-(expect-450e9))<2,`  D
 // 3. next round: January carries on from that value, and the 12:30 AM buy is January's business
 J=await job(e+48*3600+120);
 ok(J.D.cur==='2028-01'&&!/Closing/.test(J.out),'next round: nothing closes twice');
+// 4. found by GPT-6.3 Astra on Dec 24, 2026: just before midnight he sells his own dividend shares and buys fund stock with the money, while the log is down.
+// The value saved then must not hand that money out as January's gain, and it must be his in February.
+{const e2=Date.UTC(2028,1,1)/1e3,live=()=>JSON.parse(fs.readFileSync(path.join(repo,'out/live.json'),'utf8')),setM5=()=>{for(const k of Object.keys(STATE.prices))STATE.m5[k]=[[e2-300,STATE.prices[k],STATE.prices[k],STATE.prices[k],STATE.prices[k],7]]};setM5();
+ for(const how of ['log down at the last save','job down from 11:40 PM']){
+  if(how[0]==='j'){fs.cpSync(path.join(repo,'..','keep-'+path.basename(repo)),repo,{recursive:true,force:true});STATE.holdings={...STATE.k.h};STATE.log=STATE.k.l.slice()}
+  else{await job(e2-1300);await job(e2-1200);STATE.k={h:{...STATE.holdings},l:STATE.log.slice()};fs.cpSync(repo,path.join(repo,'..','keep-'+path.basename(repo)),{recursive:true})}
+  const g0=live().gain,c0=live().cash,dk=RES0.WLT;trade(false,'WLT',dk,e2-900);const cost=trade(true,'ELT',Math.floor(25e9/STATE.prices.ELT),e2-880);
+  if(how[0]==='l'){STATE.logDown=true;await job(e2-600);ok(Math.abs(live().gain-g0)<5,how+': the saved value has no made-up gain');STATE.logDown=false}
+  const R=await job(e2+3700),jan=R.D.months.find(x=>x[0]==='2028-01'),dep=R.D.tx.filter(t=>t.ym==='2028-01'&&t.auto&&t.ts>e2-86400).reduce((q,t)=>q+t.amt,0),feb=Object.values(R.D.hist).reduce((q,h)=>q+((h.find(x=>x[0]==='2028-02')||[])[1]||0),0);
+  ok(R.D.cur==='2028-02'&&jan&&Math.abs(jan[2]-g0)<5,`${how}: January closes with the same gain as before his 25b went in (${B(jan?jan[2]:0)}, want ${B(g0)})`);
+  ok(Math.abs(dep-(cost-c0))<5&&Math.abs(feb-val())<5e6,`  his ${B(dep)} is a deposit, and February starts with the whole fund (${B(feb)}, worth ${B(val())})`)}
+ fs.rmSync(path.join(repo,'..','keep-'+path.basename(repo)),{recursive:true,force:true})}
 srv.close();console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);

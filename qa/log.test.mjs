@@ -67,6 +67,14 @@ trade(true,dv,100000,Math.floor(Date.now()/1e3));J=await job();ok(Math.abs(J.top
  near(c0-(J.tops-J.cash),cst,5,'TCI bought back, list edited later at a higher price: what left the fund is what he paid');near(g0-gain(J),tci*P.TCI-cst,5,'  the price rise on his own TCI is not the fund\'s');
  // the log is down when the list changes
  g0=gain(J);STATE.logDown=true;K={...K,PRN:1e6};await setKeep(K);J=await job();near(gain(J),g0,5,'list edited while the log is down: the value waits too');STATE.logDown=false;J=await job();near(gain(J),g0,5,'  and it is a deposit once the log is back');J=await job();near(gain(J),g0,5,'  counted once');}
+// 2e. found by GPT-6.3 Astra on Dec 24: a trade the log hasn't shown yet must never look like a gain, however long it takes
+{const gain=J=>J.L.v-J.tops,T=()=>Math.floor(Date.now()/1e3),near=(a,b,t,m)=>ok(Math.abs(a-b)<t,`${m} (off by ${B(a-b)})`);J=await job();let g0=gain(J),t0=J.tops-J.cash;
+ STATE.logDown=true;const c1=trade(true,'ELT',Math.floor(8e9/STATE.prices.ELT),T());J=await job();near(gain(J),g0,5,'8b bought while the log is down: no made-up gain');STATE.logDown=false;J=await job();near(gain(J),g0,5,'  log back: still none');near(J.tops-J.cash-t0,c1,5,'  and it is his deposit');
+ // the log answers but leaves out one trade, for several rounds
+ t0=J.tops-J.cash;const c2=trade(true,'ELT',Math.floor(6e9/STATE.prices.ELT),T()),hid=STATE.log.pop?STATE.log.pop():null;ok(!!hid,'  (hiding the newest log entry)');const at0=J.FL.at;for(let k=0;k<3;k++)J=await job();near(gain(J),g0,5,'a buy missing from the log for 3 rounds: no made-up gain');ok(J.FL.pend!=null&&J.FL.pend<=at0,'  the job keeps looking back to when it went missing');
+ STATE.log.push(hid);J=await job();near(gain(J),g0,5,'  once it shows up: no gain');near(J.tops-J.cash-t0,c2,5,'  and it is his deposit');ok(J.FL.pend==null,'  nothing left waiting');
+ // his own dividend shares sold and bought back between two rounds
+ t0=J.tops-J.cash;const dv2='LOS';trade(false,dv2,RES0[dv2],T());trade(true,dv2,RES0[dv2],T());J=await job();near(gain(J),g0,5,`all his ${dv2} sold and bought back in one round: nothing for the fund`);near(J.tops-J.cash,t0,5,'  and no deposit')}
 // 3. money in and out, and dividends
 const ts=Math.floor(Date.now()/1e3);STATE.names={2029519:'JDWV',2199593:'NDG',3426956:'Busy',777:'Zentiq'};
 logAdd(4441,'Trade money incoming',{money:1000000000,parsed_trade_id:1,trade_id:'[view]',user:2029519},ts-40);

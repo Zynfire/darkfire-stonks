@@ -50,24 +50,22 @@ async function tradingCost(){
     SNAP={hold,tot:tots,px,acr,at,keep:RES,res:JSON.stringify(RES)};return c}catch(e){console.log('Could not read holdings: '+e.message);return null}
 }
 async function savedValue(ym,after){ // value saved just before midnight: this runner's file, or the last published figures
-  try{const st=JSON.parse(fs.readFileSync('nav-state.json','utf8'));if(st.ym===ym&&st.at>=after)return st.v}catch(e){}
-  try{const j=await (await fetch(LIVE_RAW+'live.json?t='+Date.now())).json();if(j.cur===ym&&j.v&&j.at/1e3>=after)return j.v}catch(e){}
+  try{const st=JSON.parse(fs.readFileSync('nav-state.json','utf8'));if(st.ym===ym&&st.at>=after)return{v:st.v,n:st.n}}catch(e){}
+  try{const j=await (await fetch(LIVE_RAW+'live.json?t='+Date.now())).json();if(j.cur===ym&&j.v&&j.at/1e3>=after)return{v:j.v,n:j.n}}catch(e){}
   return null}
 // The fund's value at the moment a month ended, when no value was saved in the 30 minutes before (the job was down over midnight).
 // Rebuilt from the log instead of using a later value: holdings at midnight = holdings now with every trade since midnight undone,
-// priced at Tornsy's last 5-minute price before midnight; cash = the cash book at midnight plus any trades before midnight it hadn't
-// booked yet. Null if any part can't be read: the close then waits for the next round rather than guessing.
+// priced at Tornsy's last 5-minute price before midnight; cash = the cash book at midnight (brought up to date first).
+// Null if any part can't be read: the close then waits for the next round rather than guessing.
 const TSY=process.env.TORNSY_BASE||'https://tornsy.com/api/';
 async function priceAt(ac,e){try{const j=await (await fetch(`${TSY}${ac.toLowerCase()}?interval=m5&limit=2000`)).json();const r=(j.data||[]).filter(x=>+x[0]<e).at(-1);return r&&+x4(r)>0?+x4(r):null}catch(err){return null}}
 const x4=r=>r.length>=6?r[4]:r[1];  // [time, open, high, low, close, shares]; m1 rows are [time, price, shares]
 async function valueAt(e,cbCash){
-  if(!LOGKEY||!FL)return null;if(await tradingCost()==null||!SNAP)return null;
-  const L=await logSince('5510,5511',Math.min(FL.at||e,e)-120);if(!L)return null;
+  if(!LOGKEY||!FL||!SNAP)return null;
+  const L=await logSince('5510,5511',e-120);if(!L)return null;
   const tot={...SNAP.tot};for(const l of L)if(l.timestamp>=e){const ac=SNAP.acr[l.data.stock];if(ac)tot[ac]=(tot[ac]||0)+(l.details.id===5510?-1:1)*(+l.data.amount||0)}
   let v=0;for(const[ac,t]of Object.entries(tot)){const n=Math.max(0,t-((SNAP.keep||{})[ac]||0));if(!n)continue;const p=await priceAt(ac,e);if(p==null){console.log('no price for '+ac+' at the month end');return null}v+=n*p}
-  const seen=new Set((FL.seenT||[]).map(x=>x[0]));let c=cbCash;
-  for(const l of L)if(l.timestamp<e&&l.timestamp>(FL.at||e)-120&&!seen.has(l.id)){const w=+l.data.worth||0;c+=l.details.id===5510?-w:w}  // a sale's worth is already after the fee
-  return v+c}
+  return v+cbCash}
 async function readMoney(){if(!FL)return;
   // money in and out of your Torn account (for the dashboard to offer as deposits/payouts to confirm) and dividends paid by your stocks
   if(LOGKEY){const m0=FL.mAt&&FL.mFilled?FL.mAt-120:Math.floor(now)-35*86400,M=await logSince('4810,4800,4441,4440,5530,5531,5532,5533,5534,5535,5536,5537',m0-5);
@@ -83,17 +81,71 @@ async function readMoney(){if(!FL)return;
 const FLF='flows-state.json',LIVE_RAW=process.env.LIVE_RAW||'https://raw.githubusercontent.com/'+(process.env.GITHUB_REPOSITORY||'Zynfire/darkfire-stonks')+'/live/';
 let FL=null,WAIT=null;
 if(D&&keyok){try{FL=JSON.parse(fs.readFileSync(FLF,'utf8'))}catch(e){}
-  if(!FL){try{const r=await fetch(LIVE_RAW+'flows.json?t='+Date.now());if(r.status===404)FL={start:Math.floor(now),cash0:0,flows:[],hold:null};else if(r.ok)FL=await FUNDCORE.unlock(await r.json(),KEY)}catch(e){console.log('cash book not readable this round: '+e.message)}}}
+  if(!FL){try{const r=await fetch(LIVE_RAW+'flows.json?t='+Date.now());if(r.status===404&&process.env.GITHUB_REPOSITORY!=='Zynfire/darkfire-stonks')FL={start:Math.floor(now),cash0:0,flows:[],hold:null};  // the real fund has had a book since Dec 11, 2026: if it can't be found, wait, never start over
+    else if(r.status===404)console.log('cash book missing from the live branch: waiting, not starting a new one');else if(r.ok)FL=await FUNDCORE.unlock(await r.json(),KEY)}catch(e){console.log('cash book not readable this round: '+e.message)}}}
+// Brings the cash book up to date with the log. Returns the fund's shares that are fully booked ({hold}) and whether everything is ({ok}).
+// the cash book: any change in the trading shares since last round is money moving (a buy takes cash, a sale brings it in after the 0.1% fee)
+// The cash book. With the log key every trade is booked on its own, at its own time, price and Torn's actual fee (so a stock sold and bought
+// back in the same minute still counts). Only trades up to the moment the holdings were read are used; later ones wait for the next round.
+// When the log can't be read, nothing is booked or advanced: the next round catches up. Without a log key, each round's change in fund
+// shares is priced at this minute's price. Dividend shares: a trade is the fund's only while the holding stays at or above the kept amount.
+const worth=h=>Object.entries(h).reduce((c,[k,n])=>c+n*(SNAP.px[k]||0),0);
+async function reconcile(){
+  const cut=SNAP.at,LG=LOGKEY&&FL.hold?await logSince('5510,5511',Math.min(FL.pend||Infinity,(FL.at||cut))-120):null,wait=LOGKEY&&FL.hold&&!LG;
+  // The dividend list changed on the dashboard: shares moving off the list into the fund are Evan putting them in (booked like a buy with his own
+  // money), and shares moving onto it are the fund handing them over (booked like a sale), at this minute's price. Never a gain or a loss.
+  // Trades since the last round are booked under the old list first, so it doesn't matter whether he trades or edits the list first.
+  let OLD=null;if(FL.hold&&FL.res&&FL.res!==SNAP.res)try{OLD=JSON.parse(FL.res)}catch(e){}
+  const above=(tot,keep)=>{const o={};for(const[k,t]of Object.entries(tot)){const n=Math.max(0,t-((keep||{})[k]||0));if(n>0)o[k]=n}return o},
+    moved=tot=>{const o=above(tot,OLD),n=above(tot,SNAP.keep),r=[];for(const k of new Set([...Object.keys(o),...Object.keys(n)])){const d=(n[k]||0)-(o[k]||0);if(d)r.push([k,d,d*(SNAP.px[k]||0)])}return r};
+  const KEEP=OLD||SNAP.keep||{},HOLD=OLD?above(SNAP.tot,OLD):SNAP.hold;
+  if(wait)console.log('cash book: log not readable this round; waiting (nothing booked)');
+  else{
+    const seen=new Set((FL.seenT||[]).map(x=>x[0])),T=(LG||[]).filter(l=>!seen.has(l.id)).sort((a,b)=>a.timestamp-b.timestamp||String(a.id).localeCompare(String(b.id)))
+      .map(l=>({id:l.id,ts:l.timestamp,ac:SNAP.acr[l.data.stock],buy:l.details.id===5510,n:+l.data.amount||0,w:+l.data.worth||0,fee:+l.data.fees||0,fund:0}));  // Torn's sell 'worth' is already after the 0.1% fee (checked against a real sale: 50,419,833 x $660.18 - 33,286,166 fee = worth)
+    let nHold={...HOLD};const nTot={...SNAP.tot},booked=[];let a=0,pend=null;
+    if(FL.hold&&(FL.res===SNAP.res||OLD)){const ks=new Set([...Object.keys(FL.hold),...Object.keys(FL.tot||{}),...Object.keys(SNAP.tot),...T.map(x=>x.ac)]);
+      for(const k of ks){const keep=KEEP[k]||0,h0=FL.hold[k]||0,h1=HOLD[k]||0,d=h1-h0;
+        if(!LG||!FL.tot){if(d){const c=d>0?-d*(SNAP.px[k]||0):-d*(SNAP.px[k]||0)*.999;FL.flows.push([cut,Math.round(c)]);a+=c}continue}  // no log: this minute's price
+        // reconcile: book the earliest trades whose shares add up exactly to the change in holdings (the longest such run)
+        const t0=FL.tot[k]||0,t1=SNAP.tot[k]||0,dt=t1-t0,c=T.filter(x=>x.ac===k);let m=-1,q=0;if(dt===0)m=-1;
+        for(let i=0;i<c.length;i++){q+=c[i].buy?c[i].n:-c[i].n;if(q===dt)m=i}
+        if(m<0&&dt!==0){nHold[k]=h0;nTot[k]=t0;pend=Math.min(pend??Infinity,FL.pend??Infinity,FL.at??cut,c.length?c[0].ts:cut);continue}  // the log hasn't caught up with this stock yet: wait
+        const use=c.slice(0,m+1);
+        // walk through the trades in order: only the part of each one above the dividend shares is the fund's
+        let run=t0;for(const x of use){const b=run;run+=x.buy?x.n:-x.n;const part=Math.abs(Math.max(0,run-keep)-Math.max(0,b-keep))/(x.n||1);if(!part)continue;
+          const v=(x.buy?-x.w:x.w)*part;FL.flows.push([x.ts,Math.round(v)]);a+=v;x.fund=part}
+        booked.push(...use)}
+      if(Math.abs(a)>=1)console.log(`cash book: ${a>0?'sold':'bought'} ${Math.round(Math.abs(a)/1e6)}m net${LG?' (exact, from the log)':''}`);
+      if(OLD){for(const[k,d,v0]of moved(nTot)){
+          // he already sold (or bought back) exactly these shares, and the fund holds the stock too, so the trade was booked as the fund's: it was his, so it's
+          // undone at the money it moved, on the day it happened, and any fee is his. The earliest such trade counts.
+          let v=v0,at=cut;const n=Math.abs(d),sell=d>0,m=[...(FL.trades||[]).map(t=>({ts:t[0],ac:t[1],buy:t[2]>0,n:t[3],w:t[4],fund:t[6],set:()=>{t[6]=0}})),...booked.map(x=>({...x,set:()=>{x.fund=0}}))]
+            .filter(x=>x.ac===k&&x.buy!==sell&&x.n===n&&x.fund===1&&x.ts>cut-3*86400).sort((a,b)=>a.ts-b.ts)[0];
+          if(m){v=sell?m.w:-m.w;m.set();if(m.ts>=monthTs(F.cur)&&m.ts>=(FL.start||0))at=m.ts}
+          FL.flows.push([at,-Math.round(v)]);console.log(`dividend list: ${Math.abs(d)} ${k} ${d>0?'moved into':'taken out of'} the fund (${Math.round(Math.abs(v)/1e6)}m, not a gain or loss)`)}nHold=above(nTot,SNAP.keep)}}
+    else if(LG)booked.push(...T.filter(x=>x.ts<=cut));  // first round: start from here
+    if(LG&&!FL.filled){const m0=Math.floor(Date.UTC(+F.cur.slice(0,4),+F.cur.slice(5)-1,1)/1e3),cut0=(FL.at||cut)-120,H=await logSince('5510,5511',m0);
+      if(H){const have=new Set((FL.trades||[]).map(t=>t[0]+'|'+t[3]+'|'+t[4])),old=H.filter(l=>l.timestamp<cut0&&!booked.some(x=>x.id===l.id)&&!have.has(l.timestamp+'|'+(+l.data.amount||0)+'|'+(+l.data.worth||0))).map(l=>[l.timestamp,SNAP.acr[l.data.stock],l.details.id===5510?1:-1,+l.data.amount||0,+l.data.worth||0,+l.data.fees||0,null]);
+        FL.trades=(FL.trades||[]).concat(old).sort((a,b)=>a[0]-b[0]);console.log(`log: filled in ${old.length} earlier trades this month (shown on Trades and fees; their cash was already counted)`);FL.filled=1}}
+    if(LG){FL.trades=(FL.trades||[]).concat(booked.map(x=>[x.ts,x.ac,x.buy?1:-1,x.n,x.w,x.fee,x.fund]));FL.seenT=[...(FL.seenT||[]),...booked.map(x=>[x.id,x.ts])].filter(x=>x[1]>=Math.min(pend??Infinity,cut)-900);FL.logOk=Math.floor(now)}
+    FL.pend=pend;FL.hold=nHold;FL.tot=nTot;FL.res=SNAP.res;FL.at=cut}
+  if(!wait&&FL.pend!=null)console.log('cash book: the log is missing a trade; its shares are left out of the value until it shows up');
+  return{ok:!wait&&FL.pend==null,hold:FL.hold}}
 // close any month that has ended (an hour's wait so Torn's end-of-month figures are final)
 if(D&&now>=monthTs(ymAdd(D.cur,1))+3600){
   let closed=0;
   while(now>=monthTs(ymAdd(D.cur,1))+3600){
     const s=monthTs(D.cur),e=monthTs(ymAdd(D.cur,1));
     // a payment of 1b or more in the month that isn't recorded or ignored yet would land in the wrong month: wait for it (48 hours at most)
-    if(LOGKEY&&FL){await tradingCost();await readMoney();const P=FUNDCORE.unrecorded(D,FL.money,FL.names,s).filter(m=>m.ts<e),until=e+48*3600;
+    if(LOGKEY&&FL){
+      // every trade must be in the cash book before the month is closed; otherwise the close waits for the next round (48 hours at most)
+      if(await tradingCost()==null||(!(await reconcile()).ok&&now<e+48*3600)){console.log(`${D.cur} closes once every trade is in the cash book`);fs.writeFileSync(FLF,JSON.stringify(FL));break}
+      await readMoney();const P=FUNDCORE.unrecorded(D,FL.money,FL.names,s).filter(m=>m.ts<e),until=e+48*3600;
       if(P.length&&now<until){console.log(`${D.cur} closes once ${P.length} payment${P.length>1?'s':''} of 1b or more ${P.length>1?'are':'is'} recorded or ignored on the dashboard (or at ${new Date(until*1e3).toISOString()})`);WAIT={ym:D.cur,n:P.length,until};if(FL)fs.writeFileSync(FLF,JSON.stringify(FL));break}}
     const cb=FL?FUNDCORE.cashBook(D,FL,e-1):null;if(cb)D.autoTx=cb.tx;
-    let V=await savedValue(D.cur,e-1800),how='saved just before midnight';  // the saved value already has the cash in it
+    const sv=await savedValue(D.cur,e-1800),nf=FL?FL.flows.filter(f=>f[0]<e).length:null;
+    let V=sv&&(sv.n==null||!FL||!LOGKEY||sv.n===nf)?sv.v:null,how='saved just before midnight';  // a value saved before all of that month's trades were booked isn't used  // the saved value already has the cash in it
     if(V==null&&LOGKEY){V=await valueAt(e,cb?cb.cash:0);how='rebuilt from the log at midnight';if(V==null){console.log(`Can't value ${D.cur} at midnight yet (log or Tornsy not readable); the close waits`);break}}
     if(V==null){V=await tradingCost();how='now (no log key)';if(V==null)throw new Error('Could not value the fund to close the month');if(cb)V+=cb.cash}
     const b=FUNDCORE.monthState(D,null).work,g=V-b+xw(D.cur,e);
@@ -110,59 +162,17 @@ if(D&&now>=monthTs(ymAdd(D.cur,1))+3600){
 // In the hour after a month ends (before it's closed), use the value saved just before midnight.
 const mEnd=monthTs(ymAdd(F.cur,1)),ended=now>=mEnd,tS=ended?mEnd:now;
 let V=null;
-if(ended)V=await savedValue(F.cur,mEnd-1800);
+if(ended)V=(await savedValue(F.cur,mEnd-1800))?.v??null;
 if(V==null){V=await tradingCost();
-  // the cash book: any change in the trading shares since last round is money moving (a buy takes cash, a sale brings it in after the 0.1% fee)
-  // The cash book. With the log key every trade is booked on its own, at its own time, price and Torn's actual fee (so a stock sold and bought
-  // back in the same minute still counts). Only trades up to the moment the holdings were read are used; later ones wait for the next round.
-  // When the log can't be read, nothing is booked or advanced: the next round catches up. Without a log key, each round's change in fund
-  // shares is priced at this minute's price. Dividend shares: a trade is the fund's only while the holding stays at or above the kept amount.
+  // the cash book is brought up to date first (reconcile, above); the value then counts only shares whose cash is booked too, so a trade the log
+  // hasn't shown yet can never look like a gain
   if(V!=null&&FL&&SNAP&&!ended){
-    const cut=SNAP.at,LG=LOGKEY&&FL.hold?await logSince('5510,5511',Math.min(FL.pend||Infinity,(FL.at||cut))-120):null,wait=LOGKEY&&FL.hold&&!LG;
-    // The dividend list changed on the dashboard: shares moving off the list into the fund are Evan putting them in (booked like a buy with his own
-    // money), and shares moving onto it are the fund handing them over (booked like a sale), at this minute's price. Never a gain or a loss.
-    // Trades since the last round are booked under the old list first, so it doesn't matter whether he trades or edits the list first.
-    let OLD=null;if(FL.hold&&FL.res&&FL.res!==SNAP.res)try{OLD=JSON.parse(FL.res)}catch(e){}
-    const above=(tot,keep)=>{const o={};for(const[k,t]of Object.entries(tot)){const n=Math.max(0,t-((keep||{})[k]||0));if(n>0)o[k]=n}return o},
-      moved=tot=>{const o=above(tot,OLD),n=above(tot,SNAP.keep),r=[];for(const k of new Set([...Object.keys(o),...Object.keys(n)])){const d=(n[k]||0)-(o[k]||0);if(d)r.push([k,d,d*(SNAP.px[k]||0)])}return r};
-    const KEEP=OLD||SNAP.keep||{},HOLD=OLD?above(SNAP.tot,OLD):SNAP.hold;
-    if(wait&&OLD)V-=moved(SNAP.tot).reduce((q,x)=>q+x[2],0);  // not booked yet, so not in the value yet either
-    if(wait)console.log('cash book: log not readable this round; waiting (nothing booked)');
-    else{
-      const seen=new Set((FL.seenT||[]).map(x=>x[0])),T=(LG||[]).filter(l=>!seen.has(l.id)).sort((a,b)=>a.timestamp-b.timestamp||String(a.id).localeCompare(String(b.id)))
-        .map(l=>({id:l.id,ts:l.timestamp,ac:SNAP.acr[l.data.stock],buy:l.details.id===5510,n:+l.data.amount||0,w:+l.data.worth||0,fee:+l.data.fees||0,fund:0}));  // Torn's sell 'worth' is already after the 0.1% fee (checked against a real sale: 50,419,833 x $660.18 - 33,286,166 fee = worth)
-      let nHold={...HOLD};const nTot={...SNAP.tot},booked=[];let a=0,pend=null;
-      if(FL.hold&&(FL.res===SNAP.res||OLD)){const ks=new Set([...Object.keys(FL.hold),...Object.keys(FL.tot||{}),...Object.keys(SNAP.tot),...T.map(x=>x.ac)]);
-        for(const k of ks){const keep=KEEP[k]||0,h0=FL.hold[k]||0,h1=HOLD[k]||0,d=h1-h0;
-          if(!LG||!FL.tot){if(d){const c=d>0?-d*(SNAP.px[k]||0):-d*(SNAP.px[k]||0)*.999;FL.flows.push([cut,Math.round(c)]);a+=c}continue}  // no log: this minute's price
-          // reconcile: book the earliest trades whose shares add up exactly to the change in holdings (the longest such run)
-          const t0=FL.tot[k]||0,t1=SNAP.tot[k]||0,dt=t1-t0,c=T.filter(x=>x.ac===k);let m=-1,q=0;if(dt===0)m=-1;
-          for(let i=0;i<c.length;i++){q+=c[i].buy?c[i].n:-c[i].n;if(q===dt)m=i}
-          if(m<0&&dt!==0){nHold[k]=h0;nTot[k]=t0;if(c.length||true){pend=Math.min(pend??Infinity,c.length?c[0].ts:cut)}continue}  // the log hasn't caught up with this stock yet: wait
-          const use=c.slice(0,m+1);
-          if(t0>=keep&&t1>=keep){for(const x of use){const v=x.buy?-x.w:x.w;FL.flows.push([x.ts,Math.round(v)]);a+=v;x.fund=1}}
-          else if(d){const s2=use.filter(x=>x.buy===(d>0)),N=s2.reduce((q2,x)=>q2+x.n,0),v=d>0?-d*(N?s2.reduce((q2,x)=>q2+x.w,0)/N:SNAP.px[k]||0):-d*(N?s2.reduce((q2,x)=>q2+x.w,0)/N:(SNAP.px[k]||0)*.999);
-            FL.flows.push([s2.length?s2.at(-1).ts:cut,Math.round(v)]);a+=v;for(const x of s2)x.fund=Math.min(1,Math.abs(d)/N||0)}
-          booked.push(...use)}
-        if(Math.abs(a)>=1)console.log(`cash book: ${a>0?'sold':'bought'} ${Math.round(Math.abs(a)/1e6)}m net${LG?' (exact, from the log)':''}`);
-        if(OLD){for(const[k,d,v0]of moved(nTot)){
-            // he already sold (or bought back) exactly these shares, and the fund holds the stock too, so the trade was booked as the fund's: it was his, so it's
-            // undone at the money it moved, on the day it happened, and any fee is his. The earliest such trade counts.
-            let v=v0,at=cut;const n=Math.abs(d),sell=d>0,m=[...(FL.trades||[]).map(t=>({ts:t[0],ac:t[1],buy:t[2]>0,n:t[3],w:t[4],fund:t[6],set:()=>{t[6]=0}})),...booked.map(x=>({...x,set:()=>{x.fund=0}}))]
-              .filter(x=>x.ac===k&&x.buy!==sell&&x.n===n&&x.fund===1&&x.ts>cut-3*86400).sort((a,b)=>a.ts-b.ts)[0];
-            if(m){v=sell?m.w:-m.w;m.set();if(m.ts>=monthTs(F.cur)&&m.ts>=(FL.start||0))at=m.ts}
-            FL.flows.push([at,-Math.round(v)]);console.log(`dividend list: ${Math.abs(d)} ${k} ${d>0?'moved into':'taken out of'} the fund (${Math.round(Math.abs(v)/1e6)}m, not a gain or loss)`)}nHold=above(nTot,SNAP.keep)}}
-      else if(LG)booked.push(...T.filter(x=>x.ts<=cut));  // first round: start from here
-      if(LG&&!FL.filled){const m0=Math.floor(Date.UTC(+F.cur.slice(0,4),+F.cur.slice(5)-1,1)/1e3),cut0=(FL.at||cut)-120,H=await logSince('5510,5511',m0);
-        if(H){const have=new Set((FL.trades||[]).map(t=>t[0]+'|'+t[3]+'|'+t[4])),old=H.filter(l=>l.timestamp<cut0&&!booked.some(x=>x.id===l.id)&&!have.has(l.timestamp+'|'+(+l.data.amount||0)+'|'+(+l.data.worth||0))).map(l=>[l.timestamp,SNAP.acr[l.data.stock],l.details.id===5510?1:-1,+l.data.amount||0,+l.data.worth||0,+l.data.fees||0,null]);
-          FL.trades=(FL.trades||[]).concat(old).sort((a,b)=>a[0]-b[0]);console.log(`log: filled in ${old.length} earlier trades this month (shown on Trades and fees; their cash was already counted)`);FL.filled=1}}
-      if(LG){FL.trades=(FL.trades||[]).concat(booked.map(x=>[x.ts,x.ac,x.buy?1:-1,x.n,x.w,x.fee,x.fund]));FL.seenT=[...(FL.seenT||[]),...booked.map(x=>[x.id,x.ts])].filter(x=>x[1]>=Math.min(pend??Infinity,cut)-900);FL.logOk=Math.floor(now)}
-      FL.pend=pend;FL.hold=nHold;FL.tot=nTot;FL.res=SNAP.res;FL.at=cut}
+    const rec=await reconcile();if(rec.hold)V=worth(rec.hold);
     await readMoney();
     const keep=Math.floor(now)-62*86400;if(FL.trades)FL.trades=FL.trades.filter(t=>t[0]>=keep);if(FL.money)FL.money=FL.money.filter(t=>t.ts>=keep);if(FL.divs)FL.divs=FL.divs.filter(t=>t.ts>=keep);
     fs.writeFileSync(FLF,JSON.stringify(FL))}
   if(V!=null&&FL){const cb=FUNDCORE.cashBook(D,FL,now);D.autoTx=cb.tx;V+=cb.cash;CASH=cb.cash}
-  if(V!=null&&!ended)fs.writeFileSync('nav-state.json',JSON.stringify({ym:F.cur,v:V,at:now}))}
+  if(V!=null&&!ended)fs.writeFileSync('nav-state.json',JSON.stringify({ym:F.cur,v:V,at:now,n:FL?FL.flows.length:null}))}
 if(V==null){console.log('Could not value the fund this round');process.exit(0)}
 if(D&&keyok&&!FL){console.log('Cash book not readable this round: not publishing a value without the fund\'s cash');process.exit(0)}
 if(FL)fs.writeFileSync('out/flows.json',JSON.stringify(await FUNDCORE.lock(FL,KEY)));
@@ -189,7 +199,7 @@ function projection(){let S;try{S=JSON.parse(fs.readFileSync('proj-state.json','
   if(!base||!SNAP||now-S.day>3*86400)return null;const dl=Math.max(0,(mEnd-now)/86400);let inv=0,w=0,ex=0;
   for(const[a,sh]of Object.entries(SNAP.hold)){const v=sh*(SNAP.px[a]||0);if(!(v>0))continue;inv+=v;if(S.exp[a]!=null){w+=v;ex+=v*S.exp[a]}}
   const e10=w?ex/w-.001:0,d1=Math.min(10,dl),g1=inv*(Math.pow(1+e10,d1/10)-1),g2=(V+g1)*(Math.pow(1+S.mo,(dl-d1)/30.44)-1);return+((gain+g1+g2)/base).toFixed(6)}
-const live={cur:F.cur,proj:projection(),gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),cash:Math.round(CASH),at:Date.now(),keyok,compare:cmp,...(WAIT?{closeWait:WAIT}:{})};
+const live={cur:F.cur,proj:projection(),gain:Math.round(gain),base:Math.round(base),roi:base?gain/base:null,v:Math.round(V),cash:Math.round(CASH),...(FL?{n:FL.flows.length}:{}),at:Date.now(),keyok,compare:cmp,...(WAIT?{closeWait:WAIT}:{})};
 fs.writeFileSync('out/live.json',JSON.stringify(live));
 console.log(`${F.cur} so far: ${(live.roi*100).toFixed(3)}%`);
 // keep the public totals current (includes 39th's family-fund numbers for the investor page)
