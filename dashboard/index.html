@@ -226,6 +226,8 @@ body.light .rstats div{background:rgba(0,0,0,.03)}body.light .rstats b{text-shad
 html{scroll-padding-top:var(--hdrH,90px)}
 .kpis>.kpi,.shells>.shell,.intro-g>li{cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.cdrag{opacity:.9;outline:2px dashed var(--cy);outline-offset:3px;cursor:grabbing!important;z-index:5;position:relative;box-shadow:0 0 28px rgba(var(--cyrgb),.35)}
 body.nosel,body.nosel *{user-select:none!important;-webkit-user-select:none!important}.pt.drag{touch-action:none}
+/* iPhones zoom the whole page in when you tap a text box with type under 16px, and in the installed app it stays zoomed */
+@media(max-width:900px),(pointer:coarse){input,select,textarea,#recPrev input,#recPrev select{font-size:16px!important}#recInv,#recShell,#recNew,#pjStart,#pjDep,#pjYears,#ghTok{font-size:17px!important}}
 </style></head><body>
 <canvas id="simbg" aria-hidden="true"></canvas>
 <script>
