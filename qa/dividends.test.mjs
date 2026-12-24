@@ -1,5 +1,5 @@
 // Dividend tracker against a snapshot of the real account (Dec 8, 2026): shares worth counts only the shares kept for dividends,
-// points payouts are valued, stocks held for trading that pay out (LSC) are listed separately, and the totals add up.
+// points payouts are valued, payouts from shares the fund is trading (LSC, extra EWM) are left out everywhere, and the totals add up.
 import pw from '/opt/npm-tools/node_modules/playwright/index.js';const {chromium}=pw;import fs from 'fs';import os from 'os';import path from 'path';
 import {serve,handle,STATE,initPrices} from './fake.mjs';
 const SRC=process.env.SRC||'/home/claude/darkfire-stonks',KEY='FAKEKEYFAKEKEY12',PORT=8796,BASE=`http://127.0.0.1:${PORT}`;
@@ -10,8 +10,10 @@ const html=fs.readFileSync(path.join(SRC,'dashboard/index.html'),'utf8'),RES0=JS
 const big=n=>{const a=Math.abs(n),s=n<0?'-$':'$';for(const[v,u]of[[1e12,'t'],[1e9,'b'],[1e6,'m'],[1e3,'k']]){const x=a/v;if(x>=1||(v>1e3&&x>=.9995))return s+x.toFixed(x>=99.95?0:x>=9.995?1:2)+u}return s+a.toFixed(0)};
 // expected, worked out here independently
 const mk=Object.values(FX.market),byA=Object.fromEntries(mk.map(m=>[m.acronym,m])),val=d=>{let m=d.match(/\$\s?([\d,]+)/);if(m)return+m[1].replace(/,/g,'');m=d.match(/^([\d,]+)\s+points?$/i);if(m)return+m[1]*FX.points;m=d.match(/^(\d+)\s*x\s+(.+)$/i);const v=m&&Object.entries(FX.items).find(([k])=>k.toLowerCase()===m[2].toLowerCase());return v?v[1]*+m[1]:null};
-let worth=0,yr=0,tyr=0;for(const[a,keep]of Object.entries(RES0)){const m=byA[a];if(!m)continue;const u=FX.user[m.stock_id];if(!u)continue;worth+=Math.min(u.total_shares,keep)*m.current_price;const dv=u.dividend;if(dv&&m.benefit.type!=='passive'){const v=val(m.benefit.description);if(v!=null)yr+=v*dv.increment*365/m.benefit.frequency}}
-for(const u of Object.values(FX.user)){const m=FX.market[u.stock_id];if(!m||RES0[m.acronym]>0||!u.dividend||m.benefit.type==='passive')continue;const v=val(m.benefit.description);if(v!=null)tyr+=v*u.dividend.increment*365/m.benefit.frequency}
+// the fund also trades EWM: 215m shares make Torn report 7 blocks, but only the 1m kept shares (1 block) are Evan's
+{const e=FX.user[byA.EWM.stock_id];e.total_shares=215350088;e.dividend={...e.dividend,increment:7}}
+const kept=(a,m,u)=>{let n=0,left=Math.min(u.total_shares,RES0[a]),c=m.benefit.requirement;while(left>=c){left-=c;c*=2;n++}return n};
+let worth=0,yr=0;for(const[a,keep]of Object.entries(RES0)){const m=byA[a];if(!m)continue;const u=FX.user[m.stock_id];if(!u)continue;worth+=Math.min(u.total_shares,keep)*m.current_price;const dv=u.dividend;if(dv&&m.benefit.type!=='passive'){const v=val(m.benefit.description);if(v!=null)yr+=v*Math.min(dv.increment,kept(a,m,u))*365/m.benefit.frequency}}
 const srv=await serve(PORT);let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
 const br=await chromium.launch();const ctx=await br.newContext({viewport:{width:1300,height:900}});
 await ctx.addInitScript(k=>{try{if(!localStorage.getItem('tst_key'))localStorage.setItem('tst_key',JSON.stringify(k))}catch(e){}},KEY);
@@ -30,8 +32,8 @@ ok(K['Dividend shares worth']===big(worth),`shares worth counts only the kept sh
 ok(K['Dividends a month']===big(yr/12),`dividends a month ${K['Dividends a month']} = ${big(yr/12)}`);
 ok(K['Yield']===((yr/worth)>=0?'+':'')+(yr/worth*100).toFixed(2)+'%',`yield ${K['Yield']} = ${(yr/worth*100).toFixed(2)}% a year`);
 ok(R['PTS']&&R['PTS'][5]===big(100*FX.points),`PTS's 100 points valued at the points price: ${R['PTS']&&R['PTS'][5]}`);
-const lsc=Object.keys(R).find(k=>k.startsWith('LSC'));ok(lsc&&/TRADING/.test(lsc)&&R[lsc][5]===big(6*FX.items['Lottery Voucher']),`LSC listed as a trading-share payout: ${lsc} ${R[lsc]&&R[lsc][5]}`);
-ok((K['From trading shares']||'').startsWith(big(tyr/12)),`from trading shares ${K['From trading shares']} = ${big(tyr/12)} a month`);
+ok(!Object.keys(R).some(k=>/^LSC/.test(k))&&!('From trading shares' in K)&&!/TRADING/.test(await page.evaluate(()=>document.querySelector('[data-pid="p-div"]').innerText)),'stocks held only for trading (LSC) are not listed');
+ok(R['EWM'][1]==='1'&&R['EWM'][5]===big(FX.items['Box of Grenades']),`EWM counts only the kept block, not the fund's 7: ${R['EWM'][1]} block, ${R['EWM'][5]}`);ok(R['FHG'][1]==='2'&&R['MCS'][1]==='4'&&R['BAG'][1]==='2','stocks with several kept blocks still show them all');
 ok(R['BAG']&&R['BAG'][5]==='–'&&R['MCS']&&R['MCS'][5]==='–','ammo packs and energy (no market value) show a dash');
 ok(errs.length===0,'no page errors '+errs.slice(0,2).join(' | '));
 await br.close();srv.close();fs.rmSync(repo,{recursive:true,force:true});console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');process.exit(fails?1:0);

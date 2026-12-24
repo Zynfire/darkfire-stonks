@@ -1101,20 +1101,16 @@ function renderDiv(){
   const T=$('#divT');if(!T)return;if(!mine){T.innerHTML='';$('#divNote').textContent=key?'Loading your stocks…':'Add your API key to see your dividends.';kpis('#divK',[]);return}
   const byA={};for(const m of Object.values(market))byA[m.acronym]=m;const rows=[];
   for(const[ac,keep]of Object.entries(reserve)){if(!(keep>0))continue;const m=byA[ac];if(!m)continue;const s=mine[m.stock_id],dv=s&&s.dividend,bn=m.benefit||{};
-    const blocks=dv?+dv.increment||0:0,freq=+(bn.frequency||dv&&dv.frequency||0),prog=dv?+dv.progress||0:0,ready=!!(dv&&dv.ready),desc=bn.description||'',passive=bn.type==='passive';
+    const own=+bn.requirement>0?Math.floor(Math.log2(Math.min(s?+s.total_shares:0,keep)/bn.requirement+1)+1e-9):Infinity,blocks=dv?Math.min(+dv.increment||0,own):0,freq=+(bn.frequency||dv&&dv.frequency||0),prog=dv?+dv.progress||0:0,ready=!!(dv&&dv.ready),desc=bn.description||'',passive=bn.type==='passive';
     const each=passive?null:payValue(desc),per=each!=null?each*blocks:null,yr=per!=null&&freq?per*365/freq:null,worth=Math.min(s?+s.total_shares:0,keep)*price(m.stock_id);  // only the shares kept for dividends, not trading shares in the same stock
     rows.push({ac,name:m.name,blocks,freq,prog,ready,desc,passive,per,yr,worth})}
-  // stocks held only for trading that still pay out while you hold them (e.g. LSC's lottery vouchers)
-  for(const s of Object.values(mine)){const m=market[s.stock_id];if(!m||(reserve[m.acronym]>0))continue;const dv=s.dividend,bn=m.benefit||{};if(!dv||bn.type==='passive')continue;
-    const blocks=+dv.increment||0,freq=+(bn.frequency||dv.frequency||0),each=payValue(bn.description||''),per=each!=null?each*blocks:null;if(!blocks)continue;
-    rows.push({ac:m.acronym,name:m.name,blocks,freq,prog:+dv.progress||0,ready:!!dv.ready,desc:bn.description||'',passive:false,per,yr:per!=null&&freq?per*365/freq:null,worth:0,trading:true})}
   rows.sort((a,b)=>(b.yr||0)-(a.yr||0));
-  const D=rows.filter(r=>!r.trading),yr=D.reduce((a,r)=>a+(r.yr||0),0),tyr=rows.filter(r=>r.trading).reduce((a,r)=>a+(r.yr||0),0),worth=D.reduce((a,r)=>a+r.worth,0),rd=rows.filter(r=>r.ready).length;
-  const got=FLW&&FLW.divs?FLW.divs.filter(d=>d.ts>=ymTs(DATA&&DATA.cur||new Date().toISOString().slice(0,7))):null,gotM=got?got.reduce((a,d)=>a+d.money,0):0,gotO=got?got.filter(d=>!d.money).length:0;
-  kpis('#divK',[['Dividends a month',big(yr/12),'Estimated at today’s prices','up'],...(got?[['Received this month',big(gotM),(gotO?`plus ${gotO} item or point payout${gotO>1?'s':''} · `:'')+'From your Torn log','up']]:[]),['Ready to collect',String(rd),rd?'Collect them on the Torn stocks page':'Nothing waiting',rd?'amb':''],['Dividend shares worth',big(worth),'Your shares in these stocks',''],['Yield',worth?pct(yr/worth):'–','A year, on the shares’ value','cy'],['From trading shares',big(tyr/12)+' a month','Payouts from stocks you hold for trading, while you hold them','']]);
+  const D=rows,yr=D.reduce((a,r)=>a+(r.yr||0),0),worth=D.reduce((a,r)=>a+r.worth,0),rd=rows.filter(r=>r.ready).length;
+  const got=FLW&&FLW.divs?FLW.divs.filter(d=>reserve[d.ac]>0&&d.ts>=ymTs(DATA&&DATA.cur||new Date().toISOString().slice(0,7))):null,payOf=Object.fromEntries(rows.map(r=>[r.ac,r.per])),gotM=got?got.reduce((a,d)=>a+(payOf[d.ac]>0?Math.min(d.money,payOf[d.ac]):d.money),0):0,gotO=got?got.filter(d=>!d.money).length:0;
+  kpis('#divK',[['Dividends a month',big(yr/12),'Estimated at today’s prices','up'],...(got?[['Received this month',big(gotM),(gotO?`plus ${gotO} item or point payout${gotO>1?'s':''} · `:'')+'From your Torn log','up']]:[]),['Ready to collect',String(rd),rd?'Collect them on the Torn stocks page':'Nothing waiting',rd?'amb':''],['Dividend shares worth',big(worth),'Your shares in these stocks',''],['Yield',worth?pct(yr/worth):'–','A year, on the shares’ value','cy']]);
   T.innerHTML=`<thead><tr><th class="l">Stock</th><th>Blocks</th><th class="l">Pays</th><th>Every</th><th>Next</th><th>Per payout</th><th>Per month</th></tr></thead><tbody>`+
-    rows.map(r=>`<tr><td class="l"><b>${esc(r.ac)}</b>${r.trading?' <span class="pill">TRADING</span>':''}<span class="sub">${esc(r.name)}</span></td><td>${r.blocks||'–'}</td><td class="l">${esc(r.passive?r.desc+' (always on)':r.desc)}</td><td>${r.freq?r.freq+' days':'–'}</td><td class="${r.ready?'amb':''}">${r.passive?'–':r.ready?'Ready now':r.freq?Math.max(0,r.freq-r.prog)+' days':'–'}</td><td>${r.per!=null?esc(big(r.per)):'–'}</td><td class="up">${r.yr!=null?esc(big(r.yr/12)):'–'}</td></tr>`).join('')+'</tbody>';
-  $('#divNote').textContent='Item payouts are valued at Torn’s market value and points at the points market price; perks without a cash value show a dash. Blocks are how many payouts each stock gives at once. Shares worth and yield count only the shares you keep for dividends; stocks marked TRADING pay while the fund holds them and aren’t in those totals.';loadItems().then(()=>{if(itemVals&&itemVals.pt&&!renderDiv._pt){renderDiv._pt=1;renderDiv()}})}
+    rows.map(r=>`<tr><td class="l"><b>${esc(r.ac)}</b><span class="sub">${esc(r.name)}</span></td><td>${r.blocks||'–'}</td><td class="l">${esc(r.passive?r.desc+' (always on)':r.desc)}</td><td>${r.freq?r.freq+' days':'–'}</td><td class="${r.ready?'amb':''}">${r.passive?'–':r.ready?'Ready now':r.freq?Math.max(0,r.freq-r.prog)+' days':'–'}</td><td>${r.per!=null?esc(big(r.per)):'–'}</td><td class="up">${r.yr!=null?esc(big(r.yr/12)):'–'}</td></tr>`).join('')+'</tbody>';
+  $('#divNote').textContent='Item payouts are valued at Torn’s market value and points at the points market price; perks without a cash value show a dash. Blocks are how many payouts each stock gives at once. Only the shares you keep for dividends count here; shares the fund is trading are left out.';loadItems().then(()=>{if(itemVals&&itemVals.pt&&!renderDiv._pt){renderDiv._pt=1;renderDiv()}})}
 /* ---------- move history: the model's daily targets vs what you held, logged by the background job ---------- */
 var MH=null;
 async function loadMoves(){if(!key)return;try{const r=gh?await fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/investors/moves.json?ref=main',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'}):await fetch(RAW+'moves.json?t='+Date.now(),{cache:'no-store'});
@@ -2043,12 +2039,14 @@ function invModel(roi){ // roi = this month's return so far (null if not known)
 let IM=null;
 const fundInfo=()=>typeof FUNDPUB!=='undefined'&&FUNDPUB?FUNDPUB:FUNDCORE.fundAgg(DATA);
 const fundTotal=roi=>{const F=fundInfo();return F.base*(1+(roi||0))+F.dep};
+const avgYear=M=>M.closed.length?Math.pow(M.closed.reduce((a,r)=>a*(1+r[3]/100),1),12/M.closed.length)-1:0;  // every closed month compounded, as a yearly rate
+const typYear=M=>{const r=M.closed.map(x=>1+x[3]/100),w=[];for(let i=12;i<=r.length;i++)w.push(r.slice(i-12,i).reduce((a,x)=>a*x,1)-1);w.sort((a,b)=>a-b);const n=w.length;return n?(w[(n-1)>>1]+w[n>>1])/2:null};  // the middle result of every 12-month stretch so far
 function renderInvestors(roi){
   const M=IM=invModel(roi),live=M.roi!=null,F=fundInfo();
   kpis('#ik',[
     ['Fund at start of '+ymL(F.cur),big(F.start),`39th family fund + private investors`,'cy'],
     ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
-    ['Yearly return',pct(M.yr,1),`Last 12 months compounded · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`,'up'],
+    ['Yearly return',pct(avgYear(M),1),M.closed.length?`Average since ${ymL(M.closed[0][0])}`+(typYear(M)!=null?` · A typical 12-month period earns ${pct(typYear(M),1)}`:'')+` · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`:'','up'],
     ['Positive months',`${M.pos} of ${M.closed.length}`,'Months the fund made money','cy'],
     ['Earned for investors',big(F.earned+(live?F.base*M.roi:0)),'Fund returns only, all investors, all time','amb'],
     ['Current investors',String(F.nAct),`${F.nFormer} former investor${F.nFormer===1?'':'s'}`,'']]);

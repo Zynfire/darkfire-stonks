@@ -689,12 +689,13 @@ document.addEventListener('click',e=>{if(e.target.id==='wrapImg')saveImg($('#wra
   if(e.target.id==='stmtImg'){const p=invSel||'Investor';saveImg($('#stmt'),`39th Street Stock Fund ${p} ${ymL(stmtSel||'')} statement`,e.target)}});
 document.addEventListener('click',e=>{const mb=e.target.closest('#menuBtn'),m=document.getElementById('ctlMenu');if(!m)return;if(mb){const o=m.classList.toggle('open');mb.setAttribute('aria-expanded',o);return}if(m.classList.contains('open')&&e.target.closest('#ctlMenu button'))setTimeout(()=>m.classList.remove('open'),50)});
 const avgYear=M=>M.closed.length?Math.pow(M.closed.reduce((a,r)=>a*(1+r[3]/100),1),12/M.closed.length)-1:0;  // every closed month compounded, as a yearly rate
+const typYear=M=>{const r=M.closed.map(x=>1+x[3]/100),w=[];for(let i=12;i<=r.length;i++)w.push(r.slice(i-12,i).reduce((a,x)=>a*x,1)-1);w.sort((a,b)=>a-b);const n=w.length;return n?(w[(n-1)>>1]+w[n>>1])/2:null};  // the middle result of every 12-month stretch so far
 function renderInvestors(roi){setTimeout(()=>{for(const f of[renderTrillion,renderWrap])try{f()}catch(e){console.warn(e)}},0);
   const M=IM=invModel(roi),live=M.roi!=null,F=fundInfo(),PJ=live&&LIVE.proj!=null?LIVE.proj:null,LV=LIVE&&LIVE.cur===M.cur&&LIVE.v>0;  // LIVE.v: what the fund's stocks and cash are worth right now, the same number as the dashboard's Fund balance
   kpis('#ik',[
     ['Fund balance',big(LV?LIVE.v:F.start+F.dep),`39th family fund + private investors · `+(LV?`Including ${ymL(M.cur)} so far`:`At the start of ${ymL(M.cur)}`),'cy'],
     ['Median monthly return',pct(M.med),M.closed.length?`${M.closed.length} months since ${ymL(M.closed[0][0])}`:'','up'],
-    ['Yearly return',pct(avgYear(M),1),M.closed.length?`Average since ${ymL(M.closed[0][0])}, compounded · `+`${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`:'','up'],
+    ['Yearly return',pct(avgYear(M),1),M.closed.length?`Average since ${ymL(M.closed[0][0])}`+(typYear(M)!=null?` · A typical 12-month period earns ${pct(typYear(M),1)}`:'')+` · ${M.cur.slice(0,4)} so far ${pct(M.ytd,1)}`:'','up'],
     ['Positive months',`${M.pos} of ${M.closed.length}`,'Months the fund made money','cy'],
     ['Earned for investors',big(F.earned+(live?F.base*M.roi:0)),'Fund returns only, all investors, all time','amb'],
     ['Projected '+ymL(M.cur).slice(0,3)+' net ROI',PJ!=null?pct(PJ):'…',PJ!=null?`${pct(M.roi)} so far, plus what the model expects for the rest of the month`:'Updating',PJ!=null?cls(PJ):'']]);
