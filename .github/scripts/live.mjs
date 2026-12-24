@@ -145,7 +145,13 @@ if(V==null){V=await tradingCost();
             FL.flows.push([s2.length?s2.at(-1).ts:cut,Math.round(v)]);a+=v;for(const x of s2)x.fund=Math.min(1,Math.abs(d)/N||0)}
           booked.push(...use)}
         if(Math.abs(a)>=1)console.log(`cash book: ${a>0?'sold':'bought'} ${Math.round(Math.abs(a)/1e6)}m net${LG?' (exact, from the log)':''}`);
-        if(OLD){for(const[k,d,v]of moved(nTot)){FL.flows.push([cut,-Math.round(v)]);console.log(`dividend list: ${Math.abs(d)} ${k} ${d>0?'moved into':'taken out of'} the fund (${Math.round(Math.abs(v)/1e6)}m, not a gain or loss)`)}nHold=above(nTot,SNAP.keep)}}
+        if(OLD){for(const[k,d,v0]of moved(nTot)){
+            // he already sold (or bought back) exactly these shares, and the fund holds the stock too, so the trade was booked as the fund's: it was his, so it's
+            // undone at the money it moved, on the day it happened, and any fee is his. The earliest such trade counts.
+            let v=v0,at=cut;const n=Math.abs(d),sell=d>0,m=[...(FL.trades||[]).map(t=>({ts:t[0],ac:t[1],buy:t[2]>0,n:t[3],w:t[4],fund:t[6],set:()=>{t[6]=0}})),...booked.map(x=>({...x,set:()=>{x.fund=0}}))]
+              .filter(x=>x.ac===k&&x.buy!==sell&&x.n===n&&x.fund===1&&x.ts>cut-3*86400).sort((a,b)=>a.ts-b.ts)[0];
+            if(m){v=sell?m.w:-m.w;m.set();if(m.ts>=monthTs(F.cur)&&m.ts>=(FL.start||0))at=m.ts}
+            FL.flows.push([at,-Math.round(v)]);console.log(`dividend list: ${Math.abs(d)} ${k} ${d>0?'moved into':'taken out of'} the fund (${Math.round(Math.abs(v)/1e6)}m, not a gain or loss)`)}nHold=above(nTot,SNAP.keep)}}
       else if(LG)booked.push(...T.filter(x=>x.ts<=cut));  // first round: start from here
       if(LG&&!FL.filled){const m0=Math.floor(Date.UTC(+F.cur.slice(0,4),+F.cur.slice(5)-1,1)/1e3),cut0=(FL.at||cut)-120,H=await logSince('5510,5511',m0);
         if(H){const have=new Set((FL.trades||[]).map(t=>t[0]+'|'+t[3]+'|'+t[4])),old=H.filter(l=>l.timestamp<cut0&&!booked.some(x=>x.id===l.id)&&!have.has(l.timestamp+'|'+(+l.data.amount||0)+'|'+(+l.data.worth||0))).map(l=>[l.timestamp,SNAP.acr[l.data.stock],l.details.id===5510?1:-1,+l.data.amount||0,+l.data.worth||0,+l.data.fees||0,null]);

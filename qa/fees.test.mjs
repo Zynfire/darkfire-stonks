@@ -19,6 +19,11 @@ if(OLD){let same=true,rnd=1;const R=()=>(rnd=(rnd*16807)%2147483647)/2147483647;
       if(JSON.stringify(D.hist)!==JSON.stringify(E.hist)||JSON.stringify(D.months)!==JSON.stringify(E.months)){same=false;console.log('differs at',D.cur)}}}
   ok(same,'39th family: balances identical to before the change over 400 random months (deposits on any day, withdrawals, gains and losses)')}
 else console.log('(skipping the before/after comparison: qa/fixtures/fundcore-before-fees.js missing)');
+// 1b. from 2027, a mid-month deposit waits for the 1st for everyone except Darkfire (his own money, typed in or worked out automatically)
+{const D={v:1,cur:'2027-02',months:[],residual:'Darkfire',family:{'39th':true,NDG:true,Darkfire:true},hist:{'39th':[['2027-02',400e9,null]],NDG:[['2027-02',150e9,null]],Darkfire:[['2027-02',25e9,null]]},tx:[
+  {id:'a',ts:ts('2027-02',15),ym:'2027-02',name:'Darkfire',type:'dep',amt:3e9,fee:0},{id:'b',ts:ts('2027-02',15),ym:'2027-02',name:'NDG',type:'dep',amt:2e9,fee:0}]};D.autoTx=[{id:'auto1',ts:ts('2027-02',20),ym:'2027-02',name:'Darkfire',type:'dep',amt:5e9,fee:0,kind:'topup',auto:true}];
+ const M=NEW.monthState(D,.02);ok(M.rows.Darkfire.base===33e9&&M.rows.Darkfire.dep===0,'Darkfire\'s mid-month deposits earn right away (33b earning)');ok(M.rows.NDG.base===150e9&&M.rows.NDG.dep===2e9,'  NDG\'s still waits for the 1st');
+ const w=M.work*1.02;close(NEW,D,.02);ok(Math.abs(Object.keys(D.hist).reduce((q,n)=>q+next(D,n),0)-w)<3,'  and every dollar is accounted for')}
 // 2. a private investor joins with $10b on Dec 9
 const base=()=>({v:1,cur:'2026-12',months:[],residual:'Darkfire',family:{'39th':true,NDG:true,Darkfire:true},hist:{'39th':[['2026-12',400e9,null]],NDG:[['2026-12',150e9,null]],Darkfire:[['2026-12',25e9,null]]},tx:[]});
 let D=base();D.tx.push({id:'p1',ts:ts('2026-12',9),ym:'2026-12',name:'Newbie',type:'dep',amt:10e9,fee:0});

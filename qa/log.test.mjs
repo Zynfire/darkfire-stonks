@@ -8,7 +8,9 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};c
 const repo=fs.mkdtempSync(path.join(os.tmpdir(),'qa-'));
 for(const f of ['dashboard/index.html','.github/scripts/fundcore.js','.github/scripts/live.mjs'])fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true}),fs.copyFileSync(path.join(SRC,f),path.join(repo,f));
 fs.mkdirSync(path.join(repo,'investors/p'),{recursive:true});STATE.repo=repo;initPrices();
-const RES0=JSON.parse(fs.readFileSync(path.join(SRC,'dashboard/index.html'),'utf8').match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));
+// the dividend list from before the Dec 24 sales, so the selling checks below have blocks to sell
+const PIN='{LOS:7500000,PTS:10000000,IOU:3000000,TCM:1000000,EWM:1000000,GRN:500000,IIL:1000000,TCT:100000,WLT:9000000,FHG:6000000,BAG:9000000,MCS:5250000,MUN:5000000,PRN:3000000,TCI:1500000,TMI:6000000,SYM:1500000}';{const f=path.join(repo,'dashboard/index.html');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/const RES0=\{[^}]*\}/,'const RES0='+PIN))}
+const RES0=JSON.parse(PIN.replace(/(\w+):/g,'"$1":'));
 STATE.holdings={...RES0};const add=(a,sh)=>STATE.holdings[a]=(STATE.holdings[a]||0)+sh;
 add('ELT',Math.round(300e9/STATE.prices.ELT));add('IIL',Math.round(125e9/STATE.prices.IIL));
 const val=()=>Object.entries(STATE.holdings).reduce((a,[k,sh])=>a+Math.max(0,sh-(RES0[k]||0))*STATE.prices[k],0);
@@ -53,10 +55,16 @@ trade(true,dv,100000,Math.floor(Date.now()/1e3));J=await job();ok(Math.abs(J.top
  g0=gain(J);t1=J.tops-J.cash;got=sell('FHG',4e6);cst=buy('ELT',got);J=await job();near(gain(J),g0,1e4,'sell first: FHG block sold and reinvested is not a gain');near(J.tops-J.cash-t1,cst,1e4,'  what he put in is his deposit');
  t1=J.tops-J.cash;K={...K,FHG:2e6};await setKeep(K);J=await job();near(gain(J),g0,1e4,'  editing the list afterwards changes nothing');near(J.tops-J.cash,t1,2,'  no second deposit');
  // the fund trades the same stock (EWM), and the list is edited in the same minute as the trades
- g0=gain(J);t1=J.tops-J.cash;got=sell('EWM',1e6);cst=buy('ELT',got);K={...K,EWM:0};await setKeep(K);J=await job();near(gain(J),g0-(1e6*P.EWM-got),1e4,'EWM, which the fund also holds, sold and edited in the same minute: no gain, only the sell fee');near(J.tops-J.cash-t1,1e6*P.EWM+cst-got,1e4,'  his deposit is the block he gave up');
+ g0=gain(J);t1=J.tops-J.cash;got=sell('EWM',1e6);cst=buy('ELT',got);K={...K,EWM:0};await setKeep(K);J=await job();near(gain(J),g0,5,'EWM, which the fund also holds, sold and edited in the same minute: no gain, and the sell fee is his');near(J.tops-J.cash-t1,cst,5,'  his deposit is exactly what he bought with it');
+ // the same, but the list is edited two rounds and a price move later (what happened on Dec 24)
+ K={...K,EWM:1e6};await setKeep(K);J=await job();g0=gain(J);t1=J.tops-J.cash;got=sell('EWM',1e6);cst=buy('ELT',got);J=await job();const h=J.FL.hold.EWM;P.EWM*=1.01;J=await job();const gm=gain(J);K={...K,EWM:0};await setKeep(K);J=await job();
+ near(J.tops-J.cash-t1,cst,5,'EWM list edited later, after the price moved: his deposit is still exactly what he bought');ok(J.FL.hold.EWM===h+1e6,'  the fund has all its EWM back');near(gain(J)-gm,1e6*P.EWM-got,5,'  only the missing block comes back into the value');ok(J.FL.trades.findLast(t=>t[1]==='EWM'&&t[2]<0)[6]===0,'  and the fee shows as his, not the fund\'s');
  // TCI goes off the list, then back on with the fund's money
  g0=gain(J);const tci=K.TCI;got=sell('TCI',tci);cst=buy('ELT',got);K={...K,TCI:0};await setKeep(K);J=await job();near(gain(J),g0,1e4,'TCI sold for the bank term and reinvested: no gain');
  g0=gain(J);c0=J.cash;cst=trade(true,'TCI',tci,T());K={...K,TCI:tci};await setKeep(K);J=await job();near(gain(J),g0,1e4,'TCI bought back and put on the list: no loss');
+ // bought back, and the list edited a round later after the price moved: still no gain or loss, and the price paid is what left the fund
+ K={...K,TCI:0};await setKeep(K);J=await job();sell('TCI',tci);J=await job();cst=trade(true,'TCI',tci,T());J=await job();c0=J.tops-J.cash;P.TCI*=1.02;J=await job();g0=gain(J);K={...K,TCI:tci};await setKeep(K);J=await job();
+ near(c0-(J.tops-J.cash),cst,5,'TCI bought back, list edited later at a higher price: what left the fund is what he paid');near(g0-gain(J),tci*P.TCI-cst,5,'  the price rise on his own TCI is not the fund\'s');
  // the log is down when the list changes
  g0=gain(J);STATE.logDown=true;K={...K,PRN:1e6};await setKeep(K);J=await job();near(gain(J),g0,5,'list edited while the log is down: the value waits too');STATE.logDown=false;J=await job();near(gain(J),g0,5,'  and it is a deposit once the log is back');J=await job();near(gain(J),g0,5,'  counted once');}
 // 3. money in and out, and dividends
@@ -94,7 +102,7 @@ const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.
 await page.goto(BASE+'/repo/dashboard/index.html#picks');await page.waitForFunction(()=>window.__qa&&__qa.IM&&document.querySelector('#costK .kpi'),null,{timeout:60000}).catch(e=>{console.log('page errors:',errs.join(' | '));throw e});await page.waitForTimeout(1500);
 const c=await page.evaluate(()=>({k:[...document.querySelectorAll('#costK .kpi')].map(x=>x.innerText.replace(/\s+/g,' ')),rows:document.querySelectorAll('#costT tbody tr').length,note:document.querySelector('#costNote').textContent}));
 ok(c.k[0]&&c.k[0].includes(B(feeE).replace(/0+b$/,'').slice(0,4))||c.k[0]&&/Sell fees this month \$[\d.]+m \d+ sales?/.test(c.k[0]),'Trades and fees: '+c.k.join(' | '));
-{const f=c.k[0].match(/\$([\d.]+)([mb])/),fv=f?+f[1]*(f[2]==='b'?1e9:1e6):0;const all=J.FL.trades.filter(x=>x[2]<0).reduce((s,x)=>s+x[5],0);ok(Math.abs(fv-all)/all<0.01,`  shows the exact sell fees from the log (${(all/1e6).toFixed(1)}m)`)}
+{const f=c.k[0].match(/\$([\d.]+)([mb])/),fv=f?+f[1]*(f[2]==='b'?1e9:1e6):0;const all=J.FL.trades.filter(x=>x[2]<0).reduce((s,x)=>s+x[5]*(x[6]??1),0);ok(Math.abs(fv-all)/all<0.01,`  shows the fund's exact sell fees from the log, none of his own (${(all/1e6).toFixed(1)}m)`)}
 ok(c.rows>=1&&/exact sell fee/.test(c.note),'  by-day table and note: '+c.note.slice(0,80));
 const tg=await page.evaluate(()=>({cashBox:!!document.querySelector('#cash'),h:document.querySelector('[data-pid="p-trades"] h2').textContent}));
 ok(!tg.cashBox&&tg.h==="Today's targets",'Today\'s targets: no "Cash to invest" box to fill in');

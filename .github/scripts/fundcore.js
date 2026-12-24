@@ -1,6 +1,7 @@
 /* ---------- fund core: shared by the dashboard, the investor page and the background job ---------- */
 const FUNDCORE=(()=>{
 const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1,LATE_FROM='2027-01',FEE=0.10;
+// The manager's own account (D.residual) always earns on a deposit that month, whatever the day (Evan's rule, Dec 24, 2026).
 // 39th family members pay no fee and (until LATE_FROM) earn on any deposit that month. Everyone else ("private investors", added after Dec 9 2026):
 // deposits after the 1st start earning on the 1st of the next month, and 10% of each month's gains goes to the manager (only in months with a gain).
 // D.family lists who is family; without the list (older records) everyone is family. The manager's own account is always family.
@@ -26,7 +27,7 @@ function monthState(D,roi){
   const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
   for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
   for(const t of allTx(D)){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
-    if(t.type==='dep'){if(isFirst(t.ts)||(t.ym<LATE_FROM&&isFam(D,t.name)))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
+    if(t.type==='dep'){if(isFirst(t.ts)||(D.residual&&t.name===D.residual)||(t.ym<LATE_FROM&&isFam(D,t.name)))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
   // a withdrawal bigger than the money earning this month comes out of money waiting to earn next month
   let base=0,start=0;for(const o of Object.values(R)){const out=o.wd+o.fee,earn=o.start+o.dep1;o.base=Math.max(0,earn-out);o.dep=Math.max(0,o.dep-Math.max(0,out-earn));base+=o.base;start+=o.start}
   for(const o of Object.values(R)){const g=roi!=null?o.base*roi:null;o.fam=isFam(D,o.n);o.mfee=g!=null&&g>0&&!o.fam?g*FEE:0;o.earn=g!=null?g-o.mfee:null;o.bal=o.base+(o.earn||0)+o.dep}

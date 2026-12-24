@@ -5,6 +5,8 @@ import pw from '/opt/npm-tools/node_modules/playwright/index.js';const {chromium
 import {STATE,initPrices,serve,handle,idOf} from './fake.mjs';
 const SRC=process.env.SRC||'/home/claude/darkfire-stonks',KEY='FAKEKEYFAKEKEY12',PORT=8823,BASE=`http://127.0.0.1:${PORT}`;
 const repo=fs.mkdtempSync(path.join(os.tmpdir(),'qa-'));for(const f of ['dashboard/index.html','.github/scripts/fundcore.js'])fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true}),fs.copyFileSync(path.join(SRC,f),path.join(repo,f));
+// this account still keeps 1m EWM for dividends (the built-in list no longer does, since Dec 24)
+{const f=path.join(repo,'dashboard/index.html');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/const RES0=\{/,'const RES0={EWM:1000000,'))}
 fs.mkdirSync(path.join(repo,'investors'),{recursive:true});STATE.repo=repo;initPrices();
 const FC=new Function(fs.readFileSync(path.join(SRC,'.github/scripts/fundcore.js'),'utf8')+'\nreturn FUNDCORE;')();
 const DAY=86400,now=Math.floor(Date.now()/1e3),today0=Math.floor(now/DAY)*DAY,sinceMid=now-today0;

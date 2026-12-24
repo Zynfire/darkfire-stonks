@@ -6,7 +6,9 @@ const SRC=process.env.SRC||'/home/claude/darkfire-stonks',KEY='FAKEKEYFAKEKEY12'
 const FX=JSON.parse(fs.readFileSync(new URL('./fixtures/dividends-2026-12-08.json',import.meta.url)));
 const repo=fs.mkdtempSync(path.join(os.tmpdir(),'qa-'));for(const f of ['dashboard/index.html','.github/scripts/fundcore.js'])fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true}),fs.copyFileSync(path.join(SRC,f),path.join(repo,f));
 fs.mkdirSync(path.join(repo,'investors'),{recursive:true});STATE.repo=repo;initPrices();
-const html=fs.readFileSync(path.join(SRC,'dashboard/index.html'),'utf8'),RES0=JSON.parse(html.match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));
+// the list as it was on Dec 8, the day of the snapshot
+const PIN='{LOS:7500000,PTS:10000000,IOU:3000000,TCM:1000000,EWM:1000000,GRN:500000,IIL:1000000,TCT:100000,WLT:9000000,FHG:6000000,BAG:9000000,MCS:5250000,MUN:5000000,PRN:3000000,TCI:1500000,TMI:6000000,SYM:1500000}';{const f=path.join(repo,'dashboard/index.html');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/const RES0=\{[^}]*\}/,'const RES0='+PIN))}
+const html=fs.readFileSync(path.join(repo,'dashboard/index.html'),'utf8'),RES0=JSON.parse(html.match(/const RES0=(\{[^}]*\})/)[1].replace(/(\w+):/g,'"$1":'));
 const big=n=>{const a=Math.abs(n),s=n<0?'-$':'$';for(const[v,u]of[[1e12,'t'],[1e9,'b'],[1e6,'m'],[1e3,'k']]){const x=a/v;if(x>=1||(v>1e3&&x>=.9995))return s+x.toFixed(x>=99.95?0:x>=9.995?1:2)+u}return s+a.toFixed(0)};
 // expected, worked out here independently
 const mk=Object.values(FX.market),byA=Object.fromEntries(mk.map(m=>[m.acronym,m])),val=d=>{let m=d.match(/\$\s?([\d,]+)/);if(m)return+m[1].replace(/,/g,'');m=d.match(/^([\d,]+)\s+points?$/i);if(m)return+m[1]*FX.points;m=d.match(/^(\d+)\s*x\s+(.+)$/i);const v=m&&Object.entries(FX.items).find(([k])=>k.toLowerCase()===m[2].toLowerCase());return v?v[1]*+m[1]:null};

@@ -702,7 +702,7 @@ function resetLayout(){const keep={theme:LAY.theme||'neon',compact:false};Object
 
 /* ---------- state ---------- */
 let key=LS.get('tst_key',''),ivl=60,win=LS.get('tst_win','1M'),sel=LS.get('tst_sel2','fund');
-const RES0={LOS:7500000,PTS:10000000,IOU:3000000,TCM:1000000,EWM:1000000,GRN:500000,IIL:1000000,TCT:100000,WLT:9000000,FHG:6000000,BAG:9000000,MCS:5250000,MUN:5000000,PRN:3000000,TCI:1500000,TMI:6000000,SYM:1500000};
+const RES0={LOS:7500000,PTS:10000000,IOU:3000000,TCM:1000000,GRN:500000,IIL:1000000,TCT:100000,WLT:9000000,FHG:2000000,BAG:3000000,MCS:5250000,MUN:5000000,PRN:1000000,TCI:1500000,TMI:6000000,SYM:1500000};
 let opt={N:LS.get('tst_N',3)},eng=null,engP=null,reserve=LS.get('tst_res',null)||{...RES0},cash=0;
 const HZ=10,POLICY=(N=opt.N)=>({N,power:N>1?2:0,bonus:0,ema:5,band:.12,part:.6});
 let watch=new Set(LS.get('tst_watch',[])),sortK=LS.get('tst_sort','cap'),sortD=LS.get('tst_sortd',-1),q='',pickSort='exp';
@@ -1731,6 +1731,7 @@ function drawCal(){
 /* ---------- fund core: shared by the dashboard, the investor page and the background job ---------- */
 const FUNDCORE=(()=>{
 const isFirst=ts=>new Date(ts*1e3).getUTCDate()===1,LATE_FROM='2027-01',FEE=0.10;
+// The manager's own account (D.residual) always earns on a deposit that month, whatever the day (Evan's rule, Dec 24, 2026).
 // 39th family members pay no fee and (until LATE_FROM) earn on any deposit that month. Everyone else ("private investors", added after Dec 9 2026):
 // deposits after the 1st start earning on the 1st of the next month, and 10% of each month's gains goes to the manager (only in months with a gain).
 // D.family lists who is family; without the list (older records) everyone is family. The manager's own account is always family.
@@ -1756,7 +1757,7 @@ function monthState(D,roi){
   const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
   for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
   for(const t of allTx(D)){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
-    if(t.type==='dep'){if(isFirst(t.ts)||(t.ym<LATE_FROM&&isFam(D,t.name)))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
+    if(t.type==='dep'){if(isFirst(t.ts)||(D.residual&&t.name===D.residual)||(t.ym<LATE_FROM&&isFam(D,t.name)))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
   // a withdrawal bigger than the money earning this month comes out of money waiting to earn next month
   let base=0,start=0;for(const o of Object.values(R)){const out=o.wd+o.fee,earn=o.start+o.dep1;o.base=Math.max(0,earn-out);o.dep=Math.max(0,o.dep-Math.max(0,out-earn));base+=o.base;start+=o.start}
   for(const o of Object.values(R)){const g=roi!=null?o.base*roi:null;o.fam=isFam(D,o.n);o.mfee=g!=null&&g>0&&!o.fam?g*FEE:0;o.earn=g!=null?g-o.mfee:null;o.bal=o.base+(o.earn||0)+o.dep}
@@ -1852,13 +1853,13 @@ const dayLabel=ts=>new Date(ts*1e3).toLocaleDateString([],{month:'short',day:'nu
 function renderCosts(){const K=$('#costK'),T=$('#costT'),N=$('#costNote');if(!K)return;
   const tr=FLW&&FLW.trades;
   if(!tr||!tr.length){kpis('#costK',[]);T.innerHTML='';N.textContent=FLW&&FLW.logOk?'No stock trades in your log yet this month.':'Needs your Full Access key on the live job (the TORN_LOG_KEY secret on GitHub). Once it is there, every trade and its exact fee shows up here within a minute.';return}
-  const m0=ymTs(DATA&&DATA.cur||new Date().toISOString().slice(0,7)),M=tr.filter(t=>t[0]>=m0),S=M.filter(t=>t[2]<0),Bu=M.filter(t=>t[2]>0);
-  const fw=t=>t[6]==null?1:t[6],sold=S.reduce((a,t)=>a+t[4]+t[5],0),bought=Bu.reduce((a,t)=>a+t[4],0),fees=S.reduce((a,t)=>a+t[5],0),ffees=S.reduce((a,t)=>a+t[5]*fw(t),0),pool=(typeof tradingCost==='function'&&tradingCost())||0;
-  kpis('#costK',[['Sell fees this month',big(fees),`${S.length} sale${S.length===1?'':'s'}`,fees?'dn':''],['Fund fees as a share of the fund',pool?pct(-ffees/pool):'–',ffees<fees-1?`So far this month · ${big(fees-ffees)} of the fees were on your dividend shares`:'So far this month',''],['Sold this month',big(sold),pool?`${(sold/pool).toFixed(1)}× the trading pool`:'',''],['Bought this month',big(bought),`${Bu.length} purchase${Bu.length===1?'':'s'}`,'']]);
+  const fw=t=>t[6]==null?1:t[6],m0=ymTs(DATA&&DATA.cur||new Date().toISOString().slice(0,7)),A=tr.filter(t=>t[0]>=m0),own=A.filter(t=>t[2]<0).reduce((a,t)=>a+t[5]*(1-fw(t)),0),M=A.filter(t=>fw(t)>0).map(t=>fw(t)===1?t:[t[0],t[1],t[2],t[3]*fw(t),t[4]*fw(t),t[5]*fw(t),1]),S=M.filter(t=>t[2]<0),Bu=M.filter(t=>t[2]>0);
+  const sold=S.reduce((a,t)=>a+t[4]+t[5],0),bought=Bu.reduce((a,t)=>a+t[4],0),fees=S.reduce((a,t)=>a+t[5],0),pool=(typeof tradingCost==='function'&&tradingCost())||0;
+  kpis('#costK',[['Sell fees this month',big(fees),`${S.length} sale${S.length===1?'':'s'}`,fees?'dn':''],['Fund fees as a share of the fund',pool?pct(-fees/pool):'–','So far this month',''],['Sold this month',big(sold),pool?`${(sold/pool).toFixed(1)}× the trading pool`:'',''],['Bought this month',big(bought),`${Bu.length} purchase${Bu.length===1?'':'s'}`,'']]);
   const by={};for(const t of M){const d=new Date(t[0]*1e3).toISOString().slice(0,10);const o=by[d]||(by[d]={s:0,b:0,f:0,n:0,st:new Set()});if(t[2]<0){o.s+=t[4]+t[5];o.f+=t[5]}else o.b+=t[4];o.n++;o.st.add((t[2]<0?'Sell ':'Buy ')+t[1])}
   const days=Object.keys(by).sort().reverse();
   T.innerHTML=days.length?'<thead><tr><th class="l">Day</th><th class="l">Trades</th><th>Sold</th><th>Bought</th><th>Sell fees</th></tr></thead><tbody>'+days.map(d=>{const o=by[d];return`<tr><td class="l">${esc(dayLabel(Date.parse(d)/1e3+43200))}</td><td class="l">${esc([...o.st].join(', '))}</td><td>${o.s?esc(big(o.s)):''}</td><td>${o.b?esc(big(o.b)):''}</td><td class="${o.f?'dn':''}">${o.f?esc(big(o.f)):''}</td></tr>`}).join('')+'</tbody>':'';
-  N.textContent='From your Torn log: every stock sale and purchase this month, with the exact sell fee Torn charged.'+(FLW.logOk?` Checked ${agoTs(FLW.logOk)}.`:'')}
+  N.textContent='From your Torn log: every fund sale and purchase this month, with the exact sell fee Torn charged.'+(own>=1?` Your own dividend shares aren’t the fund’s, so their sales, gains and ${big(own)} of fees are left out.`:'')+(FLW.logOk?` Checked ${agoTs(FLW.logOk)}.`:'')}
 const agoTs=ts=>{const m=Math.round((Date.now()/1e3-ts)/60);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
 // money that came in or went out of your Torn account this month and isn't recorded yet: one tap to add it (you check it, then Add to ledger)
 const logIgnore=()=>Object.assign({ids:[],who:[]},LS.get('tst_logIgnore',{}));
