@@ -43,12 +43,27 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
 const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text()+' @'+(m.location().lineNumber||''))});
 await page.goto(BASE+'/repo/dashboard/index.html#picks');
 await page.waitForFunction(()=>typeof MH!=='undefined'&&MH!==null&&!!document.querySelector('#targets .card')&&document.querySelector('#trades tbody')&&!/Loading/.test(document.querySelector('#trades').innerText),null,{timeout:120000});await page.waitForTimeout(2000);
-const T=await page.evaluate(()=>({rows:[...document.querySelectorAll('#trades tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim())),cap:document.querySelector('#trades caption')?.innerText||''}));
+const T=await page.evaluate(()=>({rows:[...document.querySelectorAll('#trades tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim())),cap:document.querySelector('#planNote')?.innerText||''}));
 console.log('dashboard:',JSON.stringify(T.rows.map(r=>r.slice(0,4))));
 ok(!T.rows.some(r=>r[1]===X),'dashboard leaves the buy-back of '+X+' out of today\'s list');
 ok(new RegExp('buying '+X).test(T.cap),'and says why: '+T.cap);
 const num=t=>{const m=t.replace(/,/g,'').match(/([0-9.]+)([kmbt]?)/);return m?+m[1]*({'':1,k:1e3,m:1e6,b:1e9,t:1e12}[m[2]]):0};
 const oldBuys=OLD.tr.filter(t=>t.act==='BUY').reduce((a,t)=>a+t.v,0),shown=T.rows.filter(r=>r[0]==='BUY').reduce((a,r)=>a+num(r[3]),0);
 ok(Math.abs(shown-oldBuys)<oldBuys*.02,`its cash goes to the other buys: buys shown ${(shown/1e9).toFixed(1)}b of the plan's ${(oldBuys/1e9).toFixed(1)}b`);
+// 4. new money put into a stock the plan holds steady. The plan listed a sell of the extra; the list dropped that sell but still asked for the buy it would
+// have paid for, so it kept asking after everything was done. (Made-up holdings: this repo is public, never put real ones here.)
+{const[St,C1,C2,G]=['TGP','SYS','MSG','LAG'],n=(a,usd)=>Math.round(usd/px[a]),day=k=>new Date((Math.floor(Date.now()/864e5)-k)*864e5).toISOString().slice(0,10),base={[St]:n(St,200e9),[C1]:n(C1,40e9),[C2]:n(C2,80e9),[G]:n(G,80e9)},ex=n(St,5e9),
+ t=(acr,act,sh)=>({acr,act,sh,v:sh*px[acr],exp:.004}),D1={day:day(1),at:Date.now()-864e5,pol:'p60',pool:400e9,hold:base,px,tr:[],tw:{[St]:.5,[C1]:.1,[C2]:.2,[G]:.2}},H2={...base,[St]:base[St]+ex},
+ s1=base[C1],s2=n(C2,40e9),paid=(s1*px[C1]+s2*px[C2])*.999,all=paid+ex*px[St]*.999,D2={day:day(0),at:Date.now(),pol:'p60',pool:405e9,hold:H2,px,tr:[t(C1,'SELL',s1),t(C2,'SELL',s2),t(St,'SELL',ex),t(G,'BUY',Math.floor(all/px[G]))],tw:{[St]:.49383,[C2]:.09877,[G]:.4074}};
+ await write({v:1,days:[D1,D2]});for(const a in px)STATE.prices[a]=px[a];
+ const show=async(h,label)=>{STATE.holdings={...RES0};for(const a in h)add(a,h[a]);await page.goto(BASE+'/repo/dashboard/index.html?'+label+'#picks');await page.waitForFunction(()=>typeof MH!=='undefined'&&MH!==null&&!!document.querySelector('#targets .card')&&document.querySelector('#trades tbody')&&!/Loading/.test(document.querySelector('#trades').innerText),null,{timeout:120000});await page.waitForTimeout(2000);
+  return page.evaluate(()=>({t:document.querySelector('#trades').innerText.replace(/\s+/g,' '),rows:[...document.querySelectorAll('#trades tbody tr')].map(r=>[...r.cells].slice(0,3).map(c=>c.innerText.trim())),note:document.querySelector('#planNote')?.innerText||'',band:document.querySelector('#moveBand').hidden?'':document.querySelector('#moveTxt').innerText}))};
+ let q=await show(H2,'before');const m=Object.fromEntries(q.rows.map(r=>[r[0]+' '+r[1],+(r[2]||'0').replace(/,/g,'')])),want=paid/px[G];
+ ok(!('SELL '+St in m)&&Math.abs(m['SELL '+C1]-s1)<3&&Math.abs(m['SELL '+C2]-s2)<3&&Math.abs(m['BUY '+G]-want)<want*.001,'extra in a steady stock: its sell is left out and the buy is smaller to match: '+JSON.stringify(m));
+ ok(new RegExp('selling '+St).test(q.note)&&/smaller to match/.test(q.note),'  and it says so: '+q.note);
+ q=await show({[St]:base[St]+ex,[C2]:base[C2]-s2,[G]:base[G]+Math.floor(want)},'after');ok(/Nothing to trade today/.test(q.t)&&!q.band,'after making those trades: nothing left to do, no alert ('+q.t.slice(0,90)+')')}
+{const E=new Function(fs.readFileSync(path.join(SRC,'dashboard/index.html'),'utf8').match(/const ENGINE=\(\(\)=>\{[\s\S]*?partial,anchor,follow\};\s*\}\)\(\);/)[0]+'\nreturn ENGINE;')();
+ let o=E.follow([.51,.09,.06,.1],[.51,.04,0,.45],[.522,.31-.22,.06,.328]);ok(o[0]===.522&&Math.abs(o.reduce((a,v)=>a+v,0)-1)<1e-9,'tonight\'s plan leaves a small extra in a steady stock alone, and the buys fit the cash: '+o.map(v=>v.toFixed(3)));
+ o=E.follow([.51,.1,.39],[.51,.2,.29],[.7,.05,.25]);ok(Math.abs(o[0]-.51)<1e-9,'  but a big extra (12% of the fund or more) is still sold down')}
 ok(errs.length===0,'no page errors '+errs.join(' | '));
 await br.close();srv.close();console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
