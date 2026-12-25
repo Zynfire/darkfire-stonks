@@ -348,10 +348,10 @@ size();if(still)frame(performance.now());else requestAnimationFrame(frame)})();
     <h2 style="margin-bottom:4px">Tonight's moves preview</h2>
     <p class="note" id="pvHead" style="margin:0 0 10px"></p>
     <div class="scroll"><table id="pvT"></table></div>
-    <div class="ccard" id="pvCash"><div class="ccard-h"><h3>Got new cash?</h3><p>Where to put money that isn't in stocks yet, right now. It goes where tonight's moves would buy, so it always matches the preview above.</p></div>
+    <div class="ccard" id="pvCash"><div class="ccard-h"><h3>Got new cash?</h3><p>Where to put money that isn't in stocks yet, right now: new cash, or cash from something you sold early. It goes where tonight's moves would buy, so it matches the preview above.</p></div>
       <label class="note" for="pvAmt" style="display:block;margin:4px 0">Amount</label><input id="pvAmt" inputmode="decimal" autocomplete="off" placeholder="e.g. 10b or 750m" style="width:200px">
       <div id="pvSplit" style="margin-top:12px"></div></div>
-    <p class="note" id="pvNote">Worked out every 20 minutes with the same forecast and rules as tonight's real moves, as if today closed at the current prices. <b>Steady</b> moves have pointed the same way for 3 hours or more, so they're safe to make early: tonight's real moves are measured from today's plan, so anything you do early just comes off tonight's list (nothing is done twice). Moves that aren't steady may change before tonight; leave them for the real list.</p>
+    <p class="note" id="pvNote">Worked out every 20 minutes with the same forecast and rules as tonight's real moves, as if today closed at the current prices. <b>Steady</b> moves have pointed the same way for 3 hours or more. <b>You're usually better off waiting for tonight's real list.</b> On past prices since mid-2022, making steady moves early did worse on average: about 0.1% to 0.2% a month in the early morning, and little or no difference by 2 PM CST. If you do sell early, only make steady moves, and use "Got new cash?" to put the money back to work right away. Anything you do early comes off tonight's list, so nothing is done twice.</p>
   </div>
   <div class="panel" data-pid="p-hold" data-title="Current holdings" id="holdP" hidden>
     <div class="chead"><h2 style="margin:0">Current holdings</h2><span class="sp"></span><div class="legend" id="holdLeg"></div></div>
@@ -980,7 +980,7 @@ function anchor(plan,px,pool){ // shares a logged daily plan told you to end up 
 // w: where the last plan left you, tw: tonight's target, cur: what you actually hold (all as shares of the pool)
 function follow(w,tw,cur){const o=tw.slice(),n=o.length;let free=0;
   for(let i=0;i<n;i++){const c=cur[i]||0;if(o[i]<w[i]-1e-9&&c<o[i]){free+=o[i]-c;o[i]=c}else if(o[i]>w[i]+1e-9&&c>o[i]){free-=c-o[i];o[i]=c}
-    else if(Math.abs(o[i]-w[i])<=1e-9&&c>o[i]&&c-o[i]<.12){free-=c-o[i];o[i]=c}}  // target unchanged and you hold a bit extra (new money you put there): not worth a sell fee
+    else if(w[i]>0&&Math.abs(o[i]-w[i])<=1e-9&&c>o[i]&&c-o[i]<.12){free-=c-o[i];o[i]=c}}  // target unchanged and you hold a bit extra (new money you put there): not worth a sell fee
   const buys=[];for(let i=0;i<n;i++)if(o[i]>w[i]+1e-9&&o[i]>(cur[i]||0))buys.push(i);
   if(free>1e-9&&buys.length){const tot=buys.reduce((a,i)=>a+o[i],0);for(const i of buys)o[i]+=free*o[i]/tot}
   else if(free<-1e-9&&buys.length){const room=buys.reduce((a,i)=>a+o[i]-(cur[i]||0),0),k=Math.min(1,-free/room);for(const i of buys)o[i]-=(o[i]-(cur[i]||0))*k}
@@ -1942,14 +1942,19 @@ function renderPreview(){const T=$('#pvT');if(!T)return;
     :'<tbody><tr><td class="l">No moves expected tonight at these prices.</td></tr></tbody>';
   // new cash: put it where tonight's targets are short first (the stocks tonight's moves would buy), so it never goes into a stock the preview says to sell;
   // anything beyond that is spread over the targets
-  const amt=parseAmt($('#pvAmt').value),tw=Object.entries(last.tw||{}).filter(([,w])=>w>0);
+  // cash from an early sale is already part of the pool, so only money beyond the fund's own cash makes the pool bigger; an empty box uses the cash you have.
+  // a stock tonight's moves are cutting never gets cash, even if you sold more of it than the list asked; what's left over goes to the stocks being bought
+  const typed=parseAmt($('#pvAmt').value),amt=typed||(cash>=IDLE_MIN?Math.floor(cash):0),tw=Object.entries(last.tw||{}).filter(([a,w])=>w>0&&!(last.cut||[]).includes(a));
+  if(!tw.length&&last.top&&last.top.length){const t=last.top.find(x=>!(last.cut||[]).includes(x.acr));if(t)tw.push([t.acr,1])}
   if(!tw.length){$('#pvSplit').innerHTML='';return}
-  const P2=pool+amt,gap=tw.map(([a,w])=>{const m=byAcr(a),px=m?price(m.stock_id):0,p=B.pos[a],cur=p?p.v:0;return{a,w,px,gap:Math.max(0,w*P2-cur)}}).filter(x=>x.px>0),G=gap.reduce((s,x)=>s+x.gap,0);
-  const alloc=amt?gap.map(x=>({...x,v:G>=amt?amt*x.gap/G:x.gap+(amt-G)*x.w})).filter(x=>x.v>=Math.max(1e6,x.px)).sort((p,q)=>q.v-p.v):[];
-  const short=gap.filter(x=>x.gap>0).sort((p,q)=>q.gap-p.gap);
-  $('#pvSplit').innerHTML=!amt?`<p class="note" style="margin:0">Right now new cash goes to ${short.length?short.map(x=>`<b>${esc(x.a)}</b>`).join(', ')+' (what tonight\'s moves would buy)':tw.map(([a,w])=>`<b>${esc(a)}</b> ${Math.round(w*100)}%`).join(', ')}. Type an amount to get share counts.</p>`:
+  const P2=pool+Math.max(0,amt-cash),gap=tw.map(([a,w])=>{const m=byAcr(a),px=m?price(m.stock_id):0,p=B.pos[a],cur=p?p.v:0;return{a,w,px,gap:Math.max(0,w*P2-cur)}}).filter(x=>x.px>0),G=gap.reduce((s,x)=>s+x.gap,0);
+  const min=Math.max(5e7,P2*.002),into=gap.filter(x=>x.gap>=min).length?gap.filter(x=>x.gap>=min):gap,IG=into.reduce((s,x)=>s+x.gap,0),IW=into.reduce((s,x)=>s+x.w,0);
+  const alloc=amt?into.map(x=>({...x,v:IG>=amt?amt*x.gap/IG:x.gap+(amt-IG)*x.w/IW})).filter(x=>x.v>=Math.max(1e6,x.px)).sort((p,q)=>q.v-p.v):[];
+  const short=gap.filter(x=>x.gap>=min).sort((p,q)=>q.gap-p.gap),day0=Math.floor(Date.now()/864e5)*86400;
+  const back=alloc.filter(x=>((FLW&&FLW.trades)||[]).some(t=>t[0]>=day0&&t[1]===x.a&&t[2]<0&&t[6]!==0)).map(x=>x.a);
+  $('#pvSplit').innerHTML=(amt&&!typed?`<p class="note" id="pvIdle" style="margin:0 0 8px">You have <b>${esc(big(amt))}</b> of fund cash that isn't in stocks. Here's where it should go now:</p>`:'')+(!amt?`<p class="note" style="margin:0">Right now new cash goes to ${short.length?short.map(x=>`<b>${esc(x.a)}</b>`).join(', ')+' (what tonight\'s moves would buy)':tw.map(([a,w])=>`<b>${esc(a)}</b> ${Math.round(w*100)}%`).join(', ')}. Type an amount to get share counts.</p>`:
     `<table><thead><tr><th class="l">Buy</th><th>Shares</th><th>Amount</th><th>Share of the cash</th><th class="hide-s">Forecast 10d</th></tr></thead><tbody>`+alloc.map(x=>{const sh=Math.floor(x.v/x.px),e=exp(x.a);
-      return `<tr><td class="l"><b>${esc(x.a)}</b></td><td>${esc(sh.toLocaleString('en-US'))}</td><td>${esc(big(sh*x.px))}</td><td>${Math.round(x.v/amt*100)}%</td><td class="hide-s ${e!=null?cls(e):''}">${e!=null?esc(pct(e)):''}</td></tr>`}).join('')+`</tbody></table><p class="note">It fills what tonight's moves would buy first, so it matches the preview above. Buying is free, and tonight's moves count whatever you hold, so nothing is done twice.</p>`}
+      return `<tr><td class="l"><b>${esc(x.a)}</b></td><td>${esc(sh.toLocaleString('en-US'))}</td><td>${esc(big(sh*x.px))}</td><td>${Math.round(x.v/amt*100)}%</td><td class="hide-s ${e!=null?cls(e):''}">${e!=null?esc(pct(e)):''}</td></tr>`}).join('')+`</tbody></table><p class="note">It fills what tonight's moves would buy first, so it matches the preview above. Buying is free, and tonight's moves count whatever you hold, so nothing is done twice. Don't leave it as cash until tonight: on past prices, buying right away did better.${back.length?` <b>You sold ${esc(back.join(', '))} today, but the model still wants it</b>, so some goes back in.`:''}</p>`)}
 
 async function pullLive(){try{const r=await fetch(LIVE_URL+'?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.cur){LIVE=j;return true}}}catch(e){}return false}
 const curYmNow=()=>{const d=new Date();return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
@@ -2752,7 +2757,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused&&
 initLayout();route();render();setTimeout(loadMoves,4000);setInterval(loadMoves,30*60e3);
 const syncRecords=()=>pullData().then(ch=>{if(ch){render();redrawAll();if(key||demo)updateMtd()}});
 if(!LS.get('tst_baseSig','')&&!DATA.empty&&!LS.get('tst_recDirty',false))LS.setLocal('tst_baseSig',recSig(DATA));if(seedSettings()){saveData();markDirty()}applySettings();setInterval(()=>{if(!document.hidden)syncRecords()},15e3);setTimeout(syncRecords,8e3);setTimeout(syncRecords,25e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRecords()});pullLive().then(()=>{renderPub();if(IM)renderCompare()});pullPreview();pullFlows();setInterval(()=>{if(!document.hidden)pullPreview()},5*6e4);pullRace();setInterval(()=>{if(!document.hidden)pullRace()},5*6e4);setInterval(()=>{if(!document.hidden)pullFlows()},6e4);$('#pvAmt').addEventListener('input',()=>renderPreview());pullData().then(ch=>{if(renameDF()|addVerboShells()|shellsToLink()|layoutV8()|familyInit()){ch=true;saveData();markDirty();LS.setLocal('tst_recDirty',true);try{applySettings()}catch(e){}}if(ch){render();if(key||demo)updateMtd()}renderPub();if(dataMsg)showMsg(dataMsg.replace(/^!/,''),true);autoPublish()});
-window.__qa={fundHist,loadIntra,redrawFund:()=>{sel='fund';renderMarket()},get intra(){return intra},get LAY(){return LAY},saveLay,get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},set FLW(v){FLW=v},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,glanceAll:()=>renderGlance(true),publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
+window.__qa={set cash(v){cash=v},fundHist,loadIntra,redrawFund:()=>{sel='fund';renderMarket()},get intra(){return intra},get LAY(){return LAY},saveLay,get mtd(){return mtd},get DATA(){return DATA},set DATA(d){DATA=d},get FLW(){return FLW},set FLW(v){FLW=v},get recRows(){return recRows},get LIVE(){return LIVE},set LIVE(v){LIVE=v},logUnrecorded,logName,renderLogInbox,glanceAll:()=>renderGlance(true),publishNow:(...a)=>publishNow(...a),get pubMsg(){return pubMsg},get IM(){return IM},monthState,closeMonthData,saveData};
 if(key)refresh().then(route);else{setStatus('Add your API key to start','off');showMsg('Click "API key" to connect your Torn account, or try sample data first.',false);dlg.showModal()}
 }
 

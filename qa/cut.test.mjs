@@ -64,6 +64,7 @@ ok(Math.abs(shown-oldBuys)<oldBuys*.02,`its cash goes to the other buys: buys sh
  q=await show({[St]:base[St]+ex,[C2]:base[C2]-s2,[G]:base[G]+Math.floor(want)},'after');ok(/Nothing to trade today/.test(q.t)&&!q.band,'after making those trades: nothing left to do, no alert ('+q.t.slice(0,90)+')')}
 {const E=new Function(fs.readFileSync(path.join(SRC,'dashboard/index.html'),'utf8').match(/const ENGINE=\(\(\)=>\{[\s\S]*?partial,anchor,follow\};\s*\}\)\(\);/)[0]+'\nreturn ENGINE;')();
  let o=E.follow([.51,.09,.06,.1],[.51,.04,0,.45],[.522,.31-.22,.06,.328]);ok(o[0]===.522&&Math.abs(o.reduce((a,v)=>a+v,0)-1)<1e-9,'tonight\'s plan leaves a small extra in a steady stock alone, and the buys fit the cash: '+o.map(v=>v.toFixed(3)));
- o=E.follow([.51,.1,.39],[.51,.2,.29],[.7,.05,.25]);ok(Math.abs(o[0]-.51)<1e-9,'  but a big extra (12% of the fund or more) is still sold down')}
+ o=E.follow([.51,.1,.39],[.51,.2,.29],[.7,.05,.25]);ok(Math.abs(o[0]-.51)<1e-9,'  but a big extra (12% of the fund or more) is still sold down')
+ o=E.follow([.5,.5,0],[.5,.5,0],[.47,.47,.06]);ok(o[2]===0,'  and a stock that was never in the plan (bought early, then dropped off the list) is sold, not kept')}
 ok(errs.length===0,'no page errors '+errs.join(' | '));
 await br.close();srv.close();console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);

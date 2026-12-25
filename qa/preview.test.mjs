@@ -72,6 +72,19 @@ const buys=last.tr.filter(t=>t.act==='BUY').map(t=>t.acr),sells=last.tr.filter(t
 ok(split.length>=1&&Math.abs(split.reduce((a,r)=>a+r[1],0)-10)<0.2&&split.every(r=>buys.includes(r[0])&&!sells.includes(r[0])),'new cash: $10b goes only to what the preview buys, never to what it sells '+JSON.stringify(split)+' preview buys '+buys.join(','));
 const al=await page.evaluate(()=>['#pvT','#pvSplit table'].map(s=>{const t=document.querySelector(s);if(!t)return true;const th=t.querySelector('thead th'),td=t.querySelector('tbody td');return getComputedStyle(th).textAlign===getComputedStyle(td).textAlign}));
 ok(al.every(Boolean),'first column headers line up with their rows');
+// 3b. sold early: sell one stock on the list, and more of it than the list asked, and leave the money as cash
+{const keep=JSON.parse(JSON.stringify(STATE.holdings)),S=last.tr.filter(t=>t.act==='SELL').sort((a,b)=>b.v-a.v)[0],n=Math.floor(Math.min(trading(S.acr),S.sh*1.5)),got=Math.floor(n*STATE.prices[S.acr]*.999);add(S.acr,-n);await panel();
+ const see=(c,typed)=>page.evaluate(([c,typed])=>{__qa.cash=c;document.querySelector("#pvAmt").value=typed;renderPreview();return{idle:document.querySelector('#pvIdle')?.innerText||'',rows:[...document.querySelectorAll('#pvSplit tbody tr')].map(r=>[r.cells[0].innerText,+r.cells[1].innerText.replace(/,/g,'')]),txt:document.querySelector("#pvSplit").innerText}},[c,typed]);
+ const val=r=>r.rows.reduce((a,[ac,sh])=>a+sh*STATE.prices[ac],0),a=await see(got,''),b=await see(got,String(got)),c=await see(0,String(got)),z=await see(0,'');
+ ok(/fund cash/.test(a.idle)&&Math.abs(val(a)-got)<got*.005,'sold early: the tool sees the cash by itself and places all of it '+JSON.stringify(a.rows));
+ ok(a.rows.length&&a.rows.every(r=>buys.includes(r[0])),'  only into what tonight buys, never back into '+S.acr+' (sold past its target)');
+ ok(JSON.stringify(a.rows)===JSON.stringify(b.rows),'  typing the same amount gives the same answer (the cash isn\'t counted twice)');
+ ok(c.rows.length===a.rows.length&&c.rows.every((r,i)=>r[0]===a.rows[i][0]&&Math.abs(r[1]-a.rows[i][1])<=a.rows[i][1]*.01+2),'  and the same before the cash shows up in the books');
+ ok(!z.idle&&/Type an amount/.test(z.txt),'  no cash and no amount: it just says where cash would go');
+ // put the cash where it says, then tonight's list has nothing left to undo it
+ for(const[ac,sh]of a.rows)add(ac,sh);console.log('preview after an early sale:',await job('preview.mjs',{NOW_TS:NOW+30,PREVIEW_FORCE:'1'}));const l2=(await unlock('out/preview.json')).snaps.at(-1);
+ ok(!l2.tr.some(t=>(t.act==='SELL'&&a.rows.some(r=>r[0]===t.acr))||(t.act==='BUY'&&t.acr===S.acr)),'  after buying what it says, the next preview undoes none of it: '+(l2.tr.map(t=>t.act+' '+t.acr).join(', ')||'nothing left'));
+ STATE.holdings=keep;fs.writeFileSync(path.join(repo,'preview-state.json'),JSON.stringify((x=>{x.snaps.pop();return x})(JSON.parse(fs.readFileSync(path.join(repo,'preview-state.json'),'utf8')))));await page.evaluate(()=>{document.querySelector("#pvAmt").value=''})}
 // 4. make the preview moves early
 const early=JSON.parse(JSON.stringify(STATE.holdings));apply(last.tr);
 P=await panel();ok(P.rows.length===1&&/No moves/.test(P.rows[0][0]),'after making them early, the panel shows nothing left: '+JSON.stringify(P.rows));
