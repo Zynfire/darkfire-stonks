@@ -48,8 +48,28 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;i
 const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text()+' @'+(m.location().lineNumber||''))});
 
 await page.goto(BASE+'/repo/dashboard/index.html#picks');await page.waitForFunction(()=>document.querySelectorAll('#mhT tbody tr').length>3,null,{timeout:120000});await page.waitForTimeout(800);
-const v=await page.evaluate(()=>({r:[...document.querySelectorAll('#mhT tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim())),k:[...document.querySelectorAll('#mhK .kpi')].map(k=>k.innerText.replace(/\s+/g,' ')),n:document.querySelector('#mhNote').innerText}));
+const v=await page.evaluate(()=>({r:[...document.querySelectorAll('#mhT tbody tr[data-mh]')].map(r=>[...r.cells].map(c=>c.innerText.trim())),k:[...document.querySelectorAll('#mhK .kpi')].map(k=>k.innerText.replace(/\s+/g,' ')),n:document.querySelector('#mhNote').innerText}));
 ok(v.r.length===8&&v.r.at(-1)[0]==='Dec 1*'&&v.r[2][0]==='Dec 6'&&v.r.at(-1)[2]==='–','the table goes back to Dec 1, with the added days marked: '+v.r.map(x=>x[0]).join(' '));
 ok(v.r.every((x,i)=>Math.abs(parseFloat(x[4])-H.days[7-i].ret*100)<.006),'  "You" is what the fund really made each day');ok(/^\D*Days compared 8 Since Dec 1/.test(v.k[0])&&/Since Dec 6/.test(v.k[2])&&/Since Dec 6/.test(v.k[3])&&/known that night/.test(v.n),'  cards: '+v.k.join(' | '));
+// e. the details under each day. The trade log is given to the page; every day's pieces must add up to its Difference
+await page.evaluate(F=>{__qa.FLW=F;renderMoves()},{start:D(1),cash0:0,at:CLOCK-5,flows:[],hold,trades:T});
+const amt=t=>{const m=t.replace(/,/g,'').match(/([+-]?)\$([0-9.]+)([kmbt]?)/);return m?(m[1]==='-'?-1:1)*+m[2]*({'':1,k:1e3,m:1e6,b:1e9,t:1e12}[m[3]]):0};
+const dt=()=>page.evaluate(()=>[...document.querySelectorAll('#mhT tr[data-mh]')].map(r=>{const d=r.nextElementSibling;return{day:r.dataset.mh,diff:r.cells[5].innerText,open:!d.hidden,line:d.querySelector('.mhS')?.textContent||'',items:[...d.querySelectorAll('.mhI')].map(x=>[x.children[0].textContent.trim(),x.children[1].textContent,x.children[2].textContent])}}));
+let q=await dt();ok(q.length===8&&q.every(x=>!x.open&&x.line),'  every day has details, closed at first');
+{const pool=1;let bad=[];const R=await page.evaluate(()=>{const E={at:0,pool:1e11,px:{A:100,B:50,C:10},tr:[{acr:'A',act:'SELL',sh:1e8},{acr:'B',act:'BUY',sh:2e8},{acr:'C',act:'BUY',sh:1e8}]},N={at:864e5,px:{A:110,B:49,C:12}};
+  // sold twice the A the list asked (half of it 11 hours before the next list), bought the B late, skipped C
+  const T=[[3600,'A',-1,1e8,1e8*101*.999,1e8*101*.001,1],[46800,'A',-1,1e8,1e8*102*.999,1e8*102*.001,1],[7200,'B',1,2e8,2e8*50.5,0,1],[7200,'A',-1,9e8,9e10,0,0]];
+  const D=moveDetail(E,N,-1.3e9,T),r={diff:-1.3e9};return{D,line:moveLine(D,r,E,N),none:moveLine(moveDetail(E,{...N},0,[]),{diff:0},{...E,tr:[]},N)}}).catch(e=>({err:String(e)}));
+ const g=(a,k)=>(R.D.items.find(o=>o.a===a&&o.k===k)||{}).eff;
+ ok(!R.err&&Math.abs(g('A','list')-1e8)<10&&Math.abs(g('A','own')-(-8e8-1.02e7))<10&&Math.abs(g('B','list')+1e8)<10&&Math.abs(g('C','miss')+2e8)<10,'  each move is priced right: from the list, past the list, skipped; his own dividend shares left out '+(R.err||JSON.stringify(R.D.items.map(o=>[o.a,o.k,Math.round(o.eff/1e6)]))));
+ ok(Math.abs(R.D.items.reduce((a,o)=>a+o.eff,0)+R.D.other+1.3e9)<1,'  and the pieces add up to the difference');
+ ok(/^You sold \$10\.2b more A than the list asked, about 11 hours before the next one, and it kept rising \(\+7\.8%\)\. Selling early cost you \$810m\./.test(R.line),'  the line: '+R.line)}
+{const bad=q.filter(x=>{const s=x.items.reduce((a,i)=>a+amt(i[2]),0),d=amt(x.diff);return Math.abs(s-d)>Math.max(6e6,Math.abs(d)*.02+x.items.reduce((a,i)=>a+Math.abs(amt(i[2])),0)*.01)});ok(q.some(x=>x.items.length)&&!bad.length,'  on the page, each day adds up to its Difference '+JSON.stringify(bad))}
+await page.click('#mhT tr[data-mh="2026-12-07"]');q=await dt();ok(q.filter(x=>x.open).map(x=>x.day).join()==='2026-12-07','  tapping a day opens only that day');
+await page.evaluate(()=>renderMoves());q=await dt();ok(q.find(x=>x.day==='2026-12-07').open,'  and it stays open when the page updates');
+if(process.env.SHOT)await (await page.$('#mhT')).screenshot({path:process.env.SHOT+'-wide.png'});
+await page.setViewportSize({width:390,height:844});await page.waitForTimeout(500);{const w=await page.evaluate(()=>{const b=document.querySelector('.mhD:not([hidden]) .mhB').getBoundingClientRect(),s=document.querySelector('#mhT').parentElement.getBoundingClientRect();return{b:b.width,s:s.width,page:document.documentElement.scrollWidth}});ok(w.b<=w.s+1&&w.b>200&&w.page<=391,'  on a phone the details fit the screen without scrolling sideways '+JSON.stringify(w))}
+if(process.env.SHOT)await (await page.$('#mhT')).screenshot({path:process.env.SHOT+'-phone.png'});
+await page.click('#mhT tr[data-mh="2026-12-07"] .mhC');q=await dt();ok(!q.some(x=>x.open),'  the caret closes it again');
 ok(errs.length===0,'no page errors '+errs.join(' | '));
 await br.close();srv.close();h2.close();fs.rmSync(repo,{recursive:true,force:true});console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
