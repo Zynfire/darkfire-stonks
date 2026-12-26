@@ -23,7 +23,7 @@ const expected=()=>{const out={};for(const t of plan.tr){const h0=plan.hold[t.ac
   if(t.act==='SELL'){const left=cur-Math.max(0,h0-t.sh);if(left>0&&left*px>=min)out['SELL '+t.acr]=left}else{const left=h0+t.sh-cur;if(left>0&&left*px>=min)out['BUY '+t.acr]=left}}
   // sells only fund the buys that are left
   const P=k=>STATE.prices[k.split(' ')[1]],need=Object.entries(out).filter(([k])=>k.startsWith('BUY')).reduce((a,[k,v])=>a+v*P(k),0),S=Object.entries(out).filter(([k])=>k.startsWith('SELL')).reduce((a,[k,v])=>a+v*P(k)*.999,0);
-  if(S>need+1)for(const k of Object.keys(out))if(k.startsWith('SELL')){out[k]=Math.floor(out[k]*need/S);if(out[k]<=0||out[k]*P(k)<5e7)delete out[k]}
+  if(S>need+1)for(const k of Object.keys(out))if(k.startsWith('SELL')){const c=Math.floor(out[k]*need/S),t=plan.tr.find(t=>'SELL '+t.acr===k);if(need&&(plan.hold[t.acr]||0)-t.sh<1&&(out[k]-c)*P(k)<Math.max(5e7,plan.pool*.002))continue;out[k]=c;if(out[k]<=0||out[k]*P(k)<5e7)delete out[k]}
   return out};
 const exec=(act,a,sh)=>{STATE.holdings[a]=(STATE.holdings[a]||0)+(act==='BUY'?sh:-sh)};
 // 2. the browser

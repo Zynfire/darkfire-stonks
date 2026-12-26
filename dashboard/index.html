@@ -827,14 +827,15 @@ function sellNet(acr,sh,px,HL){const h=(HL||holdings()).find(y=>y.ac===acr);if(!
 const netFoot=(rows,tail,lead)=>{const s=rows.filter(r=>r.net!=null);if(!s.length)return'';const n=s.reduce((a,r)=>a+r.net,0),c=s.reduce((a,r)=>a+r.cost,0);
   return `<tfoot><tr><td class="l" colspan="${lead}"><b>Total from sells</b></td><td class="${cls(n)}"><b>${esc((n>=0?'+':'')+big(n))}</b></td><td class="${cls(n)}"><b>${esc(pct(c?n/c:0))}</b></td>${tail}</tr></tfoot>`};
 // Dec 24, 2026: Evan sold 1m EWM of his own, but Torn took the shares out of the fund's newest purchase and kept his old lot (bought Oct 10, 2025 at $279.12).
-// Here that old lot goes back to the fund's newest purchase, so his own gain on it never shows as the fund's.
+// Here that old lot goes back to the fund's newest purchase, so his own gain on it never shows as the fund's. If that old lot is all Torn lists, the price comes from the fund's own last real purchase in the trade log.
 const OWNLOTS=[{ac:'EWM',t:1760122936,sh:1e6}];
 function holdings(){ // trading holdings only: shares kept for dividends are left out entirely
   if(!mine)return[];
   return Object.values(mine).filter(s=>s.total_shares>0&&market[s.stock_id]).map(s=>{
     const id=s.stock_id,m=market[id],px=price(id),tot=+s.total_shares,trd=Math.max(0,tot-(+reserve[m.acronym]||0));let lc=0,ls=0,skip=tot-trd;const lots=[];
     // Torn lists every purchase still held. The dividend shares are the oldest ones, so they come off first and their (old, cheaper) price stays out of the fund's average.
-    for(const t of Object.values(s.transactions||{}).map(t=>({t:+t.time_bought||0,sh:+t.shares||0,p:+t.bought_price})).sort((a,b)=>a.t-b.t).map((t,i,A)=>{const o=OWNLOTS.find(o=>o.ac===m.acronym&&o.t===t.t),n=A[A.length-1];return o&&!(+reserve[m.acronym]>0)&&n!==t?{t:n.t,sh:t.sh,p:n.p}:t}).sort((a,b)=>a.t-b.t)){const k=Math.min(skip,t.sh);skip-=k;if(t.sh-k>0){lots.push({t:t.t,sh:t.sh-k,p:t.p});lc+=(t.sh-k)*t.p;ls+=t.sh-k}}
+    for(const t of Object.values(s.transactions||{}).map(t=>({t:+t.time_bought||0,sh:+t.shares||0,p:+t.bought_price})).sort((a,b)=>a.t-b.t).map((t,i,A)=>{const o=OWNLOTS.find(o=>o.ac===m.acronym&&o.t===t.t),n=A[A.length-1];if(!o||+reserve[m.acronym]>0)return t;if(n!==t)return{t:n.t,sh:t.sh,p:n.p};
+      const b=((FLW&&FLW.trades)||[]).filter(x=>x[1]===m.acronym&&x[2]>0&&x[6]!==0&&x[3]>0&&x[0]>t.t).sort((x,y)=>(y[3]>=t.sh)-(x[3]>=t.sh)||y[0]-x[0])[0];return b?{t:b[0],sh:t.sh,p:b[4]/b[3]}:t}).sort((a,b)=>a.t-b.t)){const k=Math.min(skip,t.sh);skip-=k;if(t.sh-k>0){lots.push({t:t.t,sh:t.sh-k,p:t.p});lc+=(t.sh-k)*t.p;ls+=t.sh-k}}
     const avgAll=ls?lc/ls:null,sh=trd,cost=avgAll!=null?avgAll*trd:0;
     const value=sh*px,avg=avgAll,fee=value*SELL_FEE,net=sh?value-fee-cost:null;
     return{id,ac:m.acronym,name:m.name,sh,avg,px,value,cost,fee,net,roi:cost?net/cost:null,lots};
@@ -1346,7 +1347,7 @@ function renderHold(){
   const V=holdView();$('#holdP').hidden=!V;if(!V)return;const{rows,T}=V,cap=x=>x[0].toUpperCase()+x.slice(1),one=rows.length===1;
   $('#holdMode').innerHTML=Object.entries(HMODES).map(([k,v])=>`<button data-m="${k}" class="${k===hMode?'on':''}" aria-pressed="${k===hMode}">${v[0]}</button>`).join('');
   $('#holdWin').innerHTML=Object.keys(HWINS).map(k=>`<button data-w="${k}" class="${k===hWin?'on':''}" aria-pressed="${k===hWin}">${k==='Held'?'<span class="hide-s">Since bought</span><span class="only-s">Held</span>':k}</button>`).join('');
-  const by=rows.filter(r=>r.roi!=null).sort((a,b)=>b.roi-a.roi),b=by[0],w=by.at(-1),tb=rows.filter(r=>r.td.g!=null).sort((x,y)=>y.td.g-x.td.g)[0],wait=!V.ready,tw=rows.some(r=>r.td.g==null);  // yesterday's closes load a moment after the holdings do
+  const real=rows.filter(r=>r.value>=T.value*.001),by=(real.length?real:rows).filter(r=>r.roi!=null).sort((a,b)=>b.roi-a.roi),b=by[0],w=by.at(-1),tb=rows.filter(r=>r.td.g!=null).sort((x,y)=>y.td.g-x.td.g)[0],wait=!V.ready,tw=rows.some(r=>r.td.g==null);  // yesterday's closes load a moment after the holdings do
   kpis('#holdK',[
     ['Net gain',sg(T.net),`If you sold it all now, after the 0.1% fee · ${big(T.value)} in ${rows.length} stock${one?'':'s'}, ${big(T.cost)} paid`,cls(T.net)],
     ['Net ROI',pct(T.roi),`On what you paid · ${pct(T.cost?T.value/T.cost-1:null)} before the sell fee`,cls(T.roi)],
@@ -1510,7 +1511,9 @@ function renderPicks(){try{setTimeout(renderPreview,0);setTimeout(renderCosts,0)
     // a sell is only worth its fee if the money goes into a buy: if some of today's buys were paid for another way (new cash, or selling a
     // different stock), the sells shrink to what the remaining buys still need, and go away when nothing is left to buy (Dec 11 bug)
     {const need=tr.filter(t=>t.act==='BUY').reduce((a,t)=>a+t.v,0),S=tr.filter(t=>t.act==='SELL').reduce((a,t)=>a-t.v*.999,0);
-      if(S>need+1){const k=need/S;for(const t of tr.filter(t=>t.act==='SELL')){const px=-t.v/t.sh,goal0=t.amt/px+t.sh;t.sh=Math.floor(t.sh*k);t.v=-t.sh*px;t.amt=(goal0-t.sh)*px}
+      if(S>need+1){const k=need/S;for(const t of tr.filter(t=>t.act==='SELL')){const px=-t.v/t.sh,goal0=t.amt/px+t.sh,all=t.sh,cut=Math.floor(all*k);
+        if(t.amt<px&&need&&(all-cut)*px<Math.max(5e7,plan.pool*.002))continue;  // selling out of a stock: sell every share, don't leave a crumb behind
+        t.sh=cut;t.v=-t.sh*px;t.amt=(goal0-t.sh)*px}
         fee=0;for(let i=tr.length-1;i>=0;i--){const t=tr[i];if(t.act==='SELL'&&(t.sh<=0||-t.v<5e7))tr.splice(i,1);else if(t.act==='SELL')fee+=-t.v*.001}
         if(!need)planNote='Nothing left to buy today, so nothing needs selling. (Selling would only leave the cash idle and cost the 0.1% fee.)'}}
     // (no extra buys from fund cash here: the plan's buys are already paid for by its sells. New money goes where "Got new cash?" says.)
@@ -1937,7 +1940,7 @@ function ensureAuto(){if(!FLW||!DATA||DATA.empty)return 0;const r=FUNDCORE.cashB
 const fundCash=()=>ensureAuto();
 async function pullFlows(){if(!key)return;try{let r=null;if(gh){try{r=await fetch('https://api.github.com/repos/Zynfire/darkfire-stonks/contents/flows.json?ref=live',{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github.raw'},cache:'no-store'})}catch(e){}}
   if(!r||!r.ok)r=await fetch(LIVE_URL.replace('live.json','flows.json')+'?t='+Date.now(),{cache:'no-store'});  // a GitHub token that stopped working shouldn't hide the cash book
-  if(r.ok){const f=await FUNDCORE.unlock(await r.json(),key),ch=JSON.stringify([f.flows,f.trades,f.money,f.divs,f.names])!==JSON.stringify(FLW&&[FLW.flows,FLW.trades,FLW.money,FLW.divs,FLW.names]);FLW=f;if(ch){ensureAuto();if(sel==='fund')loadIntra().then(()=>{if(sel==='fund')renderMarket()}).catch(()=>{});await updateMtd();for(const fn of [renderRecords,renderCosts,renderDiv,renderMoves,renderPicks])try{fn()}catch(e){}}}}catch(e){}}  // Today's targets and the preview use the fund's cash too
+  if(r.ok){const f=await FUNDCORE.unlock(await r.json(),key),ch=JSON.stringify([f.flows,f.trades,f.money,f.divs,f.names])!==JSON.stringify(FLW&&[FLW.flows,FLW.trades,FLW.money,FLW.divs,FLW.names]);FLW=f;if(ch){ensureAuto();if(sel==='fund')loadIntra().then(()=>{if(sel==='fund')renderMarket()}).catch(()=>{});await updateMtd();for(const fn of [renderRecords,renderCosts,renderDiv,renderMoves,renderPicks,renderHold])try{fn()}catch(e){}}}}catch(e){}}  // Today's targets and the preview use the fund's cash too
 // ---------- from the Torn log (read by the live job with the Full Access key): trades and fees, money to confirm ----------
 const ymTs=ym=>{const[y,m]=ym.split('-').map(Number);return Date.UTC(y,m-1,1)/1e3};
 const dayLabel=ts=>new Date(ts*1e3).toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'});  // Torn time
