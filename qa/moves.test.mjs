@@ -38,7 +38,7 @@ await ctx.route('**/*',async r=>{const u=new URL(r.request().url());let p=null;
   else if(u.host==='raw.githubusercontent.com'&&u.pathname.includes('/main/investors/'))p='/repo/investors/'+u.pathname.split('/main/investors/')[1];
   if(p==null)return r.abort();const[st,b,t]=handle(new URL(p,'http://x'));return r.fulfill({status:st,body:b,contentType:t})});
 const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|fetching the script|net::ERR|unsupported MIME type/.test(m.text()))errs.push('console: '+m.text()+' @'+(m.location().lineNumber||''))});
-const rows=()=>page.evaluate(()=>{const t=document.querySelector('#trades');if(!t)return null;const tr=[...t.querySelectorAll('tbody tr')];if(tr.length===1&&tr[0].cells.length===1)return{msg:tr[0].innerText.trim()};return{rows:Object.fromEntries(tr.map(r=>[r.cells[0].innerText.trim()+' '+r.cells[1].innerText.trim(),+r.cells[2].innerText.replace(/,/g,'')]))}});
+const rows=()=>page.evaluate(()=>{const t=document.querySelector('#trades');if(!t)return null;const tr=[...t.querySelectorAll('tbody tr')];if(tr.length===1&&tr[0].cells.length===1)return{msg:tr[0].innerText.trim()};return{rows:Object.fromEntries(tr.map(r=>[r.cells[0].innerText.trim()+' '+r.cells[1].innerText.trim(),+r.cells[2].dataset.sh]))}});
 let nav=0;async function load(label){const seen=[];await page.goto(BASE+'/repo/dashboard/index.html?n='+(++nav)+'#picks');
   const t0=Date.now();let last=null;while(Date.now()-t0<120000){const r=await rows();const s=JSON.stringify(r);if(s!==JSON.stringify(seen.at(-1)))seen.push(r);last=r;
     const ready=await page.evaluate(()=>typeof MH!=='undefined'&&MH!==null&&!!document.querySelector('#targets .card'));if(ready&&r&&!(r.msg||'').startsWith('Loading'))break;await page.waitForTimeout(250)}
@@ -51,7 +51,7 @@ const same=(got,exp,label)=>{const g=got.rows||{},ks=new Set([...Object.keys(g),
 const netChk=(sel)=>page.evaluate(s=>{const T=document.querySelector(s);if(!T)return{err:'no table'};const H=[...T.querySelectorAll('thead th')].map(t=>t.innerText.trim()),gi=H.indexOf('Net gain'),ri=H.indexOf('Net ROI');
   const num=t=>{const m=t.replace(/,/g,'').match(/([+-]?)\$?([0-9.]+)([kmbt]?)/);return m?(m[1]==='-'?-1:1)*+m[2]*({'':1,k:1e3,m:1e6,b:1e9,t:1e12}[m[3]]):null};
   const HL=holdings(),out=[];let bad=[];
-  for(const r of T.querySelectorAll('tbody tr')){if(r.cells.length<3)continue;const act=r.cells[0].innerText.trim(),acr=r.cells[1].innerText.trim(),sh=+r.cells[2].innerText.replace(/,/g,''),g=r.cells[gi].innerText.trim(),ro=r.cells[ri].innerText.trim();
+  for(const r of T.querySelectorAll('tbody tr')){if(r.cells.length<3)continue;const act=r.cells[0].innerText.trim(),acr=r.cells[1].innerText.trim(),sh=+r.cells[2].dataset.sh,g=r.cells[gi].innerText.trim(),ro=r.cells[ri].innerText.trim();
     if(act==='BUY'){if(g||ro)bad.push('buy has net '+acr);continue}
     const h=HL.find(y=>y.ac===acr),px=h.px,exp=sh*px*.999-sh*h.avg,got=num(g),er=exp/(sh*h.avg);
     out.push({acr,got,exp,ro,er});if(got==null||Math.abs(got-exp)>Math.max(Math.abs(exp)*.02,2e6))bad.push(`${acr} net ${g} expected ${exp}`);
