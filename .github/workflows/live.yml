@@ -1,0 +1,72 @@
+name: Figures
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      loop:
+        description: Keep going, then start again
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: live-figures
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      TORN_KEY: ${{ secrets.TORN_KEY }}
+      TORN_LOG_KEY: ${{ secrets.TORN_LOG_KEY }}
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+      PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+      LOOP: ${{ github.event_name != 'workflow_dispatch' || inputs.loop }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run
+        run: |
+          set +e   # a network blip must never end the loop; every step below retries on the next round
+          # the scripts: the tracked ones while they are there, otherwise the packed copy (unpacked again whenever it changes)
+          src(){ git ls-files --error-unmatch .github/scripts/live.mjs >/dev/null 2>&1 && return 0
+            h=$(git rev-parse -q --verify HEAD:x/s.bin 2>/dev/null) || return 0; [ "$h" = "$(cat .x 2>/dev/null)" ] && [ -f .github/scripts/live.mjs ] && return 0
+            rm -rf .w; mkdir -p .w; openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PRIVATE_KEY -in x/s.bin 2>/dev/null | tar -xzf - -C .w 2>/dev/null
+            if [ -f .w/.github/scripts/live.mjs ]; then rm -rf .github/scripts; cp -r .w/.github/scripts .github/scripts; echo "$h" > .x; fi; rm -rf .w; }
+          git config user.name "fund-bot"
+          git config user.email "fund-bot@users.noreply.github.com"
+          mkdir -p alert-state
+          curl -fsS "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/live/alert.json?t=$(date +%s)" -o alert-state/last.json || true
+          end=$((SECONDS+20400))
+          last="";pushed=-9999
+          while :; do
+            git pull -q --rebase origin main || { git rebase --abort 2>/dev/null; git reset -q --hard origin/main; }
+            rm -rf out
+            src
+            timeout 600 node .github/scripts/live.mjs || echo "retry"
+            if [ -n "$(git status --porcelain investors)" ]; then
+              git add -A investors && git commit -qm "Update records" && { git push -q origin HEAD:main || { git pull -q --rebase origin main && git push -q origin HEAD:main; } || echo "push failed, will retry"; }
+            fi
+            if [ -n "$(git log origin/main..HEAD --oneline 2>/dev/null)" ]; then git push -q origin HEAD:main || true; fi
+            if [ -n "$DISCORD_WEBHOOK" ] && [ $(( $(date -u +%s) % 86400 )) -ge 600 ]; then
+              last=$(node -e "try{console.log(require('./alert-state/last.json').day||'')}catch(e){console.log('')}")
+              if [ "$(date -u +%F)" != "$last" ]; then node .github/scripts/alerts.mjs || echo "retry"; fi
+            fi
+            if [ -f out/live.json ] && [ -f alert-state/last.json ]; then node -e "const j=require('./alert-state/last.json');require('fs').writeFileSync('out/alert.json',JSON.stringify({day:j.day}))"; fi
+            if [ -f out/live.json ]; then
+              now=$(node -e "const j=require('./out/live.json');console.log(j.h||(j.cur+':'+j.gain+':'+j.cash))")
+              if [ "$now" != "$last" ] || [ $((SECONDS-pushed)) -ge 600 ]; then
+                (cd out && git init -q -b live && git add live.json $( [ -f alert.json ] && echo alert.json ) $( [ -f preview.json ] && echo preview.json ) $( [ -f flows.json ] && echo flows.json ) && git -c user.name=fund-bot -c user.email=fund-bot@users.noreply.github.com commit -qm "Update" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live) && last="$now" && pushed=$SECONDS
+              fi
+            fi
+            if [ "$LOOP" != "true" ] || [ $SECONDS -ge $end ]; then break; fi
+            sleep 55
+          done
+      - name: Next
+        if: always() && env.LOOP == 'true'
+        run: gh workflow run live.yml -R "$GITHUB_REPOSITORY" -f loop=true

@@ -1,0 +1,68 @@
+name: Hourly
+on:
+  schedule:
+    - cron: '23 */6 * * *'   # a fallback if a round ever fails to start the next one
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: model-race
+  cancel-in-progress: false
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TORN_KEY: ${{ secrets.TORN_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      OMP_NUM_THREADS: '2'
+      PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+      PUSH_TOPIC: ${{ secrets.PUSH_TOPIC }}
+      PRIVATE_DIR: ${{ github.workspace }}/private
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scripts
+        run: |
+          # the tracked scripts while they are there, otherwise the packed copy
+          git ls-files --error-unmatch .github/scripts/models/loop.py >/dev/null 2>&1 && exit 0
+          mkdir -p .w; openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PRIVATE_KEY -in x/s.bin 2>/dev/null | tar -xzf - -C .w 2>/dev/null
+          [ -f .w/.github/scripts/models/loop.py ] && { rm -rf .github/scripts; cp -r .w/.github/scripts .github/scripts; }; rm -rf .w
+          [ -f .github/scripts/models/loop.py ]
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: .github/scripts/models/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Libraries
+        run: pip install -q -r .github/scripts/models/requirements.txt
+      - name: Last round
+        run: |
+          mkdir -p cache
+          git fetch -q --depth 1 origin models
+          git show FETCH_HEAD:prices.json.gz > cache/prices.json.gz
+          if git show FETCH_HEAD:models.json > cache/models.json 2>/dev/null; then node .github/scripts/models/lock.mjs unlock cache/models.json cache/prev.json || true; fi
+          mkdir -p private/tmp; git show FETCH_HEAD:state.bin > private/tmp/state.bin 2>/dev/null || rm -f private/tmp/state.bin
+      - name: Cache
+        uses: actions/cache/restore@v4
+        with:
+          path: private/enc
+          key: race-data-v1
+      - name: Run
+        env:
+          CACHE: cache
+        run: |
+          bash .github/scripts/models/private.sh &
+          rc=0; python -u .github/scripts/models/loop.py || rc=$?
+          # only a round that ran for a while starts the next one, so a failure at startup can't loop
+          if [ $SECONDS -ge 1800 ]; then gh workflow run models.yml -R "$GITHUB_REPOSITORY"; else echo "short round: not starting another"; fi
+          exit $rc
+      - name: Save cache
+        if: always() && hashFiles('private/enc/NEW') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: private/enc
+          key: race-data-v1
