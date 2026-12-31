@@ -85,6 +85,7 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--hi)}tr.sel{b
 .tools input{width:min(260px,100%)}td input{width:170px;text-align:right;font-size:16px;font-family:Rajdhani,sans-serif}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}
 .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;width:90px;display:inline-block;vertical-align:middle}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--vi),var(--cy));box-shadow:0 0 8px var(--cy)}
+.caret{background:none;border:0;color:var(--cy);font:inherit;cursor:pointer;padding:0 8px 0 0;margin:0}.caret:focus-visible{outline:1px solid var(--cy)}tr.txm td{color:var(--mut);font:700 12px Rajdhani,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding-top:12px}
 .pill{display:inline-block;font:700 12px Rajdhani,sans-serif;letter-spacing:.08em;padding:1px 8px;border-radius:3px;border:1px solid var(--line2);color:var(--mut)}
 .pill.g{border-color:var(--up);color:var(--up);box-shadow:0 0 8px rgba(45,255,176,.25)}.pill.r{border-color:var(--dn);color:var(--dn);box-shadow:0 0 8px rgba(255,79,134,.25)}.pill.c{border-color:var(--cy);color:var(--cy)}.pill.a{border-color:var(--amb);color:var(--amb)}
 .panel h2,.intro-h h2{font:700 24px Rajdhani,sans-serif;letter-spacing:.08em;color:var(--cy);text-shadow:0 0 14px color-mix(in srgb,var(--cy) 55%,transparent),0 0 2px color-mix(in srgb,var(--cy) 40%,transparent)}
@@ -599,7 +600,7 @@ return{CREDIT,isFirst,isFam,FEE,ymAdd,feesCharged,cashBook,unrecorded,monthState
 
 
 const RAW='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/main/investors/',LIVE_URL='https://raw.githubusercontent.com/Zynfire/darkfire-stonks/live/live.json';
-let LIVE=null,FUNDPUB=null,DATA={v:1,cur:'',months:[],hist:{},tx:[]},TOKEN=location.hash.slice(1);
+let txAll=false,LIVE=null,FUNDPUB=null,DATA={v:1,cur:'',months:[],hist:{},tx:[]},TOKEN=location.hash.slice(1);
 const markSecret=()=>{const sec=!!location.hash.slice(1),h=document.getElementById('howSec'),m=document.getElementById('v-investors');document.documentElement.classList.toggle('secret',sec);if(h&&m){if(sec){m.appendChild(h);h.style.paddingBottom=''}else{m.prepend(h);h.style.paddingBottom='0'}}};markSecret();window.addEventListener('hashchange',markSecret); // secret links skip the fund-wide monthly returns panel
 const getJ=async u=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()};
 const monthState=roi=>{const MS=FUNDCORE.monthState(DATA,roi),r=DATA.residual&&MS.rows[DATA.residual],q=DATA.rest;  // the manager's page: the fund's value minus everyone else's
@@ -775,8 +776,19 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
     ['In the fund',p.since?dur(p.since):'New',p.o&&!p.since&&!(p.o.base>0)&&p.o.dep>0?`Starts earning ${ymL(ymAdd(IM.cur,1)).replace(' ',' 1, ')}`:`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb']]);
   {const c=$('#feeCard');if(c){let l=c.querySelector('.acct');if(DATA.name&&DATA.fam===false){if(!l){l=document.createElement('span');l.className='acct';l.style.cssText='display:block;margin-top:6px';c.appendChild(l)}l.textContent='The manager\u2019s share applies to this account.'}else if(l)l.remove()}}
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
-  $('#invTx').innerHTML=txs.length?`<h2 style="margin:14px 0 6px;font-size:16px">This month's deposits and withdrawals</h2><div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`+
-    txs.map(t=>`<tr><td class="l">${esc(new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`).join('')+'</tbody></table></div>':'';
+  {const day=(t,yr)=>new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',...(yr?{year:'numeric'}:{}),timeZone:'UTC'}),
+     row=(t,yr)=>`<tr><td class="l">${esc(day(t,yr))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`,
+     head=`<div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`,
+     mh=ym=>`<tr class="txm"><td class="l" colspan="5">${esc(ymL(ym))}</td></tr>`;
+   // earlier months, newest first: every recorded entry; a month with money in or out but no single entries on record shows its net as one line
+   const by={};for(const t of DATA.tx||[])if(t.ym&&t.ym!==IM.cur&&t.amt>0)(by[t.ym]=by[t.ym]||[]).push(t);
+   const past=[...new Set([...p.months.filter(r=>!r.live&&Math.abs(r.added)>1e6).map(r=>r.ym),...Object.keys(by)])].filter(ym=>ym<IM.cur).sort().reverse();
+   const pastRows=past.map(ym=>{const L=(by[ym]||[]).slice().sort((a,b)=>b.ts-a.ts),m=p.months.find(r=>r.ym===ym);
+     return mh(ym)+(L.length?L.map(t=>row(t,true)).join(''):`<tr><td class="l"></td><td class="l"><span class="pill ${m.added>0?'g':'r'}">${m.added>0?'ADDED':'WITHDRAWN'}</span></td><td>${esc(big(Math.abs(m.added)))}</td><td></td><td class="l note">Net for the month</td></tr>`)}).join('');
+   const open=!!txAll&&past.length>0,none=`<tr><td class="l note" colspan="5">None this month</td></tr>`;
+   $('#invTx').innerHTML=txs.length||past.length?`<h2 style="margin:14px 0 6px;font-size:16px">${past.length?`<button id="txMore" class="caret" aria-expanded="${open}" title="${open?'Show this month only':'Show the full history'}">${open?'▾':'▸'}</button>`:''}${open?'All deposits and withdrawals':'This month\u2019s deposits and withdrawals'}</h2>`+head+
+     (open?mh(IM.cur):'')+(txs.length?txs.map(t=>row(t,open)).join(''):none)+(open?pastRows:'')+'</tbody></table></div>':'';
+   const b=$('#txMore');if(b)b.onclick=()=>{txAll=!txAll;renderInvDetail()}}
   renderInvShells(p);
   {let run=0;const rows=p.months.filter(r=>!r.live).map(r=>{const roi=r.live?(r.gain==null?null:IM.roi):(r.s>0&&r.e>0?r.gain/r.s:null);run+=r.gain||0;return{...r,roi,run}});
   $('#invFlows').className='hist';
