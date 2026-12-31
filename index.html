@@ -698,7 +698,7 @@ function renderStatement(){
   const i=M.findIndex(m=>m.ym===stmtSel),m=M[i],life=M.slice(0,i+1).reduce((a,x)=>a+x.gain,0),roi=m.s?m.gain/m.s:0;
   el.innerHTML=`<div class="rc-h"><span class="rc-brand">39th Street <b>Stock</b> <b>Fund</b></span><span class="rc-who"><b>${esc(p.n)}</b><span>${esc(new Date(m.ym+'-01T00:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'}))} statement</span></span></div>
     <div class="rc-g"><div><span>Starting balance</span><strong class="cy">${esc(big(m.s))}</strong><small>${m.added>0?'Includes '+esc(big(m.added))+' added':m.added<0?esc(big(-m.added))+' withdrawn before':'No deposits this month'}</small></div>
-    <div><span>Earned</span><strong class="${cls(m.gain)}">${esc(sg(m.gain))}</strong><small>${m.mfee>0?'After the manager\'s share':'Fund return this month'}</small></div>
+    <div><span>Earned</span><strong class="${cls(m.gain)}">${esc(sg(m.gain))}</strong><small>Your earnings this month</small></div>
     <div><span>Net ROI</span><strong class="${cls(roi)}">${esc(pct(roi))}</strong><small>After fees</small></div>
     <div><span>Ending balance</span><strong class="cy">${esc(big(m.e))}</strong><small>Earned to date ${esc(sg(life))}</small></div></div>
     <div class="rc-f">Statement for ${esc(p.n)}, ${esc(ymL(m.ym))}. Returns are the fund’s net return for the month applied to the balance earning that month.${p.n===DATA.residual&&CREDIT[m.ym]?` The ending balance is after the ${esc(big(CREDIT[m.ym]))} given to investors.`:''}</div>`}
