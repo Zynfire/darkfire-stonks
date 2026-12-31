@@ -787,12 +787,17 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
    // Only for months before single entries were kept (TX_FROM): from then on every deposit and withdrawal is an entry of its own.
    const TX_FROM='2026-12',net={},put=(ym,v)=>{if(Math.abs(v)>1e6)(net[ym]=net[ym]||[]).push(v)},closed=p.months.filter(r=>!r.live&&r.ym<TX_FROM);
    closed.forEach(r=>{put(r.ym,r.added);const nx=p.months[p.months.indexOf(r)+1];if(!(r.e>0)){if(r.s>0)put(r.ym,-r.s)}else if(!nx||ymDiff(r.ym,nx.ym)>1)put(ymAdd(r.ym,1),-r.e)});
-   const netRows=ym=>(net[ym]||[]).slice().sort((a,b)=>a-b).map(v=>`<tr><td class="l"></td><td class="l"><span class="pill ${v>0?'g':'r'}">${v>0?'ADDED':'WITHDRAWN'}</span></td><td>${esc(big(Math.abs(v)))}</td><td></td><td class="l note">Net for the month</td></tr>`).join('');
-   const past=[...new Set([...Object.keys(net),...Object.keys(by)])].filter(ym=>ym<IM.cur).sort().reverse();
-   const pastRows=past.map(ym=>{const L=(by[ym]||[]).slice().sort((a,b)=>b.ts-a.ts);return mh(ym)+(L.length?L.map(t=>row(t,true)).join(''):netRows(ym))}).join('');
-   const open=!!txAll&&past.length>0,none=netRows(IM.cur)||`<tr><td class="l note" colspan="5">None this month</td></tr>`;
-   $('#invTx').innerHTML=txs.length||past.length||net[IM.cur]?`<h2 style="margin:14px 0 6px;font-size:16px">${past.length?`<button id="txMore" class="caret" aria-expanded="${open}" title="${open?'Show this month only':'Show the full history'}">${open?'▾':'▸'}</button>`:''}${open?'All deposits and withdrawals':'This month\u2019s deposits and withdrawals'}</h2>`+head+
-     (open?mh(IM.cur):'')+(txs.length?txs.map(t=>row(t,open)).join(''):none)+(open?pastRows:'')+'</tbody></table></div>':'';
+   const line=(v,what)=>`<tr><td class="l"></td><td class="l"><span class="pill ${v>0?'g':'r'}">${v>0?'ADDED':'WITHDRAWN'}</span></td><td>${esc(big(Math.abs(v)))}</td><td></td><td class="l note">${what}</td></tr>`;
+   const netRows=ym=>(net[ym]||[]).slice().sort((a,b)=>a-b).map(v=>line(v,'Net for the month')).join('');
+   // December 2026 only: money that came in or went out as the month opened, before single entries were kept (the start of the month against
+   // the end of November). It goes under that month's entries.
+   const dec0=(()=>{const i=p.months.findIndex(r=>r.ym===TX_FROM);if(i<0)return'';const r=p.months[i],q=p.months[i-1],v=r.s-(q&&ymDiff(q.ym,r.ym)===1?(q.e||0):0);return Math.abs(v)>1e6?line(v,'At the start of December'):''})();
+   const extra=ym=>ym===TX_FROM?dec0:'';
+   const past=[...new Set([...Object.keys(net),...Object.keys(by),...(dec0?[TX_FROM]:[])])].filter(ym=>ym<IM.cur).sort().reverse();
+   const pastRows=past.map(ym=>{const L=(by[ym]||[]).slice().sort((a,b)=>b.ts-a.ts);return mh(ym)+(L.length?L.map(t=>row(t,true)).join(''):netRows(ym))+extra(ym)}).join('');
+   const open=!!txAll&&past.length>0,none=netRows(IM.cur)||(extra(IM.cur)?'':`<tr><td class="l note" colspan="5">None this month</td></tr>`);
+   $('#invTx').innerHTML=txs.length||past.length||net[IM.cur]||extra(IM.cur)?`<h2 style="margin:14px 0 6px;font-size:16px">${past.length?`<button id="txMore" class="caret" aria-expanded="${open}" title="${open?'Show this month only':'Show the full history'}">${open?'▾':'▸'}</button>`:''}${open?'All deposits and withdrawals':'This month\u2019s deposits and withdrawals'}</h2>`+head+
+     (open?mh(IM.cur):'')+(txs.length?txs.map(t=>row(t,open)).join(''):none)+extra(IM.cur)+(open?pastRows:'')+'</tbody></table></div>':'';
    const b=$('#txMore');if(b)b.onclick=()=>{txAll=!txAll;renderInvDetail()}}
   renderInvShells(p);
   {let run=0;const rows=p.months.filter(r=>!r.live).map(r=>{const roi=r.live?(r.gain==null?null:IM.roi):(r.s>0&&r.e>0?r.gain/r.s:null);run+=r.gain||0;return{...r,roi,run}});
