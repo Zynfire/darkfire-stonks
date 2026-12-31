@@ -784,7 +784,8 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
    const by={};for(const t of DATA.tx||[])if(t.ym&&t.ym!==IM.cur&&t.amt>0)(by[t.ym]=by[t.ym]||[]).push(t);
    // months without single entries: what the monthly balances say moved. Money added or taken out at the start of a month, a balance
    // withdrawn in full during a month, and a balance that was gone by the next month (shown in that next month)
-   const net={},put=(ym,v)=>{if(Math.abs(v)>1e6)(net[ym]=net[ym]||[]).push(v)},closed=p.months.filter(r=>!r.live);
+   // Only for months before single entries were kept (TX_FROM): from then on every deposit and withdrawal is an entry of its own.
+   const TX_FROM='2026-12',net={},put=(ym,v)=>{if(Math.abs(v)>1e6)(net[ym]=net[ym]||[]).push(v)},closed=p.months.filter(r=>!r.live&&r.ym<TX_FROM);
    closed.forEach(r=>{put(r.ym,r.added);const nx=p.months[p.months.indexOf(r)+1];if(!(r.e>0)){if(r.s>0)put(r.ym,-r.s)}else if(!nx||ymDiff(r.ym,nx.ym)>1)put(ymAdd(r.ym,1),-r.e)});
    const netRows=ym=>(net[ym]||[]).slice().sort((a,b)=>a-b).map(v=>`<tr><td class="l"></td><td class="l"><span class="pill ${v>0?'g':'r'}">${v>0?'ADDED':'WITHDRAWN'}</span></td><td>${esc(big(Math.abs(v)))}</td><td></td><td class="l note">Net for the month</td></tr>`).join('');
    const past=[...new Set([...Object.keys(net),...Object.keys(by)])].filter(ym=>ym<IM.cur).sort().reverse();
