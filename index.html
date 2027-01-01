@@ -553,7 +553,11 @@ function personal(D,name){const o={v:1,name,fam:isFam(D,name),family:{[name]:isF
     for(const x of Object.values(monthState(D,null).rows))if(x.n!==name){o.rest[x.fam?0:1]+=x.base;o.rest[2]+=x.dep}}
   return o}
 function heldOut(D){ // 39th's money held outside the stock fund, typed on the dashboard as "50b". Goes only into 39th's own locked page
-  const v=D.settings&&D.settings.tst_ttAdd&&D.settings.tst_ttAdd.v,m=String(v||'').trim().toLowerCase().replace(/[$,\s]/g,'').match(/^([0-9]*\.?[0-9]+)([kmbt]?)$/);return m?+m[1]*({'':1,k:1e3,m:1e6,b:1e9,t:1e12}[m[2]]):0}
+  const v=D.settings&&D.settings.tst_ttAdd&&D.settings.tst_ttAdd.v,m=String(v||'').trim().toLowerCase().replace(/[$,\s]/g,'').match(/^([0-9]*\.?[0-9]+)([kmbt]?)$/);return m?+m[1]*({'':1,k:1e3,m:1e6,b:1e9,t:1e12}[m[2]])*heldGrow(D):0}
+// That money is taken to earn what the fund earns, from the moment its amount was typed: every month closed since then (the month it was
+// typed in counts from that day on). Typing a new amount starts again from there.
+function heldGrow(D){const s=D.settings&&D.settings.tst_ttAdd,t=s&&+s.t/1e3;if(!(t>1e9))return 1;let f=1;   // a setting that was only seeded (t:1) has no typing time
+  for(const r of D.months||[]){if(r[3]==null)continue;const a=Date.UTC(+r[0].slice(0,4),+r[0].slice(5)-1,1)/1e3,b=Date.UTC(+r[0].slice(0,4),+r[0].slice(5),1)/1e3;if(b<=t)continue;f*=1+r[3]/100*Math.min(1,(b-Math.max(a,t))/(b-a))}return f}
 const C=globalThis.crypto,enc=new TextEncoder(),dec=new TextDecoder();
 const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -595,7 +599,7 @@ function unrecorded(D,money,names,from,ig){ig=Object.assign({ids:[],who:[]},ig||
     const grp=Object.values(tx.filter(t=>ok(t)&&(t.via!=='hand'||t.part)&&(!t.from||String(t.from).trim().toLowerCase()===nm)).reduce((g,t)=>((g[t.part||t.ts]=g[t.part||t.ts]||[]).push(t),g),{})).find(g=>g.length>1&&Math.abs(g.reduce((a,t)=>a+t.amt,0)-m.amt)<=1);
     if(grp){for(const t of grp)used.add(t.id);continue}out.push(m)}
   return out.sort((a,b)=>b.ts-a.ts)}
-return{CREDIT,isFirst,isFam,FEE,ymAdd,feesCharged,cashBook,unrecorded,monthState,closeMonth,fundAgg,personal,lock,unlock,fileId,newToken,publishFiles};
+return{CREDIT,isFirst,isFam,FEE,ymAdd,feesCharged,cashBook,unrecorded,monthState,closeMonth,fundAgg,personal,heldGrow,lock,unlock,fileId,newToken,publishFiles};
 })();
 
 
@@ -634,18 +638,21 @@ function invModel(roi){ // roi = this month's return so far (null if not known)
   const names=[...new Set([...Object.keys(DATA.hist),...Object.keys(MS.rows)])],prevYm=ymAdd(cur,-1),people=[];
   for(const n of names){
     const h=(DATA.hist[n]||[]).filter(r=>r[0]<cur),o=MS.rows[n],cr=ym=>n===DATA.residual&&CREDIT[ym]||0;  // in his own account the credit is a gift: not a loss, and not a withdrawal
-    let earned=0,best=null,prevE=0,prevYm2=null,dep=0,wd=0,twr=1,cumIn=0;const months=[];
-    for(const[ym,s,e,mf]of h){const gain=e>0?e-s+cr(ym):0,added=prevYm2&&ymDiff(prevYm2,ym)===1?s-prevE:s;
+    let earned=0,best=null,prevE=0,prevYm2=null,dep=0,wd=0,twr=1,cumIn=0,xfT=0;const months=[];
+    // a transfer (kind 'xfer': money moved to the part of the family fund held outside the stock fund) leaves the balance like a withdrawal, but it is not one:
+    // it is kept out of what was added or withdrawn, month by month, and shown on its own
+    const XF={};for(const t of DATA.tx||[])if(t.kind==='xfer'&&t.type==='wd'&&(!t.name||t.name===n))XF[t.ym]=(XF[t.ym]||0)+t.amt+(t.fee||0);
+    for(const[ym,s,e,mf]of h){const xf=XF[ym]||0,gain=e>0?e-s+cr(ym):0,added=(prevYm2&&ymDiff(prevYm2,ym)===1?s-prevE:s)+xf;xfT+=xf;
       if(prevYm2&&ymDiff(prevYm2,ym)>1&&prevE>0){wd+=prevE;cumIn-=prevE}
       if(added>0)dep+=added;else wd-=added;cumIn+=added;earned+=gain;if(s>0)twr*=1+(e>0?gain/s:(rmap[ym]||0));
-      if(best==null||gain>best[1])best=[ym,gain];months.push({ym,s,added,gain,e:e>0?e:0,cumIn,mfee:mf||0});prevE=e>0?e:0;prevYm2=ym}
-    if(o){const carried=prevYm2&&ymDiff(prevYm2,cur)===1?prevE:0,moved=o.start-carried,added=moved+o.dep1+o.dep-o.wd-o.fee;
-      if(moved>0)dep+=moved;else wd-=moved;dep+=o.dep1+o.dep;wd+=o.wd+o.fee;cumIn+=added;if(roi!=null&&o.base>0)twr*=1+roi;
-      months.push({ym:cur,s:o.start,added,gain:o.earn,e:null,live:true,cumIn,mfee:o.mfee||0})}
+      if(best==null||gain>best[1])best=[ym,gain];months.push({ym,s,added,gain,e:e>0?e:0,cumIn,mfee:mf||0,xf,xfC:xfT});prevE=e>0?e:0;prevYm2=ym}
+    if(o){const xf=Math.min(XF[cur]||0,o.wd+o.fee),carried=prevYm2&&ymDiff(prevYm2,cur)===1?prevE:0,moved=o.start-carried,added=moved+o.dep1+o.dep-o.wd-o.fee+xf;xfT+=xf;
+      if(moved>0)dep+=moved;else wd-=moved;dep+=o.dep1+o.dep;wd+=o.wd+o.fee-xf;cumIn+=added;if(roi!=null&&o.base>0)twr*=1+roi;
+      months.push({ym:cur,s:o.start,added,gain:o.earn,e:null,live:true,cumIn,mfee:o.mfee||0,xf,xfC:xfT})}
     else if(prevE>0&&prevYm2===prevYm)wd+=prevE;
     const active=!!o&&o.bal>0,mtdE=o?o.earn:null,lifetime=earned+(mtdE||0),bal=o?o.bal:0;
     const last=h.find(r=>r[0]===prevYm),lastE=last&&last[2]>0?last[2]-last[1]+cr(prevYm):(active?0:null);
-    people.push({n,active,o,start:o?o.start:0,bal,mtdE,lastE,earned,lifetime,netIn:active?bal-lifetime:null,dep,wd,twr:twr-1,first:months[0]?.ym||null,
+    people.push({n,active,o,start:o?o.start:0,bal,mtdE,lastE,earned,lifetime,netIn:active?bal-lifetime:null,dep,wd,xf:xfT,twr:twr-1,first:months[0]?.ym||null,
       since:months.length?ymDiff(months[0].ym,active?cur:months.at(-1).ym)+(active?0:1):0,months,best,lastYm:months.at(-1)?.ym});
   }
   const act=people.filter(p=>p.active),total=act.reduce((a,p)=>a+p.bal,0);act.forEach(p=>p.share=total?p.bal/total:0);
@@ -664,8 +671,9 @@ function famInfo(){ // 39th's money in the fund: dashboard records, else the pub
 function renderTrillion(){ // only on 39th's own private page
   const el=$('#ttNow');if(!el||!IM)return;const P39=$('#ttP');P39.hidden=DATA.name!=='39th';if(P39.hidden)return;const fm=famInfo();if(!fm){el.textContent='…';return}
   const own=fm.base*(1+(IM.roi||0))+(fm.dep||0),add=DATA.heldOut||0,now=own+add;if(!(own>0))return;
-  const H=fm.hist||[],fl=[];for(let i=1;i<H.length;i++)if(H[i-1][2]!=null)fl.push(H[i][1]-H[i-1][2]);
-  const dep=Math.max(0,medOf(fl.slice(-12))),r=IM.med;let b=own,k=0;while(b+add<1e12&&k<600){b=b*(1+r)+dep;k++}
+  const H=fm.hist||[],fl=[],XF={};for(const t of (typeof DATA!=='undefined'&&DATA.tx)||[])if(t.kind==='xfer'&&t.type==='wd'&&(t.name||'39th')==='39th')XF[t.ym]=(XF[t.ym]||0)+t.amt+(t.fee||0);
+  for(let i=1;i<H.length;i++)if(H[i-1][2]!=null)fl.push(H[i][1]-H[i-1][2]+(H[i][2]!=null?XF[H[i][0]]||0:0));   // a closed month's start already has that month's transfers taken out: they are not deposits or withdrawals
+  const dep=Math.max(0,medOf(fl.slice(-12))),r=IM.med;let b=own+add,k=0;while(b<1e12&&k<600){b=b*(1+r)+dep;k++}   // the part held outside is taken to earn what the fund earns
   const p=Math.min(1,now/1e12);$('#ttFill').style.width=(p*100).toFixed(2)+'%';el.textContent=big(now);$('#ttPct').textContent=now>=1e12?'Made it!':`${(p*100).toFixed(1)}% of the way`;
   kpis('#ttK',[['Projected to reach $1 trillion',now>=1e12?'Done':k<600?ymL(ymAdd(DATA.cur,k-1)):'Not yet in sight',now<1e12&&k<600?`About ${k} month${k===1?'':'s'} from now`:'','cy'],
     ['Still to go',big(Math.max(0,1e12-now)),'',''],['Assumes',pct(r)+' a month',`Plus ${big(dep)} of new money a month`,'']]);
@@ -698,7 +706,7 @@ function renderStatement(){
   if(!stmtSel||!M.find(m=>m.ym===stmtSel))stmtSel=M.at(-1).ym;$('#stmtM').innerHTML=[...M].reverse().map(m=>`<option value="${esc(m.ym)}" ${m.ym===stmtSel?'selected':''}>${esc(ymL(m.ym))}</option>`).join('');
   const i=M.findIndex(m=>m.ym===stmtSel),m=M[i],life=M.slice(0,i+1).reduce((a,x)=>a+x.gain,0),roi=m.s?m.gain/m.s:0;
   el.innerHTML=`<div class="rc-h"><span class="rc-brand">39th Street <b>Stock</b> <b>Fund</b></span><span class="rc-who"><b>${esc(p.n)}</b><span>${esc(new Date(m.ym+'-01T00:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'}))} statement</span></span></div>
-    <div class="rc-g"><div><span>Starting balance</span><strong class="cy">${esc(big(m.s))}</strong><small>${m.added>0?'Includes '+esc(big(m.added))+' added':m.added<0?esc(big(-m.added))+' withdrawn before':'No deposits this month'}</small></div>
+    <div class="rc-g"><div><span>Starting balance</span><strong class="cy">${esc(big(m.s))}</strong><small>${m.added>0?'Includes '+esc(big(m.added))+' added':m.added<0?esc(big(-m.added))+' withdrawn before':'No deposits this month'}${m.xf>1e6?' · '+esc(big(m.xf))+' transferred':''}</small></div>
     <div><span>Earned</span><strong class="${cls(m.gain)}">${esc(sg(m.gain))}</strong><small>Your earnings this month</small></div>
     <div><span>Net ROI</span><strong class="${cls(roi)}">${esc(pct(roi))}</strong><small>After fees</small></div>
     <div><span>Ending balance</span><strong class="cy">${esc(big(m.e))}</strong><small>Earned to date ${esc(sg(life))}</small></div></div>
@@ -747,7 +755,7 @@ const shellName=c=>(SHELLS.find(x=>x[0]===c)||[])[2]||c;
 function shellRows(){
   const by={};for(const[n]of SHELLS)by[n]=[];
   for(const[n,list]of Object.entries(DATA.shells||{}))(by[n]=by[n]||[]).push(...list.filter(([d,a])=>!(n==='R'&&d==='2026-12-01'&&a===1350000000)).map(([d,a,k])=>({d,a,seed:true,racket:k==='racket'})));
-  for(const t of DATA.tx||[])if(t.shell){const d=new Date(t.ts*1e3).toISOString().slice(0,10),a=t.type==='dep'?t.amt:-(t.amt+(t.fee||0)),L=(by[t.shell]=by[t.shell]||[]);
+  for(const t of DATA.tx||[])if(t.shell&&t.kind!=='xfer'){const d=new Date(t.ts*1e3).toISOString().slice(0,10),a=t.type==='dep'?t.amt:-(t.amt+(t.fee||0)),L=(by[t.shell]=by[t.shell]||[]);
     const k=L.findIndex(x=>x.seed&&x.d.slice(0,7)===d.slice(0,7)&&Math.abs(x.a-a)<1e6);if(k>=0)L.splice(k,1);L.push({d,a})}
   const now=new Date(),cm=now.getUTCFullYear()*12+now.getUTCMonth();
   return SHELLS.map(([n,c,full])=>{const L=(by[n]||[]).sort((x,y)=>x.d<y.d?-1:1),tot=L.reduce((a,x)=>a+x.a,0),dep=L.filter(x=>x.a>0).reduce((a,x)=>a+x.a,0);
@@ -767,17 +775,17 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   const mName=ym=>new Date(ym+'-01T00:00:00Z').toLocaleDateString('en-US',{month:'long',timeZone:'UTC'}),o=p.o;
   // the month's starting balance: what is earning this month (last month's ending balance plus money that started earning on the 1st). Money added later waits for next month.
   let balCard=['Balance',big(p.bal),`At the end of ${prevL()}`,'cy'];
-  if(o){const startBal=o.start+o.dep1,carried=(p.months.filter(m=>!m.live).at(-1)||{}),prevE=carried.ym===ymAdd(IM.cur,-1)?carried.e||0:0,fresh=Math.max(0,o.start-prevE)+o.dep1,out=o.wd+o.fee;
+  if(o){const startBal=o.start+o.dep1,carried=(p.months.filter(m=>!m.live).at(-1)||{}),prevE=carried.ym===ymAdd(IM.cur,-1)?carried.e||0:0,fresh=Math.max(0,o.start-prevE)+o.dep1,xo=Math.min(o.wd+o.fee,(o.tx||[]).filter(t=>t.kind==='xfer'&&t.type==='wd').reduce((a,t)=>a+t.amt+(t.fee||0),0)),out=o.wd+o.fee-xo;
     const onFirst=o.dep1<=(o.tx||[]).filter(t=>t.type==='dep'&&(t.wait?t.wait<=t.ym:isFirst(t.ts))).reduce((a,t)=>a+t.amt,0)+1;  /* false when a deposit after the 1st is earning this month (the family rule before 2027, or the manager's own) */
     balCard=[`${mName(IM.cur)} starting balance`,big(startBal),[fresh>1e6?`Includes ${big(fresh)} in ${onFirst?`deposits made before ${mName(IM.cur)} 2`:'new deposits'}`:`No new deposits for ${mName(IM.cur)}`,
-      o.dep>1e6?`${big(o.dep)} added since, starts earning ${mName(ymAdd(IM.cur,1))} 1`:'',out>1e6?`${big(out)} withdrawn this month`:''].filter(Boolean).join(' · '),'cy']}
+      o.dep>1e6?`${big(o.dep)} added since, starts earning ${mName(ymAdd(IM.cur,1))} 1`:'',out>1e6?`${big(out)} withdrawn this month`:'',xo>1e6?`${big(xo)} transferred this month`:''].filter(Boolean).join(' · '),'cy']}
   kpis('#invDK',[balCard,['Lifetime earned',sg(p.lifetime),'Fund returns only; deposits not counted','up'],
-    ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}`,''],
+    ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}${p.xf>1e6?` · Transferred ${big(p.xf)}`:''}`,''],
     ['In the fund',p.since?dur(p.since):'New',p.o&&!p.since&&!(p.o.base>0)&&p.o.dep>0?`Starts earning ${ymL(ymAdd(IM.cur,1)).replace(' ',' 1, ')}`:`Since ${ymL(p.first)}`,''],['Best month',p.best?sg(p.best[1]):'n/a',p.best?ymL(p.best[0]):'','amb']]);
   {const c=$('#feeCard');if(c){let l=c.querySelector('.acct');if(DATA.name&&DATA.fam===false){if(!l){l=document.createElement('span');l.className='acct';l.style.cssText='display:block;margin-top:6px';c.appendChild(l)}l.textContent='The manager\u2019s share applies to this account.'}else if(l)l.remove()}}
   const txs=(p.o?.tx||[]).slice().sort((a,b)=>b.ts-a.ts);
   {const day=(t,yr)=>new Date(t.ts*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric',...(yr?{year:'numeric'}:{}),timeZone:'UTC'}),
-     row=(t,yr)=>`<tr><td class="l">${esc(day(t,yr))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.amt))}</td><td>${t.fee?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`,
+     row=(t,yr)=>`<tr><td class="l">${esc(day(t,yr))}</td><td class="l">${t.kind==='topup'?'<span class="pill c">TOP-UP</span>':t.kind==='xfer'?'<span class="pill a">TRANSFER</span>':t.type==='dep'?'<span class="pill g">DEPOSIT</span>':'<span class="pill r">WITHDRAWAL</span>'}</td><td>${esc(big(t.kind==='xfer'?t.amt+(t.fee||0):t.amt))}</td><td>${t.fee&&t.kind!=='xfer'?esc(big(t.fee)):''}</td><td class="l note">${esc(t.desc||'')}</td></tr>`,
      head=`<div class="scroll"><table><thead><tr><th class="l">Date</th><th class="l">Type</th><th>Amount</th><th>Sell fee</th><th class="l">Detail</th></tr></thead><tbody>`,
      mh=ym=>`<tr class="txm"><td class="l" colspan="5">${esc(ymL(ym))}</td></tr>`;
    // earlier months, newest first: every recorded entry; a month with no single entries on record shows what moved as a line of its own
@@ -805,18 +813,18 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   {let run=0;const rows=p.months.filter(r=>!r.live).map(r=>{const roi=r.live?(r.gain==null?null:IM.roi):(r.s>0&&r.e>0?r.gain/r.s:null);run+=r.gain||0;return{...r,roi,run}});
   $('#invFlows').className='hist';
   $('#invFlows').innerHTML=`<thead><tr><th class="l">Month</th><th>Start</th><th>Added or withdrawn</th><th>Earned</th><th>Net ROI</th><th>End</th><th class="hide-s">Total earned</th></tr></thead><tbody>`+
-    rows.reverse().slice(0,24).map(r=>`<tr><td class="l">${esc(ymL(r.ym))}${r.live?' <span class="pill c">now</span>':''}</td><td>${esc(big(r.s))}</td><td class="${cls(r.added)}">${Math.abs(r.added)>1e6?esc(sg(r.added)):''}</td><td class="${cls(r.gain)}">${r.gain==null?'<span class="note">at month end</span>':esc(sg(r.gain))}</td><td class="${cls(r.roi)}">${r.roi==null?'':esc(pct(r.roi))}</td><td>${r.e?esc(big(r.e)):r.live?esc(big(p.bal)):'<span class="note">withdrawn</span>'}</td><td class="hide-s ${cls(r.run)}">${esc(sg(r.run))}</td></tr>`).join('')+'</tbody>';}
+    rows.reverse().slice(0,24).map(r=>`<tr><td class="l">${esc(ymL(r.ym))}${r.live?' <span class="pill c">now</span>':''}</td><td>${esc(big(r.s))}</td><td class="${cls(r.added)}">${Math.abs(r.added)>1e6?esc(sg(r.added)):''}${r.xf>1e6?` <span class="note">${esc(big(r.xf))} transferred</span>`:''}</td><td class="${cls(r.gain)}">${r.gain==null?'<span class="note">at month end</span>':esc(sg(r.gain))}</td><td class="${cls(r.roi)}">${r.roi==null?'':esc(pct(r.roi))}</td><td>${r.e?esc(big(r.e)):r.live?esc(big(p.bal)):'<span class="note">withdrawn</span>'}</td><td class="hide-s ${cls(r.run)}">${esc(sg(r.run))}</td></tr>`).join('')+'</tbody>';}
   drawInvChart(p);
 }
 function drawInvChart(p){
   const s=$('#invChart'),W=s.clientWidth,Ht=s.clientHeight;if(!W||!Ht||!p)return;
-  const pts=p.months.filter(r=>!r.live).map(r=>({ym:r.ym,v:r.e||r.s,g:r.gain,a:r.added,c:r.cumIn}));if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${Ht/2}" text-anchor="middle">History builds after the first full month</text>`;hover(s,[],null);return}
+  const pts=p.months.filter(r=>!r.live).map(r=>({ym:r.ym,v:r.e||r.s,g:r.gain,a:r.added,c:r.cumIn-(r.xfC||0),x:r.xfC||0}));if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${Ht/2}" text-anchor="middle">History builds after the first full month</text>`;hover(s,[],null);return}
   const P={l:8,r:W<520?56:70,t:14,b:24},hi=Math.max(...pts.map(x=>x.v))*1.05,X=i=>P.l+i/(pts.length-1)*(W-P.l-P.r),Y=v=>P.t+(hi-v)/hi*(Ht-P.t-P.b);
   const line=pts.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(x.v).toFixed(1)).join('');
   let g='';for(let k=0;k<=4;k++){const v=hi*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-P.r+6}" y="${Y(v)+4}">${esc(big(v))}</text>`}
   const lc=pts.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(Math.max(0,x.c)).toFixed(1)).join('');
   s.innerHTML=`<defs>${GLOW}<linearGradient id="gi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--cy)" stop-opacity=".25"/><stop offset="1" stop-color="var(--cy)" stop-opacity="0"/></linearGradient></defs>${g}<path d="${line}L${X(pts.length-1)} ${Ht-P.b}L${X(0)} ${Ht-P.b}Z" fill="url(#gi)"/><path d="${lc}" fill="none" stroke="var(--vi)" stroke-width="1.8" stroke-dasharray="5 4"/><path d="${line}" fill="none" stroke="var(--cy)" stroke-width="2.2" filter="url(#glow)"/><text x="${P.l}" y="${Ht-6}">${esc(ymL(pts[0].ym))}</text><text x="${W-P.r}" y="${Ht-6}" text-anchor="end">${esc(ymL(pts.at(-1).ym))}</text>`;
-  hover(s,pts.map((_,i)=>X(i)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.v),c:'var(--cy)'},{y:Y(Math.max(0,x.c)),c:'var(--vi)'}],html:`<div class="th">${esc(ymL(x.ym))}</div>`+tipRow('Balance',big(x.v),'var(--cy)')+tipRow('Money put in so far',big(x.c),'var(--vi)')+tipRow('Earned so far',big(x.v-x.c))+(x.g!=null?tipRow('Earned',(x.g>=0?'+':'')+big(x.g)):'')+(Math.abs(x.a)>1e6?tipRow(x.a>0?'Added':'Withdrawn',big(Math.abs(x.a))):'')}});
+  hover(s,pts.map((_,i)=>X(i)),i=>{const x=pts[i];return{y0:P.t,y1:Ht-P.b,marks:[{y:Y(x.v),c:'var(--cy)'},{y:Y(Math.max(0,x.c)),c:'var(--vi)'}],html:`<div class="th">${esc(ymL(x.ym))}</div>`+tipRow('Balance',big(x.v),'var(--cy)')+tipRow('Money put in so far',big(x.c),'var(--vi)')+(x.x>1e6?tipRow('Transferred out so far',big(x.x)):'')+tipRow('Earned so far',big(x.v-x.c))+(x.g!=null?tipRow('Earned',(x.g>=0?'+':'')+big(x.g)):'')+(Math.abs(x.a)>1e6?tipRow(x.a>0?'Added':'Withdrawn',big(Math.abs(x.a))):'')}});
 }
 function projRate(){return IM.med}  // always the fund's median month
 function renderProj(){
