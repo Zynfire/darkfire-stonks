@@ -791,7 +791,9 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
    const netRows=ym=>(net[ym]||[]).slice().sort((a,b)=>a-b).map(v=>line(v,'Net for the month')).join('');
    // December 2026 only: money that came in or went out as the month opened, before single entries were kept (the start of the month against
    // the end of November). It goes under that month's entries.
-   const dec0=(()=>{const i=p.months.findIndex(r=>r.ym===TX_FROM);if(i<0)return'';const r=p.months[i],q=p.months[i-1],v=r.s-(q&&ymDiff(q.ym,r.ym)===1?(q.e||0):0);return Math.abs(v)>1e6?line(v,'At the start of December'):''})();
+   const dec0=(()=>{const i=p.months.findIndex(r=>r.ym===TX_FROM);if(i<0)return'';const r=p.months[i],q=p.months[i-1],own=(DATA.tx||[]).filter(t=>t.ym===TX_FROM&&t.amt>0&&(!t.name||!DATA.name||t.name===DATA.name)),
+       inRow=r.live?0:own.reduce((a,t)=>a+(t.type==='dep'?((t.wait?t.wait<=t.ym:isFirst(t.ts)||(DATA.residual&&(t.name||DATA.name)===DATA.residual)||FUNDCORE.isFam(DATA,t.name||DATA.name))?t.amt:0):-(t.amt+(t.fee||0))),0),  /* once the month is closed its start holds that month's own entries too; they are listed one by one */
+       v=r.s-inRow-(q&&ymDiff(q.ym,r.ym)===1?(q.e||0):0);return Math.abs(v)>1e6?line(v,'At the start of December'):''})();
    const extra=ym=>ym===TX_FROM?dec0:'';
    const past=[...new Set([...Object.keys(net),...Object.keys(by),...(dec0?[TX_FROM]:[])])].filter(ym=>ym<IM.cur).sort().reverse();
    const pastRows=past.map(ym=>{const L=(by[ym]||[]).slice().sort((a,b)=>b.ts-a.ts);return mh(ym)+(L.length?L.map(t=>row(t,true)).join(''):netRows(ym))+extra(ym)}).join('');
