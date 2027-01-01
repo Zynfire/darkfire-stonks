@@ -762,13 +762,7 @@ function shellRows(){
     const f=L[0]&&L[0].d,fm=f?(+f.slice(0,4))*12+(+f.slice(5,7)-1):null,months=fm!=null?cm-fm+1:0;
     return{n,full,c,tot,dep,wd:dep-tot,first:f,months,avg:months?tot/months:0,last:L.filter(x=>x.a>0).at(-1),L,rk:L.filter(x=>x.racket).reduce((a,x)=>a+x.a,0)}});
 }
-function renderInvShells(p){const el=$('#invShells');if(!el)return;if(!p||p.n!=='39th'||!DATA.shells){el.innerHTML='';return}
-  const R=shellRows(),all=R.reduce((a,r)=>a+Math.max(0,r.tot),0),day=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-  el.innerHTML=`<h2 style="margin:18px 0 8px;font-size:16px">Shell contributions</h2><div class="shells">`+R.map(r=>`<div class="shell" style="--sc:${r.c}"><span>${esc(r.full)}</span><strong>${esc(big(r.tot))}</strong>`+
-    (r.months?`<small>Average ${esc(big(r.avg))} a month</small><small>Since ${esc(new Date(r.first+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}))}</small>`+(r.rk>1e6?`<small>Includes ${esc(big(r.rk))} from rackets</small>`:'')+(r.wd>1e6?`<small>Withdrawn ${esc(big(r.wd))}</small>`:'')+(r.last?`<small>Last ${esc(big(r.last.a))} on ${esc(new Date(r.last.d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}))}</small>`:''):'<small>No contributions recorded yet</small>')+`</div>`).join('')+
-    `</div><div class="sbar">`+R.filter(r=>r.tot>0).map(r=>`<i style="width:${(r.tot/all*100).toFixed(2)}%;background:${r.c}" title="${esc(r.full)} ${esc((r.tot/all*100).toFixed(1))}%"></i>`).join('')+`</div>`+
-    `<p class="note">${esc(big(all))} from the shells in total. Averages run from each shell's first contribution through this month.</p>`;
-}
+function renderInvShells(p){const el=$('#invShells');if(el)el.innerHTML=''}   // the shell contributions section is not shown on an account page (it is on the dashboard only)
 function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
   const p=IM&&IM.people.find(x=>x.n===invSel),P=$('#invDetailP');if(P&&!$('#invT'))P.hidden=!p;if(!p)return;
   $('#invName').textContent=p.n;
