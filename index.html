@@ -509,23 +509,40 @@ function cashBook(D,FL,nowTs){if(!FL||!FL.start)return{cash:0,tx:[]};
 // fund, so it comes off whenever a fund total is worked out from start + gain, and it's a gift, not a loss, in his own account.
 const CREDIT={'2026-12':2254797173};
 const allTx=D=>{const a=D.tx||[];if(!D.autoTx||!D.autoTx.length)return a;const ids=new Set(a.map(t=>t.id));return a.concat(D.autoTx.filter(t=>!ids.has(t.id)))};
+// Jan 2027 (Evan, Jan 1): (1) an account earns on its lowest balance of the month. A withdrawal takes the newest money first: whatever was
+// deposited earlier that same month and is still there, newest deposit first, and only then the money that was earning all month. So money added
+// on the 3rd and taken out again on the 20th leaves the rest earning as if neither had happened. A withdrawal before a deposit still comes off the
+// earning money. (2) A deposit recorded as "earns this month" carries g0, the fund's gain so far this month in dollars at the moment it arrived,
+// and earns its share of what the fund makes after that only: amount x (gain - g0) / work. The gain made before it arrived stays with the
+// manager's account, like the return on money that waits for next month. o.base is all the money earning this month (o.full all month plus
+// o.part from its date), o.adj the dollars of gain the late parts don't get, so the month's gain for an account is o.base*roi - o.adj.
+const earnsNow=(D,t)=>t.wait?t.wait<=t.ym:isFirst(t.ts)||(D.residual&&t.name===D.residual)||(t.ym<LATE_FROM&&isFam(D,t.name));
+const fromDate=(D,t)=>t.type==='dep'&&!t.wait&&typeof t.g0==='number'&&isFinite(t.g0)&&!earnsNow(D,t);
 function monthState(D,roi){
   const cur=D.cur,R={},mk=n=>R[n]||(R[n]={n,start:0,dep1:0,dep:0,wd:0,fee:0,tx:[]});
   for(const[n,h]of Object.entries(D.hist||{})){const r=h.find(x=>x[0]===cur);if(r&&r[1]>0)mk(n).start=r[1]}
   for(const t of allTx(D)){if(t.ym!==cur)continue;const o=mk(t.name);o.tx.push(t);
-    if(t.type==='dep'){if(t.wait?t.wait<=t.ym:isFirst(t.ts)||(D.residual&&t.name===D.residual)||(t.ym<LATE_FROM&&isFam(D,t.name)))o.dep1+=t.amt;else o.dep+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
-  // a withdrawal bigger than the money earning this month comes out of money waiting to earn next month
-  let base=0,start=0;for(const o of Object.values(R)){const out=o.wd+o.fee,earn=o.start+o.dep1;o.base=Math.max(0,earn-out);o.dep=Math.max(0,o.dep-Math.max(0,out-earn));base+=o.base;start+=o.start}
-  for(const o of Object.values(R)){const g=roi!=null?o.base*roi:null;o.fam=isFam(D,o.n);o.mfee=g!=null&&g>0&&!o.fam?g*FEE:0;o.earn=g!=null?g-o.mfee:null;o.bal=o.base+(o.earn||0)+o.dep}
-  let pend=0;for(const o of Object.values(R))pend+=o.dep;
-  return{rows:R,base,start,pend,work:base+pend};  // work = all the money invested this month (the return is measured on this)
+    if(t.type==='dep'){if(earnsNow(D,t))o.dep1+=t.amt}else{o.wd+=t.amt;o.fee+=t.fee||0}}
+  let base=0,start=0,pend=0;
+  for(const o of Object.values(R)){let full=o.start+o.dep1,short=0;const lay=[];  // lay: this month's later deposits still in the account, oldest first
+    const ev=o.tx.map((t,i)=>[t,i]).filter(([t])=>t.type!=='dep'||!earnsNow(D,t)).sort((a,b)=>a[0].ts-b[0].ts||(a[0].type==='dep'?1:0)-(b[0].type==='dep'?1:0)||a[1]-b[1]);  // at the very same moment the withdrawal counts first, as it always did
+    o.added=o.dep1;
+    for(const[t]of ev){
+      if(t.type==='dep'){o.added+=t.amt;const a=Math.max(0,t.amt-short);short=Math.max(0,short-t.amt);if(a>0)lay.push({a,g0:fromDate(D,t)?t.g0:null})}  // a withdrawal bigger than the account held comes out of what arrives next
+      else{let out=t.amt+(t.fee||0);while(out>0&&lay.length){const l=lay[lay.length-1],x=Math.min(l.a,out);l.a-=x;out-=x;if(l.a<=0)lay.pop()}
+        const x=Math.min(full,out);full-=x;short+=out-x}}
+    o.full=full;o.part=0;o.dep=0;o.late=[];for(const l of lay){if(l.g0==null)o.dep+=l.a;else{o.part+=l.a;o.late.push([l.a,l.g0])}}
+    o.base=o.full+o.part;base+=o.base;start+=o.start;pend+=o.dep}
+  const work=base+pend,W=D.work>0?D.work:work;  // D.work: only in one investor's own file, which holds their money alone
+  for(const o of Object.values(R)){o.adj=W>0?o.late.reduce((s,[a,g0])=>s+a*g0/W,0):0;const g=roi!=null?o.base*roi-o.adj:null;o.fam=isFam(D,o.n);o.mfee=g!=null&&g>0&&!o.fam?g*FEE:0;o.earn=g!=null?g-o.mfee:null;o.bal=o.base+(o.earn||0)+o.dep}
+  return{rows:R,base,start,pend,work};  // work = all the money invested this month (the return is measured on this)
 }
 // The manager's own account (D.residual, e.g. 'DF') is whatever is left in the fund after every other investor:
 // residualStart = the fund's trading money at the close minus everyone else's new balances.
 function closeMonth(D,roi,gain,fundMoney){ // lock in the month and start the next one
   if(D.autoTx){const ids=new Set((D.tx||[]).map(t=>t.id));for(const t of D.autoTx)if(t.ym===D.cur&&!ids.has(t.id))(D.tx=D.tx||[]).push({...t})}  // this month's spare-change top-ups become permanent
   const cur=D.cur,MS=monthState(D,roi),nx=ymAdd(cur,1);
-  for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi)-o.mfee;  // the manager's fee stays in the fund and lands in the manager's account below
+  for(const o of Object.values(MS.rows)){const h=D.hist[o.n]||(D.hist[o.n]=[]),i=h.findIndex(r=>r[0]===cur),e=o.base*(1+roi)-o.adj-o.mfee;  // the manager's fee stays in the fund and lands in the manager's account below
     if(o.base>0){const row=[cur,Math.round(o.base),Math.round(e)];if(o.mfee>0)row.push(Math.round(o.mfee));if(i>=0)h[i]=row;else h.push(row)}else if(i>=0)h.splice(i,1);
     const ns=(o.base>0?e:0)+o.dep;if(ns>=1)h.push([nx,Math.round(ns),null])}
   if(D.residual&&fundMoney!=null){let others=0;for(const[n,h]of Object.entries(D.hist))if(n!==D.residual){const r=h.find(x=>x[0]===nx);if(r)others+=r[1]}
@@ -543,14 +560,14 @@ function fundAgg(D){
   for(const[n,h]of Object.entries(D.hist||{})){for(const[ym,s,e]of h)if(ym<D.cur&&e>0)earned+=e-s+(n===D.residual&&CREDIT[ym]||0);
     const o=MS.rows[n];if(!(o&&(o.base>0||o.dep>0))&&h.some(r=>r[0]<D.cur))nFormer++}
   const wfees=(D.tx||[]).filter(t=>t.ym===D.cur&&t.type==='wd'&&t.fee).map(t=>[t.ts,t.fee]);
-  const f=MS.rows['39th'],fam=f?{name:'39th',base:Math.round(f.base),dep:Math.round(f.dep),hist:(D.hist['39th']||[]).map(r=>[r[0],Math.round(r[1]),r[2]==null?null:Math.round(r[2])])}:null;
+  const f=MS.rows['39th'],fam=f?{name:'39th',base:Math.round(f.base),dep:Math.round(f.dep),adj:Math.round(f.adj),hist:(D.hist['39th']||[]).map(r=>[r[0],Math.round(r[1]),r[2]==null?null:Math.round(r[2])])}:null;
   return{v:1,fam,cur:D.cur,months:D.months,start:Math.round(MS.start),base:Math.round(MS.base),dep:Math.round(dep),nAct,nFormer,earned:Math.round(earned),wfees,updated:D.updated||0};
 }
 // one investor's own records, for their secret link
-function personal(D,name){const o={v:1,name,fam:isFam(D,name),family:{[name]:isFam(D,name)},fee:FEE,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0};if(name==='39th'){if(D.shells)o.shells=D.shells;const a=heldOut(D);if(a>0)o.heldOut=a}
+function personal(D,name){const o={v:1,work:Math.round(monthState(D,null).work),name,fam:isFam(D,name),family:{[name]:isFam(D,name)},fee:FEE,cur:D.cur,months:D.months,hist:{[name]:D.hist[name]||[]},tx:(D.tx||[]).filter(t=>t.name===name),updated:D.updated||0};if(name==='39th'){if(D.shells)o.shells=D.shells;const a=heldOut(D);if(a>0)o.heldOut=a}
   // the manager's balance is whatever the fund is worth beyond everyone else's, so his page needs his spare-change top-ups and the others' totals
-  if(D.residual&&name===D.residual){o.residual=name;o.tx=allTx(D).filter(t=>t.name===name).map(t=>({...t}));o.rest=[0,0,0];
-    for(const x of Object.values(monthState(D,null).rows))if(x.n!==name){o.rest[x.fam?0:1]+=x.base;o.rest[2]+=x.dep}}
+  if(D.residual&&name===D.residual){o.residual=name;o.tx=allTx(D).filter(t=>t.name===name).map(t=>({...t}));o.rest=[0,0,0,0,0];o.restP=[];  // the others' money: family, private, waiting, then the gain their late deposits don't get (family, private); restP: each private account as [earning, that gain], no names
+    for(const x of Object.values(monthState(D,null).rows))if(x.n!==name){o.rest[x.fam?0:1]+=x.base;o.rest[2]+=x.dep;o.rest[x.fam?3:4]+=x.adj;if(!x.fam&&x.base>0)o.restP.push([Math.round(x.base),Math.round(x.adj)])}}
   return o}
 function heldOut(D){ // 39th's money held outside the stock fund, typed on the dashboard as "50b". Goes only into 39th's own locked page
   const v=D.settings&&D.settings.tst_ttAdd&&D.settings.tst_ttAdd.v,m=String(v||'').trim().toLowerCase().replace(/[$,\s]/g,'').match(/^([0-9]*\.?[0-9]+)([kmbt]?)$/);return m?+m[1]*({'':1,k:1e3,m:1e6,b:1e9,t:1e12}[m[2]])*heldGrow(D):0}
@@ -599,7 +616,7 @@ function unrecorded(D,money,names,from,ig){ig=Object.assign({ids:[],who:[]},ig||
     const grp=Object.values(tx.filter(t=>ok(t)&&(t.via!=='hand'||t.part)&&(!t.from||String(t.from).trim().toLowerCase()===nm)).reduce((g,t)=>((g[t.part||t.ts]=g[t.part||t.ts]||[]).push(t),g),{})).find(g=>g.length>1&&Math.abs(g.reduce((a,t)=>a+t.amt,0)-m.amt)<=1);
     if(grp){for(const t of grp)used.add(t.id);continue}out.push(m)}
   return out.sort((a,b)=>b.ts-a.ts)}
-return{CREDIT,isFirst,isFam,FEE,ymAdd,feesCharged,cashBook,unrecorded,monthState,closeMonth,fundAgg,personal,heldGrow,lock,unlock,fileId,newToken,publishFiles};
+return{CREDIT,isFirst,isFam,earnsNow,fromDate,FEE,ymAdd,feesCharged,cashBook,unrecorded,monthState,closeMonth,fundAgg,personal,heldGrow,lock,unlock,fileId,newToken,publishFiles};
 })();
 
 
@@ -608,7 +625,7 @@ let txAll=false,LIVE=null,FUNDPUB=null,DATA={v:1,cur:'',months:[],hist:{},tx:[]}
 const markSecret=()=>{const sec=!!location.hash.slice(1),h=document.getElementById('howSec'),m=document.getElementById('v-investors');document.documentElement.classList.toggle('secret',sec);if(h&&m){if(sec){m.appendChild(h);h.style.paddingBottom=''}else{m.prepend(h);h.style.paddingBottom='0'}}};markSecret();window.addEventListener('hashchange',markSecret); // secret links skip the fund-wide monthly returns panel
 const getJ=async u=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()};
 const monthState=roi=>{const MS=FUNDCORE.monthState(DATA,roi),r=DATA.residual&&MS.rows[DATA.residual],q=DATA.rest;  // the manager's page: the fund's value minus everyone else's
-  if(r&&q&&roi!=null&&LIVE&&LIVE.v&&LIVE.cur===DATA.cur)r.bal=Math.max(0,LIVE.v-q[0]*(1+roi)-q[1]*(1+roi-Math.max(0,roi)*FUNDCORE.FEE)-q[2]),r.earn=r.bal-r.base-r.dep+(FUNDCORE.CREDIT[DATA.cur]||0);return MS},isFirst=FUNDCORE.isFirst;
+  if(r&&q&&roi!=null&&LIVE&&LIVE.v&&LIVE.cur===DATA.cur)r.bal=Math.max(0,LIVE.v-(q[0]*(1+roi)-(q[3]||0))-(q[1]*(1+roi)-(q[4]||0)-(DATA.restP?DATA.restP.reduce((a,[b,j])=>a+FUNDCORE.FEE*Math.max(0,b*roi-j),0):FUNDCORE.FEE*Math.max(0,q[1]*roi-(q[4]||0))))-q[2]),r.earn=r.bal-r.base-r.dep+(FUNDCORE.CREDIT[DATA.cur]||0);return MS},isFirst=FUNDCORE.isFirst;
 const prevL=()=>ymL(ymAdd(DATA.cur||FUNDPUB.cur,-1));
 async function load(){
   try{const L=await getJ(LIVE_URL);LIVE=L&&L.compare?{compare:L.compare}:null}catch(e){}  /* only the comparison rates (Cayman, bank, island) are used here */
@@ -646,8 +663,8 @@ function invModel(roi){ // roi = this month's return so far (null if not known)
       if(prevYm2&&ymDiff(prevYm2,ym)>1&&prevE>0){wd+=prevE;cumIn-=prevE}
       if(added>0)dep+=added;else wd-=added;cumIn+=added;earned+=gain;if(s>0)twr*=1+(e>0?gain/s:(rmap[ym]||0));
       if(best==null||gain>best[1])best=[ym,gain];months.push({ym,s,added,gain,e:e>0?e:0,cumIn,mfee:mf||0,xf,xfC:xfT});prevE=e>0?e:0;prevYm2=ym}
-    if(o){const xf=Math.min(XF[cur]||0,o.wd+o.fee),carried=prevYm2&&ymDiff(prevYm2,cur)===1?prevE:0,moved=o.start-carried,added=moved+o.dep1+o.dep-o.wd-o.fee+xf;xfT+=xf;
-      if(moved>0)dep+=moved;else wd-=moved;dep+=o.dep1+o.dep;wd+=o.wd+o.fee-xf;cumIn+=added;if(roi!=null&&o.base>0)twr*=1+roi;
+    if(o){const xf=Math.min(XF[cur]||0,o.wd+o.fee),carried=prevYm2&&ymDiff(prevYm2,cur)===1?prevE:0,moved=o.start-carried,added=moved+o.added-o.wd-o.fee+xf;xfT+=xf;
+      if(moved>0)dep+=moved;else wd-=moved;dep+=o.added;wd+=o.wd+o.fee-xf;cumIn+=added;if(roi!=null&&o.base>0)twr*=1+roi-(o.adj||0)/o.base;
       months.push({ym:cur,s:o.start,added,gain:o.earn,e:null,live:true,cumIn,mfee:o.mfee||0,xf,xfC:xfT})}
     else if(prevE>0&&prevYm2===prevYm)wd+=prevE;
     const active=!!o&&o.bal>0,mtdE=o?o.earn:null,lifetime=earned+(mtdE||0),bal=o?o.bal:0;
@@ -666,11 +683,11 @@ const fundTotal=roi=>{const F=fundInfo();return fundEnd(roi==null?'':F.cur,F.bas
 const medOf=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0};
 function curGain(){return null}
 function famInfo(){ // 39th's money in the fund: dashboard records, else the public totals
-  try{if(typeof DATA!=='undefined'&&DATA.hist&&DATA.hist['39th']&&typeof FUNDCORE!=='undefined'&&!DATA.empty){const o=FUNDCORE.monthState(DATA,null).rows['39th'];if(o)return{base:o.base,dep:o.dep,hist:DATA.hist['39th']}}}catch(e){}
+  try{if(typeof DATA!=='undefined'&&DATA.hist&&DATA.hist['39th']&&typeof FUNDCORE!=='undefined'&&!DATA.empty){const o=FUNDCORE.monthState(DATA,null).rows['39th'];if(o)return{base:o.base,dep:o.dep,adj:o.adj,hist:DATA.hist['39th']}}}catch(e){}
   const F=fundInfo();return F&&F.fam?F.fam:null}
 function renderTrillion(){ // only on 39th's own private page
   const el=$('#ttNow');if(!el||!IM)return;const P39=$('#ttP');P39.hidden=DATA.name!=='39th';if(P39.hidden)return;const fm=famInfo();if(!fm){el.textContent='…';return}
-  const own=fm.base*(1+(IM.roi||0))+(fm.dep||0),add=DATA.heldOut||0,now=own+add;if(!(own>0))return;
+  const own=fm.base*(1+(IM.roi||0))-(IM.roi!=null?fm.adj||0:0)+(fm.dep||0),add=DATA.heldOut||0,now=own+add;if(!(own>0))return;
   const H=fm.hist||[],fl=[],XF={};for(const t of (typeof DATA!=='undefined'&&DATA.tx)||[])if(t.kind==='xfer'&&t.type==='wd'&&(t.name||'39th')==='39th')XF[t.ym]=(XF[t.ym]||0)+t.amt+(t.fee||0);
   for(let i=1;i<H.length;i++)if(H[i-1][2]!=null)fl.push(H[i][1]-H[i-1][2]+(H[i][2]!=null?XF[H[i][0]]||0:0));   // a closed month's start already has that month's transfers taken out: they are not deposits or withdrawals
   const dep=Math.max(0,medOf(fl.slice(-12))),r=IM.med;let b=own+add,k=0;while(b<1e12&&k<600){b=b*(1+r)+dep;k++}   // the part held outside is taken to earn what the fund earns
@@ -773,7 +790,7 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
     // what left on the 1st (withdrawn or transferred, with the sell fee) comes off the starting balance too, like deposits made on the 1st are in it
     const d1=k=>Math.min(k?xo:out,(o.tx||[]).filter(t=>t.type==='wd'&&isFirst(t.ts)&&(t.kind==='xfer')===k).reduce((a,t)=>a+t.amt+(t.fee||0),0)),x1=d1(true),w1=d1(false),startBal=Math.max(0,o.start+o.dep1-x1-w1),d2=`before ${mName(IM.cur)} 2`;
     const onFirst=o.dep1<=(o.tx||[]).filter(t=>t.type==='dep'&&(t.wait?t.wait<=t.ym:isFirst(t.ts))).reduce((a,t)=>a+t.amt,0)+1;  /* false when a deposit after the 1st is earning this month (the family rule before 2027, or the manager's own) */
-    balCard=[`${mName(IM.cur)} starting balance`,big(startBal),[fresh>1e6?`Includes ${big(fresh)} in ${onFirst?`deposits made ${d2}`:'new deposits'}`:`No new deposits for ${mName(IM.cur)}`,x1>1e6?`${big(x1)} transferred ${d2}`:'',w1>1e6?`${big(w1)} withdrawn ${d2}`:'',
+    balCard=[`${mName(IM.cur)} starting balance`,big(startBal),[fresh>1e6?`Includes ${big(fresh)} in ${onFirst?`deposits made ${d2}`:'new deposits'}`:o.part>1e6?'':`No new deposits for ${mName(IM.cur)}`,x1>1e6?`${big(x1)} transferred ${d2}`:'',w1>1e6?`${big(w1)} withdrawn ${d2}`:'',
       o.dep>1e6?`${big(o.dep)} added since, starts earning ${mName(ymAdd(IM.cur,1))} 1`:'',out-w1>1e6?`${big(out-w1)} withdrawn this month`:'',xo-x1>1e6?`${big(xo-x1)} transferred this month`:''].filter(Boolean).join(' · '),'cy']}
   kpis('#invDK',[balCard,['Lifetime earned',sg(p.lifetime),'Fund returns only; deposits not counted','up'],
     ['Return since joining',pct(p.twr,1),'What each dollar earned, whenever it was added','up'],['Net deposits',sg(p.dep-p.wd),`Added ${big(p.dep)} · Withdrawn ${big(p.wd)}${p.xf>1e6?` · Transferred ${big(p.xf)}`:''}`,''],
@@ -796,13 +813,13 @@ function renderInvDetail(){setTimeout(()=>{try{renderStatement()}catch(e){}},0);
    // December 2026 only: money that came in or went out as the month opened, before single entries were kept (the start of the month against
    // the end of November). It goes under that month's entries.
    const dec0=(()=>{const i=p.months.findIndex(r=>r.ym===TX_FROM);if(i<0)return'';const r=p.months[i],q=p.months[i-1],own=(DATA.tx||[]).filter(t=>t.ym===TX_FROM&&t.amt>0&&(!t.name||!DATA.name||t.name===DATA.name)),
-       inRow=r.live?0:own.reduce((a,t)=>a+(t.type==='dep'?((t.wait?t.wait<=t.ym:isFirst(t.ts)||(DATA.residual&&(t.name||DATA.name)===DATA.residual)||FUNDCORE.isFam(DATA,t.name||DATA.name))?t.amt:0):-(t.amt+(t.fee||0))),0),  /* once the month is closed its start holds that month's own entries too; they are listed one by one */
+       inRow=r.live?0:own.reduce((a,t)=>a+(t.type==='dep'?((t.wait?t.wait<=t.ym:(!t.wait&&typeof t.g0==='number')||isFirst(t.ts)||(DATA.residual&&(t.name||DATA.name)===DATA.residual)||FUNDCORE.isFam(DATA,t.name||DATA.name))?t.amt:0):-(t.amt+(t.fee||0))),0),  /* once the month is closed its start holds that month's own entries too; they are listed one by one */
        v=r.s-inRow-(q&&ymDiff(q.ym,r.ym)===1?(q.e||0):0);return Math.abs(v)>1e6?line(v,'At the start of December'):''})();
    const extra=ym=>ym===TX_FROM?dec0:'';
    const past=[...new Set([...Object.keys(net),...Object.keys(by),...(dec0?[TX_FROM]:[])])].filter(ym=>ym<IM.cur).sort().reverse();
    const pastRows=past.map(ym=>{const L=(by[ym]||[]).slice().sort((a,b)=>b.ts-a.ts);return mh(ym)+(L.length?L.map(t=>row(t,true)).join(''):netRows(ym))+extra(ym)}).join('');
    // a deposit made last month that only starts earning this month (an early contribution) is listed with this month's entries while the list is folded; unfolded, it stays under its own month
-   const early=(by[ymAdd(IM.cur,-1)]||[]).filter(t=>t.type==='dep'&&t.kind!=='topup'&&(!t.name||t.name===DATA.name)&&!(t.wait?t.wait<=t.ym:isFirst(t.ts)||(DATA.residual&&(t.name||DATA.name)===DATA.residual)||(t.ym<'2027-01'&&FUNDCORE.isFam(DATA,t.name||DATA.name)))).sort((a,b)=>b.ts-a.ts);
+   const early=(by[ymAdd(IM.cur,-1)]||[]).filter(t=>t.type==='dep'&&t.kind!=='topup'&&(!t.name||t.name===DATA.name)&&!(t.wait?t.wait<=t.ym:(!t.wait&&typeof t.g0==='number')||isFirst(t.ts)||(DATA.residual&&(t.name||DATA.name)===DATA.residual)||(t.ym<'2027-01'&&FUNDCORE.isFam(DATA,t.name||DATA.name)))).sort((a,b)=>b.ts-a.ts);
    const open=!!txAll&&past.length>0,none=netRows(IM.cur)||(extra(IM.cur)?'':`<tr><td class="l note" colspan="5">None this month</td></tr>`);
    $('#invTx').innerHTML=txs.length||past.length||net[IM.cur]||extra(IM.cur)?`<h2 style="margin:14px 0 6px;font-size:16px">${past.length?`<button id="txMore" class="caret" aria-expanded="${open}" title="${open?'Show this month only':'Show the full history'}">${open?'▾':'▸'}</button>`:''}${open?'All deposits and withdrawals':'This month\u2019s deposits and withdrawals'}</h2>`+head+
      (open?mh(IM.cur):'')+(txs.length||(!open&&early.length)?txs.map(t=>row(t,open)).join('')+(open?'':early.map(t=>row(t,false)).join('')):none)+extra(IM.cur)+(open?pastRows:'')+'</tbody></table></div>':'';
